@@ -39,7 +39,7 @@ jobs:
           npm run build --workspace @vault/extension
           npm run package --workspace @vault/extension
           diff /tmp/first apps/extension/dist/SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vault-extension
           path: |
