@@ -66,7 +66,8 @@ try {
   // A visitor asks for access (a service desk ticket).
   await site.goto(`${s.base}/app/`)
   await shot(site, 'sign-in')
-  await site.getByRole('button', { name: 'Request access' }).click()
+  await site.getByRole('button', { name: 'Other ways to sign in' }).click()
+  await site.getByRole('button', { name: /^Request access/ }).click()
   await site.fill('#pr-name', 'Vikram Mehta')
   await site.fill('#pr-email', 'vikram@example.com')
   await site.fill('#pr-message', 'Joining the platform team on Monday.')
