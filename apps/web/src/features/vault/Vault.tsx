@@ -13,7 +13,7 @@ import { checkBreaches } from '../../lib/breach.js'
 import { deleteAttachments } from '../../lib/attachments.js'
 import { useInstance } from '../../lib/instance.js'
 import * as session from '../../lib/session.js'
-import { IconAlert, IconGlobe, IconInbox, IconPlus, IconRows, IconSearch, IconShield, IconStar, IconTrash } from '../../ui/icons.js'
+import { IconAlert, IconGlobe, IconInbox, IconPlus, IconRows, IconSearch, IconShield, IconStar, IconTrash, IconUpload } from '../../ui/icons.js'
 import { Monogram, TYPES, copySecret, typeInfo, useToast } from '../../ui/kit.js'
 import * as prefs from '../../lib/prefs.js'
 import { href, navigate } from '../../lib/router.js'
@@ -506,7 +506,8 @@ export function Vault({ state }: { state: session.Unlocked }) {
             <div className="empty"><div className="empty-icon"><IconInbox size={28} /></div><h3>Nothing archived</h3>
               <p>Archive an item you no longer use but want to keep: it leaves your lists, search and health check until you restore it.</p></div>
           ) : visible.length === 0 ? (
-            <EmptyState hasEntries={entries.length > 0} onNew={startNew} />
+            <EmptyState hasEntries={entries.length > 0} onNew={startNew} filtered={filter.kind !== 'all' || !!query.trim()}
+                        onShowAll={() => { setFilter({ kind: 'all' }); setQuery('') }} />
           ) : (
             <ul className={`rows ${view.density === 'compact' ? 'rows-compact' : ''}`}>
               {visible.slice(0, shown).map((e) => (
@@ -705,18 +706,19 @@ function withTypeDefaults(c: EntryContent): EntryContent {
   return { ...c, fields: c.fields ?? {}, customFields: c.customFields ?? [], tags: c.tags ?? [], type: typeSpec(c.type).type as EntryType }
 }
 
-function EmptyState({ hasEntries, onNew }: { hasEntries: boolean; onNew: () => void }) {
+function EmptyState({ hasEntries, onNew, filtered = false, onShowAll }: { hasEntries: boolean; onNew: () => void; filtered?: boolean; onShowAll?: () => void }) {
   return (
     <div className="empty">
       <div className="empty-icon"><IconShield size={28} /></div>
       {hasEntries ? (
-        <><h3>Nothing here</h3><p>No items in this view match. Try another folder or search.</p></>
+        <><h3>Nothing here</h3><p>No items in this view match. Try another folder or search.</p>
+          {filtered && onShowAll ? <button className="btn btn-secondary" onClick={onShowAll}>Show all items</button> : null}</>
       ) : (
         <>
           <h3>Your vault is empty</h3>
           <p>Add your first login. It is encrypted on this device before it is saved.</p>
           <button className="btn btn-primary" onClick={onNew}><IconPlus size={16} />Add an item</button>
-          <Link to="/app/import-export" className="btn btn-ghost">Import from another password manager</Link>
+          <Link to="/app/import-export" className="btn btn-secondary"><IconUpload size={16} />Import from another manager</Link>
         </>
       )}
     </div>

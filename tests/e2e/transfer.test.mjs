@@ -47,7 +47,7 @@ test('imports from other managers, skips duplicates, and round-trips an encrypte
     await s.register(page, 'hana@example.test')
 
     // The empty vault points at import.
-    await page.getByRole('link', { name: 'Import from another password manager' }).click()
+    await page.getByRole('link', { name: 'Import from another manager' }).click()
     await page.waitForSelector('h1:has-text("Import & export")')
 
     // Chrome CSV: format detected, both items imported.
