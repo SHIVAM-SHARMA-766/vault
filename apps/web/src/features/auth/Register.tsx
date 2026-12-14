@@ -167,7 +167,7 @@ export function Register({ onDone, onCancel, setupCode = '', inviteCode: invited
 
       {/* An open server needs no code; any other needs one (GET /api/instance). */}
       {!owner && !sso && mode === 'open' && !invited && !showInvite ? (
-        <p className="hint"><button type="button" className="link" onClick={() => setShowInvite(true)}>I have an invitation code</button></p>
+        <p className="hint invite-toggle"><button type="button" className="link" onClick={() => setShowInvite(true)}>I have an invitation code</button></p>
       ) : null}
       {sso ? <p className="alert alert-info"><span>Your identity provider signed you in as <strong>{sso.email}</strong>. Choose a master password: it, not the provider, is what opens your vault.</span></p> : null}
       {owner || sso || (mode === 'open' && !invited && !showInvite) ? null : <div className="field">
@@ -190,11 +190,11 @@ export function Register({ onDone, onCancel, setupCode = '', inviteCode: invited
         <legend>Account password</legend>
         <p className="hint">Step one of every sign-in, with your email (and two-factor, once you turn it on). It can be reset by email.</p>
         <div className="field">
-          <label htmlFor="r-account">Account password</label>
+          <label htmlFor="r-account">Password</label>
           <PasswordInput id="r-account" autoComplete="new-password" required value={accountPw} onChange={setAccountPw} />
         </div>
         <div className="field">
-          <label htmlFor="r-account-confirm">Confirm account password</label>
+          <label htmlFor="r-account-confirm">Confirm it</label>
           <PasswordInput id="r-account-confirm" autoComplete="new-password" required value={accountConfirm} onChange={setAccountConfirm} />
           {accountConfirm && accountConfirm !== accountPw ? <p className="hint hint-error">The account passwords do not match yet.</p> : null}
         </div>
@@ -204,7 +204,7 @@ export function Register({ onDone, onCancel, setupCode = '', inviteCode: invited
       <legend>Master password</legend>
       <p className="hint">Step two: it opens your vault, in this browser. Different from the account password, and nobody can reset it.</p>
       <div className="field">
-        <label htmlFor="r-password">Master password</label>
+        <label htmlFor="r-password">Password</label>
         <PasswordInput id="r-password" autoComplete="new-password" required
                        value={password} onChange={setPassword} />
         <StrengthMeter password={password} />
@@ -212,7 +212,7 @@ export function Register({ onDone, onCancel, setupCode = '', inviteCode: invited
       </div>
 
       <div className="field">
-        <label htmlFor="r-confirm">Confirm master password</label>
+        <label htmlFor="r-confirm">Confirm it</label>
         <PasswordInput id="r-confirm" autoComplete="new-password" required
                        value={confirm} onChange={setConfirm} />
         {mismatch ? <p className="hint hint-error">The passwords do not match yet.</p> : null}

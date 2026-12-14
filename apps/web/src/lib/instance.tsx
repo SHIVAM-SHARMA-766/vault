@@ -81,7 +81,7 @@ export function useInstanceState(): { instance: Instance | null; settled: boolea
     void fetchOnce().then((i) => {
       if (!live) return
       setV({ instance: i, settled: true })
-      if (i?.name && i.name !== 'Vault') document.title = i.name
+      applyTitle()
     })
     return () => { live = false }
   }, [])
@@ -100,4 +100,15 @@ export function SupportContact({ className = 'muted small' }: { className?: stri
       {i.supportUrl ? <a href={i.supportUrl} target="_blank" rel="noopener noreferrer">Help page</a> : null}
     </p>
   )
+}
+
+/** The page being shown, for the browser tab: "Sign in · Acme Vault". The
+ *  server's name comes second so tabs of the same server line up. */
+let titlePart = ''
+function applyTitle(): void {
+  const name = resolved?.name || 'Vault'
+  document.title = titlePart ? `${titlePart} · ${name}` : name
+}
+export function usePageTitle(part: string): void {
+  useEffect(() => { titlePart = part; applyTitle() }, [part])
 }

@@ -1626,3 +1626,7 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
   .search kbd { display: none; }
   .search input { padding-right: 10px; }
 }
+
+/* Sign-up: the invitation link sits apart from the email field below it. */
+.invite-toggle { margin: 0 0 14px; }
+.pw-group > .hint { margin: 0 0 12px; }
