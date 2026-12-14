@@ -1602,3 +1602,27 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
   .users-table .acct-name .pill { display: none; }
   .section-tabs { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row; width: 100%; }
 }
+
+/* ── Product review fixes (2026-12-15) ───────────────────────────────── */
+
+/* Icons: the initial until the site's icon has loaded. */
+.monogram { position: relative; }
+.monogram img.monogram-pending { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+/* The list header keeps its title readable next to the sort menu. */
+.list-head h2 { flex: 0 1 auto; min-width: 6ch; }
+.list-tools select { width: 104px; max-width: 104px; text-overflow: ellipsis; }
+
+@media (max-width: 760px) {
+  /* Item page: the actions get their own row and wrap, never off screen. */
+  .detail-bar { flex-wrap: wrap; row-gap: 10px; }
+  .detail-actions { margin-left: 0; width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  /* Settings rows and the two-factor hint: text takes the width, the button sits below it. */
+  .setting-row-text { flex-basis: calc(100% - 54px); }
+  .twofactor-hint { align-items: flex-start; }
+  .twofactor-hint > span { flex-basis: calc(100% - 26px); }
+  .twofactor-hint .btn { margin-left: 26px; }
+  /* The search box: no shortcut hint, so the placeholder fits. */
+  .search kbd { display: none; }
+  .search input { padding-right: 10px; }
+}
