@@ -448,6 +448,40 @@ Built one at a time, each its own pull request with tests.
   extension, CLI, offline copy) and cannot be changed, until it is turned off with the master
   password. Nothing is deleted.
 
+### Product review of a hosted server ("Global"), page by page (asked for 2026-12-15)
+
+Reviewed as the operator of a hosted server would use it: every page of the vault, settings and
+the admin console, on desktop and a phone, as the owner and per staff role. Only what this
+project can do now. One item at a time, each finished in detail before the next.
+
+**Access and roles**
+- [x] R1 A **Roles** page in the admin console: each staff role, what it may do in plain words
+  (from the server's one permission table, not a copy), who holds it, and a way to change it.
+  Today the only explanation is a tooltip on the role select. *Built: People → Roles, from
+  `GET /api/admin/roles`; the user panel explains the role and links here. Found on the way: the
+  role select in the user panel sent the old role (it read the choice after the select had
+  redrawn), so a role change said "Role set to Support" and saved User. Fixed, and the test now
+  checks the saved role, not the message.*
+- [ ] R2 Staff see only what their role allows, everywhere: no button that ends in "forbidden".
+
+**Organization pages (admin console, organization scope)**
+- [ ] O1 One layout with the server pages: no inner card repeating the organization's name on
+  every page; Policies and Activity lose the card-in-a-card and the repeated title.
+- [ ] O2 Groups and Collections: add one with a proper action, not a bare input row; each group
+  and collection shows its people and access at a glance.
+- [ ] O3 Activity: filters (person, action, date), search and export, readable action names
+  (no raw ids like recovery.set).
+
+**Server pages**
+- [ ] S1 Organizations: plain column names, members shown as joined / invited, a detail view,
+  delete behind a labelled action.
+- [ ] S2 Service desk: filter chips like every other list, search, who a ticket is assigned to.
+
+**Everywhere**
+- [x] E1 Status pills in sentence case ("Waiting for you", "Built in"), one style for all.
+- [ ] E2 My organizations and Help & support: the page's main action where it belongs, forms
+  that open from a button rather than sitting open at the bottom.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

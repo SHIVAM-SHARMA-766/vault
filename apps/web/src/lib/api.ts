@@ -558,6 +558,8 @@ export const api = {
   admin: {
     overview: (token: string) => request<AdminOverview>('GET', '/api/admin/overview', { token }),
     /** One page of accounts, searched, filtered and sorted on the server. */
+    /** Each staff role, its permissions (the server's table) and how many hold it. */
+    roles: (token: string) => request<{ permissions: Permission[]; roles: { role: Role; permissions: Permission[]; count: number; grantable: boolean }[] }>('GET', '/api/admin/roles', { token }),
     users: (token: string, query: AdminUserQuery = {}) =>
       request<AdminUserPage>('GET', `/api/admin/users${qs(query)}`, { token }),
     /** Every account, a page at a time (for screens that match members to accounts). */

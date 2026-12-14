@@ -29,10 +29,13 @@ test('a role change after ten minutes asks for the master password, then goes ah
     await owner.fill('#reauth-password', PASSWORD)
     await owner.getByRole('button', { name: 'Confirm' }).click()
     await owner.waitForSelector('text=Role set to Viewer', { state: 'attached' })
+    // Saved, not just announced: the panel reloads the account and shows it.
+    await owner.waitForFunction(() => document.querySelector('.drawer select[aria-label="Role"]')?.value === 'viewer')
     assert.equal(await owner.locator('#reauth-password').count(), 0)
     // Confirmed: the next one does not ask.
     await owner.selectOption('.drawer select[aria-label="Role"]', 'support')
     await owner.waitForSelector('text=Role set to Support', { state: 'attached' })
+    await owner.waitForFunction(() => document.querySelector('.drawer select[aria-label="Role"]')?.value === 'support')
     assert.equal(await owner.locator('#reauth-password').count(), 0)
     assert.deepEqual(s.errors, [])
   } finally {

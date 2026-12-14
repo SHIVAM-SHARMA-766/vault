@@ -542,7 +542,9 @@ table.data .strong { color: var(--text); font-weight: 600; }
 .inline-form { display: flex; align-items: center; gap: 4px; }
 .inline-form input { height: 32px; min-width: 180px; }
 
-.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 11.5px; font-weight: 600; text-transform: capitalize; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 11.5px; font-weight: 600; }
+/* Sentence case ("Waiting for you", "Built in"): only the first letter is raised, whatever the text. */
+.pill::first-letter { text-transform: uppercase; }
 .pill-ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok-text, var(--ok)); }
 .pill-danger { background: var(--danger-soft); color: var(--danger); }
 .pill-accent { background: var(--accent-soft); color: var(--accent); }
@@ -1637,3 +1639,29 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 .invite-foot .hint { margin: 0; max-width: 60ch; }
 .guest-until, .invite-groups { margin-top: 12px; }
 @media (max-width: 760px) { .org-invite-grid { grid-template-columns: 1fr; } }
+/* Roles page (review R1): role cards, then the permission matrix. */
+.role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.role-card { display: flex; flex-direction: column; gap: 6px; }
+.role-card-head { display: flex; align-items: center; gap: 8px; }
+.role-card-head h2 { font-size: 15px; font-weight: 650; }
+.role-card-head .pill { margin-left: auto; }
+.role-icon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+.role-user .role-icon { background: var(--surface-2); color: var(--muted); }
+.role-meta { color: var(--text-2); margin-top: auto; }
+.role-card .link { align-self: flex-start; font-size: 13px; }
+.role-matrix .table-wrap { box-shadow: none; }
+.role-matrix th.num, .role-matrix td.num { text-align: center; width: 92px; }
+.role-matrix .matrix-label { font-weight: 500; color: var(--text); text-align: left; white-space: normal; }
+.role-matrix .matrix-area th { text-align: left; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.role-matrix .matrix-area th span { display: inline-flex; vertical-align: -2px; margin-right: 8px; }
+.matrix-yes { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok-text, var(--ok)); }
+.matrix-no { color: var(--line-strong); }
+.matrix-foot { margin-top: 10px; }
+.role-help { display: block; margin-top: 4px; line-height: 1.5; }
+@media (max-width: 760px) { .role-matrix th.num, .role-matrix td.num { width: auto; padding-left: 4px; padding-right: 4px; } }
+/* Row headings in the permission matrix read as text, not as column headings. */
+.role-matrix tbody th.matrix-label { text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 500; color: var(--text); background: transparent; }
+.role-matrix tbody tr:hover th.matrix-label, .role-matrix tbody tr:hover td { background: color-mix(in srgb, var(--accent-soft) 40%, transparent); }
+/* One rule under every row of the matrix, the last row of the table aside. */
+.role-matrix tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+.role-matrix tbody:last-child tr:last-child > * { border-bottom: 0; }

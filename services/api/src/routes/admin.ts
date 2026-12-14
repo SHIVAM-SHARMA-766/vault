@@ -48,12 +48,15 @@ import { RUN_LIMIT } from './backups.js'
 import { CREATE_LIMIT, OPEN_LIMIT } from './shares.js'
 import { API_LIMIT, AUTH_LIMIT, SSO_LIMIT, enforce, type Limit } from '../ratelimit.js'
 import {
+  ALL_PERMISSIONS,
+  ALL_ROLES,
   GRANTABLE_ROLES,
   type GrantableRole,
   type Permission,
   type Role,
   can,
   outranks,
+  permissionsOf,
   requirePermission,
   roleFromDigest,
 } from '../roles.js'
@@ -978,4 +981,25 @@ export async function auditExport(app: App, event: LambdaEvent): Promise<LambdaR
   const head = ['at', 'actor', 'actorLabel', 'action', 'target', 'targetLabel', 'detail']
   const csv = [head.join(','), ...rows.map((r) => head.map((k) => cell(String(r[k as keyof typeof r]))).join(','))].join('\r\n')
   return { statusCode: 200, headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vault-audit-${stamp}.csv"`, 'cache-control': 'no-store' }, body: csv }
+}
+
+/** The roles page: each role, what it may do (from the one permission table
+ *  in roles.ts, so the page can never drift from what the server enforces),
+ *  and how many accounts hold it. Owners come from the host configuration. */
+export async function listRoles(app: App): Promise<LambdaResponse> {
+  const registry = await listRegistry(app)
+  const count = new Map<Role, number>()
+  for (const r of registry) {
+    const role = roleFromDigest(app, r.emailDigest, r.role)
+    count.set(role, (count.get(role) ?? 0) + 1)
+  }
+  return json(200, {
+    permissions: ALL_PERMISSIONS,
+    roles: ALL_ROLES.map((role) => ({
+      role,
+      permissions: permissionsOf(role),
+      count: count.get(role) ?? 0,
+      grantable: (GRANTABLE_ROLES as readonly string[]).includes(role),
+    })),
+  })
 }

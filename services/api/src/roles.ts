@@ -50,6 +50,11 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
 }
 
 export const permissionsOf = (role: Role): readonly Permission[] => PERMISSIONS[role]
+
+/** Every permission, in the order the admin console lists them. */
+export const ALL_PERMISSIONS: readonly Permission[] = PERMISSIONS.owner
+/** Every role, highest first. */
+export const ALL_ROLES: readonly Role[] = ['owner', 'admin', 'support', 'marketing', 'viewer', 'user']
 export const can = (role: Role, permission: Permission): boolean => PERMISSIONS[role].includes(permission)
 export const isStaff = (role: Role): boolean => role !== 'user'
 

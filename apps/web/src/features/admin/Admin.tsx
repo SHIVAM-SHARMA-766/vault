@@ -25,6 +25,7 @@ import { STRENGTH_LABELS, describeMinutes } from '@vault/core'
 import { EmptyState, ErrorBox, ROLE_LABELS, Section, ago, run, useAdminData, when } from './common.js'
 import { Desk } from './Desk.js'
 import { Users } from './Users.js'
+import { Roles } from './Roles.js'
 import { Audit } from './AuditLog.js'
 import { NeedsAttention, Reports } from './Insights.js'
 import { TenantPanel } from './Tenants.js'
@@ -35,18 +36,19 @@ import { applyBranding, refresh as refreshInstance, useEdition, useInstance } fr
 import * as session from '../../lib/session.js'
 import {
   IconAlert, IconCheck, IconGlobe, IconInbox, IconGrid, IconKey, IconNote,
-  IconPlus, IconPulse, IconRefresh, IconSliders, IconTrash, IconUser, IconUsers,
+  IconPlus, IconPulse, IconRefresh, IconShield, IconSliders, IconTrash, IconUser, IconUsers,
 } from '../../ui/icons.js'
 import { CopyButton, useToast } from '../../ui/kit.js'
 import { Link, href } from '../../lib/router.js'
 
-type Tab = 'overview' | 'desk' | 'website' | 'users' | 'orgs' | 'invites' | 'audit' | 'reports' | 'system'
+type Tab = 'overview' | 'desk' | 'website' | 'users' | 'roles' | 'orgs' | 'invites' | 'audit' | 'reports' | 'system'
 
 /** `feature`: the edition feature a tab needs (decisions/0030). A personal
  *  Vault has one account, so no users list, invitations or organizations. */
 const TABS: { id: Tab; label: string; needs: Permission; feature?: keyof Features; group?: string; Icon: (p: { size?: number }) => ReactElement }[] = [
   { id: 'overview', label: 'Overview', needs: 'overview.read', Icon: IconGrid },
   { id: 'users', group: 'People', label: 'Users', needs: 'users.read', feature: 'invitations', Icon: IconUser },
+  { id: 'roles', group: 'People', label: 'Roles', needs: 'users.read', feature: 'invitations', Icon: IconShield },
   { id: 'orgs', group: 'People', label: 'Organizations', needs: 'users.read', feature: 'organizations', Icon: IconGrid },
   { id: 'invites', group: 'People', label: 'Invitations', needs: 'invites.read', feature: 'invitations', Icon: IconKey },
   { id: 'desk', group: 'People', label: 'Service desk', needs: 'desk.read', feature: 'serviceDesk', Icon: IconInbox },
@@ -80,6 +82,7 @@ export function ServerSection({ state, tab, onGo }: { state: session.Unlocked; t
       {tab === 'desk' && perms.has('desk.read') ? <Desk selfId={state.userId} canWrite={perms.has('desk.write')} canApprove={perms.has('invites.write')} canReset={perms.has('users.write')} /> : null}
       {tab === 'website' && perms.has('site.read') ? <Website canWrite={perms.has('site.write')} canPublish={perms.has('site.publish')} /> : null}
       {tab === 'users' && perms.has('users.read') ? <Users selfId={state.userId} canWrite={perms.has('users.write')} canRoles={perms.has('roles.write')} /> : null}
+      {tab === 'roles' && perms.has('users.read') ? <Roles onGo={() => onGo('users')} /> : null}
       {tab === 'orgs' && perms.has('users.read') ? <AdminOrgs canWrite={perms.has('users.write')} canInvite={perms.has('invites.write')} /> : null}
       {tab === 'invites' && perms.has('invites.read') ? <Invites canWrite={perms.has('invites.write')} canRoles={perms.has('roles.write')} /> : null}
       {tab === 'audit' && perms.has('audit.read') ? <Audit /> : null}
