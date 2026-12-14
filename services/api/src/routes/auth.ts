@@ -318,6 +318,8 @@ export async function register(app: App, event: LambdaEvent): Promise<LambdaResp
   if (pre) await dropPending(app, pre)
 
   await recordActivity(app, userId, 'register', event)
+  // Creating the vault signs the person in: it is their first sign-in, not "never".
+  await touchLogin(app, userId, { emailDigest: digest, createdAt: at })
   return json(201, { userId, ...(acct ? { accountToken: acct.accountToken } : {}), ...(await issueSession(app, userId, event)) })
 }
 
@@ -389,6 +391,7 @@ export async function recoveryLogin(app: App, event: LambdaEvent): Promise<Lambd
   // The account sign-ins stay: the account password was not lost.
   await revokeAllSessions(app, profile.userId, { accounts: false })
   await recordActivity(app, profile.userId, 'recovery-login', event)
+  await touchLogin(app, profile.userId, profile)
   sendSignInNotice(app, email, event, true)
 
   return json(200, {

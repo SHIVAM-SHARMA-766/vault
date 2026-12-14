@@ -1630,3 +1630,10 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 /* Sign-up: the invitation link sits apart from the email field below it. */
 .invite-toggle { margin: 0 0 14px; }
 .pw-group > .hint { margin: 0 0 12px; }
+
+/* Organization invite: labelled fields on a grid, the action in a footer. */
+.org-invite-grid { display: grid; grid-template-columns: 1.4fr 1fr 0.8fr; gap: 12px; }
+.org-invite-grid .field { margin: 0; }
+.invite-foot .hint { margin: 0; max-width: 60ch; }
+.guest-until, .invite-groups { margin-top: 12px; }
+@media (max-width: 760px) { .org-invite-grid { grid-template-columns: 1fr; } }

@@ -384,14 +384,22 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
         } catch (err) { toast(err instanceof Error ? err.message : 'Could not invite.', 'error') }
       }}>
         <h3 className="small-head">Invite someone</h3>
-        <div className="inline-form">
-          <input type="email" required placeholder="Email to invite" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input placeholder="Name (for you)" aria-label="Name for this member" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
-          <select aria-label="Invite as" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as 'member' | 'guest')}>
-            <option value="member">Member</option>
-            <option value="guest">Guest</option>
-          </select>
-          <button className="btn btn-secondary btn-sm" type="submit">Invite</button>
+        <div className="org-invite-grid">
+          <div className="field">
+            <label htmlFor="oi-email">Email</label>
+            <input id="oi-email" type="email" required placeholder="name@example.com" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="oi-label">Name <span className="muted">(for you, optional)</span></label>
+            <input id="oi-label" placeholder="e.g. Ravi" aria-label="Name for this member" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="oi-role">Invite as</label>
+            <select id="oi-role" aria-label="Invite as" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as 'member' | 'guest')}>
+              <option value="member">Member</option>
+              <option value="guest">Guest</option>
+            </select>
+          </div>
         </div>
         {inviteRole === 'guest' ? (
           <div className="guest-until">
@@ -409,9 +417,12 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
             ))}
           </div>
         ) : null}
-        <p className="hint">{edition === 'business'
-          ? 'Someone without an account gets a sign-up code. They accept under My organizations, then you confirm them here by fingerprint.'
-          : 'They need an account on this server. They accept under My organizations, then you confirm them here by fingerprint.'}</p>
+        <div className="invite-foot">
+          <p className="hint">{edition === 'business'
+            ? 'Someone without an account gets a sign-up code. They accept under My organizations, then you confirm them here by fingerprint.'
+            : 'They need an account on this server. They accept under My organizations, then you confirm them here by fingerprint.'}</p>
+          <button className="btn btn-primary" type="submit"><IconPlus size={16} />Invite</button>
+        </div>
         {signup ? (
           <div className="confirm signup-code" role="status">
             <p><strong>{signup.label} has no account yet.</strong> {signup.emailed ? 'They were emailed a sign-up link.' : 'Send them this sign-up code, by a channel you trust:'} It works once, until {when(signup.expiresAt)}; then they accept the invitation and you confirm them here.</p>
