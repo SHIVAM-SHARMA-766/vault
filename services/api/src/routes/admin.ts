@@ -19,7 +19,7 @@ import { ssoOf } from './sso.js'
 import { tokenLabels } from '../apitokens.js'
 import { openEmail } from '../identity.js'
 import { openTicketCount } from './desk.js'
-import { leaveAllOrgs, purgeOrg } from './orgs.js'
+import { countSharedItems, leaveAllOrgs, purgeOrg } from './orgs.js'
 import { requireEmail } from '../validate.js'
 import {
   BACKUP_REQUEST_SK,
@@ -163,25 +163,27 @@ async function summarize(app: App, reg: RegistryEntry, policy: ServerPolicy): Pr
 /** Not signed in for this long: "inactive" in the list and the overview. */
 export const INACTIVE_DAYS = 90
 
-/** Counts that read every vault (items and sessions): kept for a few
- *  minutes, so opening the overview is cheap. Policy and two-factor counts
+/** Counts that read every vault (items, sessions) and shared collection: kept
+ *  for a few minutes, so opening the overview is cheap; Refresh there asks for
+ *  a new count (`?fresh=1`), and the page says when it was made. Policy and two-factor counts
  *  read only each profile and are always current. */
 const HEAVY_TTL_MS = 5 * 60_000
 const heavyCache = new WeakMap<App, { at: number; value: Promise<HeavyStats> }>()
-interface HeavyStats { entries: number; activeSessions: number }
+interface HeavyStats { entries: number; activeSessions: number; countedAt: string }
 
-async function heavyStats(app: App, registry: RegistryEntry[]): Promise<HeavyStats> {
+async function heavyStats(app: App, registry: RegistryEntry[], fresh: boolean): Promise<HeavyStats> {
   const hit = heavyCache.get(app)
-  if (hit && app.now() - hit.at < HEAVY_TTL_MS) return hit.value
+  if (!fresh && hit && app.now() - hit.at < HEAVY_TTL_MS) return hit.value
   const value = (async () => {
     const now = Math.floor(app.now() / 1000)
-    let entries = 0, activeSessions = 0
+    const countedAt = new Date(app.now()).toISOString()
+    let entries = await countSharedItems(app), activeSessions = 0
     for (const reg of registry) {
       const items = await app.store.query(userPk(reg.userId))
       entries += items.filter((i) => i.sk.startsWith(ENTRY_PREFIX)).length
       activeSessions += items.filter((i) => i.sk.startsWith(SESSION_PREFIX) && (typeof i['expiresAt'] !== 'number' || i['expiresAt'] > now)).length
     }
-    return { entries, activeSessions }
+    return { entries, activeSessions, countedAt }
   })()
   heavyCache.set(app, { at: app.now(), value })
   value.catch(() => heavyCache.delete(app))
@@ -203,14 +205,15 @@ export function forgetHeavyStats(app: App): void { heavyCache.delete(app) }
 
 const inactiveSince = (app: App) => app.now() - INACTIVE_DAYS * 86_400_000
 
-export async function overview(app: App): Promise<LambdaResponse> {
+export async function overview(app: App, event: LambdaEvent): Promise<LambdaResponse> {
+  const fresh = new URLSearchParams(event.rawQueryString ?? '').get('fresh') === '1'
   const [registry, settings, invites, backup] = await Promise.all([
     listRegistry(app),
     getSettings(app),
     listInvites(app),
     app.store.get(SYSTEM_PK, BACKUP_SK),
   ])
-  const [heavy, prof] = await Promise.all([heavyStats(app, registry), profileStats(app, registry, settings.policy)])
+  const [heavy, prof] = await Promise.all([heavyStats(app, registry, fresh), profileStats(app, registry, settings.policy)])
   const now = app.now()
   const since = inactiveSince(app)
   const active = registry.filter((r) => !r.disabled)
@@ -222,6 +225,7 @@ export async function overview(app: App): Promise<LambdaResponse> {
     inactiveUsers: active.filter((r) => !r.lastLoginAt || Date.parse(r.lastLoginAt) < since).length,
     entries: heavy.entries,
     activeSessions: heavy.activeSessions,
+    countedAt: heavy.countedAt,
     activeInvites: invites.filter((i) => !i.usedAt && Date.parse(i.expiresAt) > now).length,
     registration: settings.registration,
     registrationForcedOpen: app.allowRegistration,

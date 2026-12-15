@@ -295,7 +295,7 @@ export function buildRouter(app: App): Router {
   router.delete('/api/scim/v2/Users/:id', scim.scimRoute(app, (t, e, p) => scim.deleteUser(app, t, e, p)), 'SCIM: deprovision a user (offboard; the vault is kept)')
   router.get('/api/scim/v2/Groups', scim.scimRoute(app, () => scim.groups()), 'SCIM: groups are not provisioned (always empty)')
   router.post('/api/auth/reauth', authed((u, e) => reauth(app, u, e)), 'Confirm the master password again, for sensitive admin actions (ten minutes)')
-  router.get('/api/admin/overview', admined('overview.read', () => admin.overview(app)), 'Instance counts and health')
+  router.get('/api/admin/overview', admined('overview.read', (_u, e) => admin.overview(app, e)), 'Instance counts and health; ?fresh=1 counts items and sessions again')
   router.get('/api/admin/users', admined('users.read', (_u, e) => admin.listUsers(app, e)), 'Accounts on this server: searched, filtered, sorted and paged')
   router.post('/api/admin/users/bulk', sensitive('users.write', (u, e, _p, r) => admin.bulkUsers(app, u, r, e)), 'One action (disable, enable, sign out, reset two-factor) on many accounts')
   router.get('/api/admin/roles', admined('users.read', () => admin.listRoles(app)), 'Staff roles: what each may do and how many accounts hold it')

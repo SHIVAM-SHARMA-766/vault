@@ -86,7 +86,7 @@ export function Console({ state, route }: { state: session.Unlocked; route: Cons
             : <OrgNav orgId={current.id} section={route.section} />}
           <div className="sidebar-foot">
             <IconShield size={14} /> {current.kind === 'server'
-              ? 'You can manage accounts here, but not read them. Vault contents and addresses never reach the server in readable form.'
+              ? 'You manage accounts here, not what is in them. Vault contents are encrypted before they reach the server, and nobody here can open them.'
               : 'You hold this organization’s keys in this browser only. Confirm people by fingerprint, never by email or chat.'}
           </div>
         </nav>

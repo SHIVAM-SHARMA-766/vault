@@ -241,7 +241,7 @@ function AccountPage({ id, parent, selfId, selfRole, canWrite, canRoles, onClose
               {self ? <span className="pill">You</span> : null}
             </div>
             <div className="mini-stats">
-              <div><strong>{d.entries}</strong><span>items</span></div>
+              <div><strong>{d.entries}</strong><span title="In their own vault; shared collections are counted with their organization">own items</span></div>
               <div><strong>{d.folders}</strong><span>folders</span></div>
               <div><strong>{d.sessions.length}</strong><span>devices</span></div>
               <div><strong>{d.orgs.length}</strong><span>organizations</span></div>

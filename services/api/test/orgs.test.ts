@@ -354,3 +354,27 @@ test('security: deleting an account leaves its organizations; an owner must dele
   const colls = (await h.request('GET', `/api/orgs/${orgId}/collections`, { token: alice.token })).body['collections'] as { rotationNeeded: boolean }[]
   assert.equal(colls[0]!.rotationNeeded, true)
 })
+
+test('the operator overview counts shared items, and counts again when asked', async () => {
+  const h = harness({ adminEmails: ['op@example.test'] })
+  const op = await person(h, 'op@example.test')
+  const { alice, orgId, collId, collKey } = await orgWithCollection(h)
+  const share = async () => {
+    const id = uuid()
+    assert.equal((await h.request('PUT', `/api/orgs/${orgId}/collections/${collId}/items/${id}`, { token: alice.token, body: {
+      blob: await sealSharedItem(collId, id, 1, entry, collKey), keyVersion: 1,
+    } })).status, 200)
+  }
+  const count = async (query = '') => (await h.request('GET', `/api/admin/overview${query}`, { token: op.token })).body as { entries: number; countedAt: string }
+  await share()
+  const first = await count()
+  assert.equal(first.entries, 1)
+  assert.ok(Date.parse(first.countedAt))
+  // Opening the page again soon is cheap; Refresh counts again.
+  await share()
+  const again = await count()
+  assert.equal(again.entries, 1)
+  assert.equal(again.countedAt, first.countedAt)
+  assert.equal((await count('?fresh=1')).entries, 2)
+  assert.equal((await count()).entries, 2)
+})

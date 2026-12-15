@@ -98,6 +98,7 @@ export function ServerSection({ state, tab, item, onGo }: { state: session.Unloc
 // ── Overview ──────────────────────────────────────────────────────────────
 
 const loadOverview = (t: string) => api.admin.overview(t)
+const countAgain = (t: string) => api.admin.overview(t, true)
 
 function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolean }) {
   const toast = useToast()
@@ -119,14 +120,14 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
   if (wizard && data) return <SetupWizard data={data} onClose={() => { setWizard(false); setEpoch((n) => n + 1); void reload() }} onInvite={() => onGo('invites')} />
 
   return (
-    <Section title="Overview" sub="The state of the service at a glance."
-             actions={<button className="btn btn-secondary btn-sm" onClick={() => void reload()}><IconRefresh size={15} />Refresh</button>}>
+    <Section title="Overview" sub={data && Date.now() - Date.parse(data.countedAt) > 60_000 ? `The state of the service at a glance. Items and sessions were counted ${ago(data.countedAt)}; Refresh counts again.` : 'The state of the service at a glance.'}
+             actions={<button className="btn btn-secondary btn-sm" onClick={() => void reload(countAgain)}><IconRefresh size={15} />Refresh</button>}>
       <ErrorBox error={error} />
       {!data ? <div className="skeletons">{[0, 1].map((i) => <div key={i} className="skeleton" />)}</div> : (
         <>
           <div className="stats">
             {features.invitations ? <Stat label="Accounts" value={data.users} note={data.disabledUsers ? `${data.disabledUsers} disabled` : 'all active'} onClick={() => onGo('users')} /> : null}
-            <Stat label="Encrypted items" value={data.entries} note="across every vault" />
+            <Stat label="Encrypted items" value={data.entries} note="in vaults and shared collections" />
             <Stat label="Active sessions" value={data.activeSessions} note="signed-in devices" />
             {features.invitations ? <Stat label="Open invitations" value={data.activeInvites} note="unused and unexpired" onClick={() => onGo('invites')} /> : null}
             {features.serviceDesk ? <Stat label="Open tickets" value={data.openTickets} note="in the service desk" onClick={() => onGo('desk')} /> : null}

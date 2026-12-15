@@ -13,10 +13,11 @@ import type { Role } from '../../lib/api.js'
 export function useAdminData<T>(load: (token: string) => Promise<T>) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
-  const reload = useCallback(async () => {
+  // Another loader may answer once: a Refresh that asks the server to count again.
+  const reload = useCallback(async (once: (token: string) => Promise<T> = load) => {
     setError('')
     try {
-      setData(await load(await session.token()))
+      setData(await once(await session.token()))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load.')
     }

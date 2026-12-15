@@ -557,7 +557,8 @@ export const api = {
     request<{ at: string }>('POST', `/api/vault/history/${encodeURIComponent(id)}`, { token, body: { blob } }),
 
   admin: {
-    overview: (token: string) => request<AdminOverview>('GET', '/api/admin/overview', { token }),
+    /** `fresh` counts items and sessions again, rather than the last few minutes' count. */
+    overview: (token: string, fresh = false) => request<AdminOverview>('GET', `/api/admin/overview${fresh ? '?fresh=1' : ''}`, { token }),
     /** One page of accounts, searched, filtered and sorted on the server. */
     /** Each staff role, its permissions (the server's table) and how many hold it. */
     roles: (token: string) => request<{ permissions: Permission[]; roles: { role: Role; permissions: Permission[]; count: number; grantable: boolean }[] }>('GET', '/api/admin/roles', { token }),
@@ -758,6 +759,8 @@ export interface AdminOverview {
   inactiveUsers: number
   entries: number
   activeSessions: number
+  /** When items and sessions were counted: up to five minutes ago. */
+  countedAt: string
   activeInvites: number
   registration: RegistrationMode
   registrationForcedOpen: boolean
