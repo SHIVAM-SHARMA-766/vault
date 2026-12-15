@@ -317,29 +317,28 @@ function UserPanel({ id, selfId, selfRole, canWrite, canRoles, onClose, onChange
                   {!u.disabled ? <ConfirmButton label="Offboard" ariaLabel={`Offboard ${name}`} confirm="Yes, offboard"
                     message={`Offboard ${name}? They are disabled, signed out everywhere, and removed from every organization. Shared passwords they could see are listed for their colleagues to change.`}
                     onConfirm={() => act((t) => api.admin.offboard(t, id), 'Offboarded: disabled, signed out, removed from organizations')} /> : null}
-                  <button className="btn btn-danger btn-sm" onClick={() => { setDeleting(true); setConfirmText('') }}>Delete account</button>
+                  {!deleting ? <button className="btn btn-danger btn-sm" onClick={() => { setDeleting(true); setConfirmText('') }}>Delete account</button> : null}
                 </div>
+                {deleting ? (
+                  <form className="step-form step-danger" aria-labelledby="del-title" onSubmit={async (e) => {
+                    e.preventDefault()
+                    if (confirmText !== 'delete') return
+                    if (await run(toast, (t) => api.admin.deleteUser(t, id), 'Account deleted')) { onClose(); await onChanged() }
+                  }}>
+                    <h4 id="del-title">Delete this account?</h4>
+                    <p className="muted small"><strong>{name}</strong> and its {d.entries} encrypted item{d.entries === 1 ? '' : 's'} will be removed permanently. Nobody can recover them: the server never held a key that opens them. Only an earlier server backup still has them.</p>
+                    <label htmlFor="del-confirm" className="field-label">Type <code>delete</code> to confirm</label>
+                    <input id="del-confirm" autoFocus autoComplete="off" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+                    <div className="confirm-actions">
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDeleting(false)}>Cancel</button>
+                      <button type="submit" className="btn btn-danger btn-sm" disabled={confirmText !== 'delete'}>Delete permanently</button>
+                    </div>
+                  </form>
+                ) : null}
               </> : null}
             </> : null}
           </div>
         )}
-
-        {deleting && u ? (
-          <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="del-title">
-            <div className="modal">
-              <h2 id="del-title">Delete this account?</h2>
-              <p className="muted"><strong>{name}</strong> and its {d?.entries ?? 0} encrypted item(s) will be removed permanently. Nobody can recover them: the server never held a key that opens them, and the only other copy is the daily export.</p>
-              <label htmlFor="del-confirm" className="field-label">Type <code>delete</code> to confirm</label>
-              <input id="del-confirm" autoFocus value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
-              <div className="modal-actions">
-                <button className="btn btn-secondary" onClick={() => setDeleting(false)}>Cancel</button>
-                <button className="btn btn-danger" disabled={confirmText !== 'delete'} onClick={async () => {
-                  if (await run(toast, (t) => api.admin.deleteUser(t, id), 'Account deleted')) { setDeleting(false); onClose(); await onChanged() }
-                }}>Delete permanently</button>
-              </div>
-            </div>
-          </div>
-        ) : null}
       </aside>
     </div>
   )

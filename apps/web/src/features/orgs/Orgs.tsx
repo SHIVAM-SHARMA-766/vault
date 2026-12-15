@@ -84,12 +84,11 @@ export function Orgs({ state, page = null }: { state: session.Unlocked; page?: '
               <li><Link to={list}>My organizations</Link></li>
               <li aria-current="page">{createLabel}</li>
             </ol>
-            <h1>{createLabel}</h1>
-            <p className="muted">A shared space for a team, a company or a family: people you invite, and collections of items you share with them.</p>
+            <h1>{showKey ? 'One last step' : createLabel}</h1>
+            <p className="muted">{showKey ? `${showKey.org} is ready. Store its recovery key before you invite people.` : 'A shared space for a team, a company or a family: people you invite, and collections of items you share with them.'}</p>
           </div>
-          {newOrg}
+          {keyShown ? <div className="settings-card">{keyShown}</div> : newOrg}
         </main>
-        {keyShown}
       </Shell>
     )
   }
@@ -134,7 +133,6 @@ export function Orgs({ state, page = null }: { state: session.Unlocked; page?: '
         ) : invitedOnly) : null}
         {fingerprint}
       </main>
-      {keyShown}
     </Shell>
   )
 }
@@ -800,16 +798,13 @@ export function OrgBackup({ org, teams }: { org: OrgView; teams: Teams }) {
 export function RecoveryKeyShown({ org, recoveryKey, onDone }: { org: string; recoveryKey: string; onDone: () => void }) {
   const [ack, setAck] = useState(false)
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ork-title">
-      <div className="modal">
-        <h2 id="ork-title">Recovery key for {org}</h2>
-        <p className="muted">If every owner and admin ever loses access, this key gives the organization back to a member, with every collection it covers. Keep it offline: printed, or in a safe. Vault cannot show it again and cannot recover it.</p>
-        <p className="recovery-key"><code>{recoveryKey}</code></p>
-        <div className="settings-actions"><CopyButton value={recoveryKey} label="Recovery key" /></div>
-        <label className="check"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>I have stored it somewhere safe</span></label>
-        <div className="modal-actions"><button className="btn btn-primary" disabled={!ack} onClick={onDone}>Done</button></div>
-      </div>
-    </div>
+    <section className="key-shown" aria-labelledby="ork-title">
+      <h2 id="ork-title">Recovery key for {org}</h2>
+      <p className="muted small">If every owner and admin ever loses access, this key gives the organization back to a member, with every collection it covers. Keep it offline: printed, or in a safe. It is shown only now; if you miss it, make a new one under Recovery &amp; backup.</p>
+      <p className="recovery-key"><code>{recoveryKey}</code><CopyButton value={recoveryKey} label="Recovery key" /></p>
+      <label className="check"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>I have stored it somewhere safe</span></label>
+      <div className="confirm-actions"><button type="button" className="btn btn-primary" disabled={!ack} onClick={onDone}>Done</button></div>
+    </section>
   )
 }
 

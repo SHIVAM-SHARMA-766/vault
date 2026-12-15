@@ -6,7 +6,7 @@
 // Every action is checked again by the server. Hiding this panel from
 // non-admins is a courtesy, not the control.
 
-import { type ReactElement, useEffect, useState } from 'react'
+import { Fragment, type ReactElement, useEffect, useState } from 'react'
 
 import {
   type AdminInvite,
@@ -641,6 +641,23 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
     }
   }
 
+  // The form opens under its row, which may be the last one on the screen.
+  useEffect(() => { if (resending) document.querySelector('.row-form')?.scrollIntoView({ block: 'nearest' }) }, [resending?.invite.id])
+
+  async function resend() {
+    const r = resending
+    if (!r) return
+    const ok = await run(toast, async (t) => {
+      const res = await api.admin.resendInvite(t, r.invite.id, r.email.trim())
+      setIssued({ code: res.code, label: res.invite.label, expiresAt: res.invite.expiresAt, ...(res.emailed ? { emailedTo: r.email.trim() } : {}) })
+    }, 'Sent again with a fresh code; the old one no longer works')
+    // On a failure the row stays open, with the address still in it.
+    if (!ok) return
+    setResending(null); await reload()
+    // The code is shown once, above the list: bring it into view.
+    requestAnimationFrame(() => document.querySelector('.issued')?.scrollIntoView({ block: 'center' }))
+  }
+
   return (
     <Section title="Invitations" sub="Single-use codes. Registration must be set to “Invite only” or “Open” for them to work.">
       <ErrorBox error={error} />
@@ -705,8 +722,8 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
           <table className="data">
             <thead><tr><th>For</th><th>Role</th><th>Created</th><th>Expires</th><th>Status</th><th aria-label="Actions" /></tr></thead>
             <tbody>
-              {data.invites.filter((i) => show === 'all' || i.status === show).map((i: AdminInvite) => (
-                <tr key={i.id}>
+              {data.invites.filter((i) => show === 'all' || i.status === show).map((i: AdminInvite) => <Fragment key={i.id}>
+                <tr>
                   <td className="strong">{i.label}</td>
                   <td>{ROLE_LABELS[i.role] ?? 'User'}</td>
                   <td>{when(i.createdAt)}</td>
@@ -724,33 +741,25 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
                     ) : null}
                   </td>
                 </tr>
-              ))}
+                {resending?.invite.id === i.id ? (
+                  <tr className="row-form"><td colSpan={6}>
+                    <form className="step-form" aria-label={`Send the invitation for ${i.label} again`} onSubmit={(e) => { e.preventDefault(); void resend() }}
+                          onKeyDown={(e) => { if (e.key === 'Escape') setResending(null) }}>
+                      <p className="muted small">A fresh code replaces the old one, which stops working. It is valid for 7 days. Vault keeps only a fingerprint of each code, so the old one cannot be sent again.</p>
+                      <label htmlFor="rs-email" className="field-label">Email it to (optional)</label>
+                      <input id="rs-email" type="email" autoFocus placeholder="Leave empty to copy the code yourself" value={resending.email} onChange={(e) => setResending({ ...resending, email: e.target.value })} />
+                      <div className="confirm-actions">
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setResending(null)}>Cancel</button>
+                        <button type="submit" className="btn btn-primary btn-sm">Send a fresh code</button>
+                      </div>
+                    </form>
+                  </td></tr>
+                ) : null}
+              </Fragment>)}
             </tbody>
           </table>
         </div>
       </>}
-      {resending ? (
-        <form className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rs-title" onSubmit={async (e) => {
-          e.preventDefault()
-          const r = resending
-          await run(toast, async (t) => {
-            const res = await api.admin.resendInvite(t, r.invite.id, r.email.trim())
-            setIssued({ code: res.code, label: res.invite.label, expiresAt: res.invite.expiresAt, ...(res.emailed ? { emailedTo: r.email.trim() } : {}) })
-          }, 'Sent again with a fresh code; the old one no longer works')
-          setResending(null); await reload()
-        }}>
-          <div className="modal">
-            <h2 id="rs-title">Send the invitation for {resending.invite.label} again</h2>
-            <p className="muted">Vault keeps only a fingerprint of each code, so a fresh code replaces the old one, valid for 7 days. The old code stops working.</p>
-            <label htmlFor="rs-email" className="field-label">Email it to (optional)</label>
-            <input id="rs-email" type="email" autoFocus placeholder="Leave empty to copy the code yourself" value={resending.email} onChange={(e) => setResending({ ...resending, email: e.target.value })} />
-            <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => setResending(null)}>Cancel</button>
-              <button type="submit" className="btn btn-primary">Send again</button>
-            </div>
-          </div>
-        </form>
-      ) : null}
     </Section>
   )
 }

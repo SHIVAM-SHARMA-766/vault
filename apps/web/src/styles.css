@@ -1750,3 +1750,16 @@ td .inline-confirm { min-width: 300px; }
 .settings-card .admin-empty { padding: 20px 16px 12px; border: 0; background: none; }
 .settings-card .admin-empty p { max-width: 420px; }
 .ticket-row.row-active { background: none; box-shadow: none; }
+
+/* Steps that used to be dialogs, now on the page (product review E4). */
+.step-form { display: grid; gap: 8px; max-width: 560px; padding: 16px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
+.step-form h2, .step-form h4, .key-shown h2 { margin: 0; font-size: 15px; font-weight: 650; color: var(--text); }
+.step-form p, .key-shown p { margin: 0; }
+.step-form .field-label { margin-top: 4px; }
+.step-form input { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }
+.step-form .confirm-actions, .key-shown .confirm-actions { justify-content: flex-end; margin-top: 6px; }
+.step-danger { margin-top: 12px; border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.step-accent { max-width: none; margin: 0 0 16px; border-color: var(--accent); }
+.key-shown { display: grid; gap: 12px; }
+.org-recovery .key-shown { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+table.data tr.row-form > td { padding: 12px 14px 16px; white-space: normal; }

@@ -439,7 +439,7 @@ try {
       await admin.fill('#o-name', t.org)
       await admin.getByRole('button', { name: 'Create', exact: true }).click()
       await admin.waitForSelector('#ork-title')
-      done.recoveryKey = (await admin.locator('.modal .recovery-key code').innerText()).trim()
+      done.recoveryKey = (await admin.locator('.key-shown .recovery-key code').innerText()).trim()
       await admin.getByLabel('I have stored it somewhere safe').check()
       await admin.getByRole('button', { name: 'Done' }).click()
       await admin.locator('.org-card h2', { hasText: t.org }).first().waitFor()

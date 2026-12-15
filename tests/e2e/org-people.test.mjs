@@ -124,7 +124,7 @@ test('admin panel: offboard an account, send an invitation again, brand the serv
     await owner.waitForSelector('td:has-text("Eve")')
     const firstCode = (await owner.locator('.issued code').first().textContent())?.trim()
     await owner.getByRole('button', { name: 'Send the invitation for Eve again' }).click()
-    await owner.getByRole('dialog').getByRole('button', { name: 'Send again' }).click()
+    await owner.getByRole('button', { name: 'Send a fresh code' }).click()
     await owner.waitForSelector('text=Sent again with a fresh code', { state: 'attached' })
     const secondCode = (await owner.locator('.issued code').first().textContent())?.trim()
     assert.notEqual(secondCode, firstCode)
