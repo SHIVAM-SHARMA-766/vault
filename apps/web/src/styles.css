@@ -1712,3 +1712,11 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 /* In a table cell the question still wraps (cells keep their text on one line). */
 .inline-confirm, .inline-confirm-text { white-space: normal; }
 td .inline-confirm { min-width: 300px; }
+
+/* Server organizations (review S1): names first, counts in words, flags as pills. */
+.org-search { max-width: 420px; margin-bottom: 12px; }
+.orgs-table .org-name { display: block; font-weight: 600; color: var(--text); }
+.orgs-table .org-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.orgs-table .org-count { display: block; color: var(--text); }
+.orgs-table .org-sub { display: block; }
+.orgs-table td { vertical-align: top; white-space: normal; }

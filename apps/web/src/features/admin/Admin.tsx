@@ -36,10 +36,11 @@ import { applyBranding, refresh as refreshInstance, useEdition, useInstance } fr
 import * as session from '../../lib/session.js'
 import {
   IconAlert, IconCheck, IconGlobe, IconInbox, IconGrid, IconKey, IconNote,
-  IconPlus, IconPulse, IconRefresh, IconShield, IconSliders, IconTrash, IconUser, IconUsers,
+  IconPlus, IconPulse, IconRefresh, IconSearch, IconShield, IconSliders, IconTrash, IconUser, IconUsers,
 } from '../../ui/icons.js'
 import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { Link, href } from '../../lib/router.js'
+import { day } from '../../lib/format.js'
 
 type Tab = 'overview' | 'desk' | 'website' | 'users' | 'roles' | 'orgs' | 'invites' | 'audit' | 'reports' | 'system'
 
@@ -769,6 +770,7 @@ function AdminOrgs({ canWrite, canInvite }: { canWrite: boolean; canInvite: bool
   const [email, setEmail] = useState('')
   const [issued, setIssued] = useState<{ code: string; label: string; expiresAt: string; emailed: boolean } | null>(null)
   const [managing, setManaging] = useState<string | null>(null)
+  const [find, setFind] = useState('')
   return (
     <Section title={hosted ? 'Tenants' : 'Organizations'} sub={hosted
       ? 'The companies on this server. Each runs itself from its own Admin console; names, collections and items are encrypted for their members, and nobody here can open them.'
@@ -799,20 +801,45 @@ function AdminOrgs({ canWrite, canInvite }: { canWrite: boolean; canInvite: bool
         </form>
       ) : null}
       {!data ? <div className="skeletons"><div className="skeleton" /></div> : orgs.length === 0 ? <EmptyState icon={<IconUsers size={26} />} title={hosted ? 'No tenants yet' : 'No organizations yet'}>{hosted ? 'Invite a company above.' : 'Members create them from Account menu → My organizations. They show here by counts; their contents stay encrypted.'}</EmptyState> : (
+        <>
+        {orgs.length > 8 ? (
+          <label className="search-field org-search">
+            <IconSearch size={16} />
+            <input type="search" placeholder={`Search ${hosted ? 'tenants' : 'organizations'} by name`} aria-label="Search organizations" value={find} onChange={(e) => setFind(e.target.value)} />
+          </label>
+        ) : null}
         <div className="table-wrap">
-          <table className="data">
-            <thead><tr><th>Name (as typed by its creator)</th><th className="num">Members</th>{hosted ? <th>Seats</th> : null}<th className="num">Collections</th><th className="num">Items</th><th>Policies</th><th>Created</th>{canWrite || hosted ? <th aria-label="Actions" /> : null}</tr></thead>
+          <table className="data orgs-table">
+            <thead><tr><th>Name</th><th>Members</th>{hosted ? <th>Seats</th> : null}<th className="num">Collections</th><th className="num">Items</th><th>Policies</th><th>Created</th>{canWrite || hosted ? <th aria-label="Actions" /> : null}</tr></thead>
             <tbody>
-              {orgs.map((o) => (
+              {orgs.filter((o) => !find.trim() || (o.hint ?? '').toLowerCase().includes(find.trim().toLowerCase())).sort((a, b) => (a.hint ?? '').localeCompare(b.hint ?? '')).map((o) => (
                 <tr key={o.id}>
-                  <td>{o.hint || <span className="muted">Unnamed</span>}{o.suspended ? <span className="pill pill-danger"> Suspended</span> : null}{o.domains?.some((d) => d.verifiedAt) ? <span className="pill pill-ok" title={o.domains.filter((d) => d.verifiedAt).map((d) => d.domain).join(', ')}> Domain verified</span> : null}{o.rotationDue ? <span className="pill pill-danger" title="A collection key should be rotated by one of its managers">{o.rotationDue} key rotation due</span> : null}</td>
-                  <td className="num" title={`${o.awaiting} awaiting confirmation, ${o.pending} invited`}>{o.members}{o.awaiting + o.pending ? <span className="muted"> +{o.awaiting + o.pending}</span> : null}</td>
+                  <td>
+                    <span className="org-name">{o.hint || <span className="muted">Unnamed</span>}</span>
+                    {o.suspended || o.domains?.some((d) => d.verifiedAt) || o.rotationDue ? (
+                      <span className="org-flags">
+                        {o.suspended ? <span className="pill pill-danger">Suspended</span> : null}
+                        {o.domains?.some((d) => d.verifiedAt) ? <span className="pill pill-ok" title={o.domains.filter((d) => d.verifiedAt).map((d) => d.domain).join(', ')}>Domain verified</span> : null}
+                        {o.rotationDue ? <span className="pill pill-danger" title="A collection key should be rotated by one of its managers">{o.rotationDue} key rotation due</span> : null}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td>
+                    <span className="org-count">{o.members} member{o.members === 1 ? '' : 's'}</span>
+                    {o.pending || o.awaiting ? <span className="muted small org-sub">{[o.pending && `${o.pending} invited`, o.awaiting && `${o.awaiting} awaiting confirmation`].filter(Boolean).join(' · ')}</span> : null}
+                  </td>
                   {hosted ? <td>{o.seatLimit === null || o.seatLimit === undefined ? <span className="muted">no limit</span> : `${o.members + o.awaiting + o.pending} / ${o.seatLimit}`}</td> : null}
                   <td className="num">{o.collections}</td>
                   <td className="num">{o.items}</td>
-                  <td>{[o.policies.requireTwoFactor && '2FA', o.policies.minPasswordScore > 0 && 'password', o.policies.maxIdleMinutes && `${o.policies.maxIdleMinutes} min lock`].filter(Boolean).join(' · ') || <span className="muted">none</span>}</td>
-                  <td>{when(o.createdAt)}</td>
-                  {canWrite || hosted ? <td><div className="row-actions">{hosted ? <button className="btn btn-secondary btn-sm" aria-label={`Manage ${o.hint || 'company'}`} onClick={() => setManaging(o.id)}>Manage</button> : null}{canWrite ? <ConfirmButton className="icon-btn icon-danger" ariaLabel={`Delete ${o.hint}`} label={<IconTrash size={15} />} confirm="Yes, delete it"
+                  <td>{o.policies.requireTwoFactor || o.policies.minPasswordScore > 0 || o.policies.maxIdleMinutes ? (
+                    <span className="org-flags">
+                      {o.policies.requireTwoFactor ? <span className="pill" title="Members must use two-factor sign-in">Two-factor</span> : null}
+                      {o.policies.minPasswordScore > 0 ? <span className="pill" title="A minimum master password strength">Password strength</span> : null}
+                      {o.policies.maxIdleMinutes ? <span className="pill" title="Locks after this long idle">{o.policies.maxIdleMinutes} min lock</span> : null}
+                    </span>
+                  ) : <span className="muted">None</span>}</td>
+                  <td title={when(o.createdAt)}>{day(o.createdAt)}</td>
+                  {canWrite || hosted ? <td><div className="row-actions">{hosted ? <button className="btn btn-secondary btn-sm" aria-label={`Manage ${o.hint || 'company'}`} onClick={() => setManaging(o.id)}>Manage</button> : null}{canWrite ? <ConfirmButton className="btn btn-danger-ghost btn-sm" ariaLabel={`Delete ${o.hint}`} label="Delete" confirm="Yes, delete it"
                     message={`Delete "${o.hint}" and everything in it — its collections and their items — for all its members? This cannot be undone and is recorded in the audit log.`}
                     onConfirm={async () => { if (await run(toast, (t) => api.admin.deleteOrg(t, o.id), 'Organization deleted')) await reload() }} /> : null}</div></td> : null}
                 </tr>
@@ -820,6 +847,7 @@ function AdminOrgs({ canWrite, canInvite }: { canWrite: boolean; canInvite: bool
             </tbody>
           </table>
         </div>
+        </>
       )}
       {managing ? <TenantPanel id={managing} canWrite={canWrite} onClose={() => setManaging(null)} onChanged={reload} /> : null}
       {directs ? <p className="muted small">Not listed: {directs} private share{directs === 1 ? '' : 's'} between two people.</p> : null}
