@@ -15,15 +15,15 @@ test('an admin, support and a viewer see no action the server would refuse', asy
     const people = {}
     for (const n of ['ada', 'amir', 'sam', 'vera', 'uma']) { people[n] = await s.person(); await s.register(people[n], `${n}@example.test`) }
     const side = (page, label) => page.locator('.console-layout .sidebar .side-item', { hasText: label })
-    const open = async (page, who) => { await page.getByRole('button', { name: `Open ${who}@example.test` }).click(); await page.waitForSelector('.drawer .drawer-facts') }
-    const shut = async (page) => { await page.keyboard.press('Escape'); await page.locator('.drawer').waitFor({ state: 'detached' }) }
+    const open = async (page, who) => { await page.getByRole('button', { name: `Open ${who}@example.test` }).click(); await page.waitForSelector('.admin-detail .detail-facts') }
+    const shut = async (page) => { await page.getByRole('link', { name: 'All users' }).click(); await page.locator('.admin-detail').waitFor({ state: 'detached' }) }
 
     await s.menu(owner, 'Admin console')
     await side(owner, 'Users').click()
     for (const [who, role] of [['ada', 'admin'], ['amir', 'admin'], ['sam', 'support'], ['vera', 'viewer']]) {
       await open(owner, who)
-      await owner.selectOption('.drawer select[aria-label="Role"]', role)
-      await owner.waitForFunction((v) => document.querySelector('.drawer select[aria-label="Role"]')?.value === v, role)
+      await owner.selectOption('.admin-detail select[aria-label="Role"]', role)
+      await owner.waitForFunction((v) => document.querySelector('.admin-detail select[aria-label="Role"]')?.value === v, role)
       await shut(owner)
     }
     // An invitation to join as staff, which only an owner may send again.
@@ -47,17 +47,17 @@ test('an admin, support and a viewer see no action the server would refuse', asy
     const ada = await enter('ada')
     await side(ada, 'Users').click()
     await open(ada, 'uma')
-    await ada.locator('.drawer').getByRole('button', { name: 'Disable', exact: true }).waitFor()
+    await ada.locator('.admin-detail').getByRole('button', { name: 'Disable', exact: true }).waitFor()
     await shut(ada)
     for (const [who, why] of [['amir', /Only an owner can change an admin/], ['owner', /cannot be changed from the console/]]) {
       await open(ada, who)
       assert.match(await ada.locator('.panel-readonly').textContent(), why)
-      for (const name of ['Edit label', 'Sign out everywhere', 'Disable', 'Delete account']) assert.equal(await ada.locator('.drawer').getByRole('button', { name, exact: true }).count(), 0, `${who}: ${name}`)
+      for (const name of ['Edit label', 'Sign out everywhere', 'Disable', 'Delete account']) assert.equal(await ada.locator('.admin-detail').getByRole('button', { name, exact: true }).count(), 0, `${who}: ${name}`)
       await shut(ada)
       assert.equal(await ada.getByLabel(`Select ${who}@example.test`).isDisabled(), true)
     }
     await open(ada, 'sam')
-    await ada.locator('.drawer .plain-list li', { hasText: 'Changed role' }).waitFor()
+    await ada.locator('.admin-detail .plain-list li', { hasText: 'Changed role' }).waitFor()
     await shut(ada)
     await side(ada, 'Invitations').click()
     await ada.locator('tr', { hasText: 'New admin' }).waitFor()

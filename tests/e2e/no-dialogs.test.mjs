@@ -50,14 +50,14 @@ test('admin steps happen on the page, never in a dialog over it', async () => {
     await side('Users').click()
     await owner.getByRole('button', { name: 'Open bob@example.test' }).click()
     await owner.getByRole('button', { name: 'Delete account' }).click()
-    await owner.waitForSelector('.drawer #del-title'); await noDialog('delete account')
+    await owner.waitForSelector('.admin-detail #del-title'); await noDialog('delete account')
     const go = owner.getByRole('button', { name: 'Delete permanently' })
     assert.equal(await go.isDisabled(), true)
     await owner.locator('.step-danger').getByRole('button', { name: 'Cancel' }).click()
     await owner.getByRole('button', { name: 'Delete account' }).click()
     await owner.fill('#del-confirm', 'delete')
     await go.click()
-    await owner.locator('.drawer').waitFor({ state: 'detached' })
+    await owner.locator('.admin-detail').waitFor({ state: 'detached' })
     await owner.getByRole('button', { name: 'Open bob@example.test' }).waitFor({ state: 'detached' })
 
     // A new organization's recovery key takes the form's place.

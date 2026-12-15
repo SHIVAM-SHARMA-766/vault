@@ -17,10 +17,10 @@ test('a role change after ten minutes asks for the master password, then goes ah
     await s.menu(owner, 'Admin console')
     await owner.locator('.console-layout .sidebar .side-item', { hasText: 'Users' }).click()
     await owner.getByRole('button', { name: 'Open bob@example.test' }).click()
-    await owner.waitForSelector('.drawer select[aria-label="Role"]')
+    await owner.waitForSelector('.admin-detail select[aria-label="Role"]')
 
     await s.skipMinutes(11)
-    await owner.selectOption('.drawer select[aria-label="Role"]', 'viewer')
+    await owner.selectOption('.admin-detail select[aria-label="Role"]', 'viewer')
     await owner.waitForSelector('#reauth-password')
     // A wrong password is said so, and nothing changes.
     await owner.fill('#reauth-password', 'not my master password')
@@ -30,12 +30,12 @@ test('a role change after ten minutes asks for the master password, then goes ah
     await owner.getByRole('button', { name: 'Confirm' }).click()
     await owner.waitForSelector('text=Role set to Viewer', { state: 'attached' })
     // Saved, not just announced: the panel reloads the account and shows it.
-    await owner.waitForFunction(() => document.querySelector('.drawer select[aria-label="Role"]')?.value === 'viewer')
+    await owner.waitForFunction(() => document.querySelector('.admin-detail select[aria-label="Role"]')?.value === 'viewer')
     assert.equal(await owner.locator('#reauth-password').count(), 0)
     // Confirmed: the next one does not ask.
-    await owner.selectOption('.drawer select[aria-label="Role"]', 'support')
+    await owner.selectOption('.admin-detail select[aria-label="Role"]', 'support')
     await owner.waitForSelector('text=Role set to Support', { state: 'attached' })
-    await owner.waitForFunction(() => document.querySelector('.drawer select[aria-label="Role"]')?.value === 'support')
+    await owner.waitForFunction(() => document.querySelector('.admin-detail select[aria-label="Role"]')?.value === 'support')
     assert.equal(await owner.locator('#reauth-password').count(), 0)
     assert.deepEqual(s.errors, [])
   } finally {

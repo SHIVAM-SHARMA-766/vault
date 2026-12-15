@@ -533,8 +533,8 @@ project can do now. One item at a time, each finished in detail before the next.
   notification count), initials on pale circles, the dashes in the Roles table; every main button
   has the same text color. *Built: a server with its own accent now has buttons and a logo in it
   (they stayed violet); a test measures every text on 30 screens, in both themes and each accent.*
-- [ ] R2 An account and a tenant open as pages with an address of their own, not a drawer over the
-  list.
+- [x] R2 An account and a tenant open as pages with an address of their own, not a drawer over the
+  list. *Built: one card per subject; the list keeps its search and filters for the way back.*
 - [ ] R3 The overview's counts are true: items in shared collections are counted, Refresh counts
   again instead of showing a figure up to five minutes old.
 - [ ] R4 The console no longer says addresses never reach the server: the email address is the

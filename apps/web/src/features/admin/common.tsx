@@ -28,7 +28,7 @@ export function useAdminData<T>(load: (token: string) => Promise<T>) {
 /** A step of the breadcrumb above a page: the list it was opened from. */
 export type Crumb = { label: string; to: string }
 
-export function Section({ title, sub, parent, actions, children }: { title: string; sub?: string; parent?: Crumb; actions?: ReactNode; children: ReactNode }) {
+export function Section({ title, sub, parent, actions, children }: { title: string; sub?: ReactNode; parent?: Crumb; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className="admin-section">
       <div className="admin-head">
@@ -45,6 +45,16 @@ export function Section({ title, sub, parent, actions, children }: { title: stri
         </div>
         {actions ? <div className="admin-actions">{actions}</div> : null}
       </div>
+      {children}
+    </section>
+  )
+}
+
+/** One subject on the page of an account or a tenant. */
+export function DetailCard({ title, icon, wide, danger, children }: { title: string; icon: ReactNode; wide?: boolean; danger?: boolean; children: ReactNode }) {
+  return (
+    <section className={`settings-card ${wide ? 'detail-wide' : ''} ${danger ? 'detail-danger' : ''}`} aria-label={title}>
+      <div className="settings-card-head">{icon}<h2>{title}</h2></div>
       {children}
     </section>
   )

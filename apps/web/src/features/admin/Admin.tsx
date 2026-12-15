@@ -28,7 +28,7 @@ import { Roles } from './Roles.js'
 import { Audit } from './AuditLog.js'
 import { NeedsAttention, Reports } from './Insights.js'
 import { InviteCompany, InviteMany, NewInvitation } from './InvitePages.js'
-import { TenantPanel } from './Tenants.js'
+import { TenantPage } from './Tenants.js'
 import { Website } from './Website.js'
 import { System } from './System.js'
 import { SetupWizard, wizardDone } from './SetupWizard.js'
@@ -82,7 +82,7 @@ export function ServerSection({ state, tab, item, onGo }: { state: session.Unloc
       {tab === 'overview' && perms.has('overview.read') ? <Overview onGo={onGo} canWrite={perms.has('settings.write')} /> : null}
       {tab === 'desk' && perms.has('desk.read') ? <Desk selfId={state.userId} canWrite={perms.has('desk.write')} canApprove={perms.has('invites.write')} canReset={perms.has('users.write')} canRoles={perms.has('roles.write')} /> : null}
       {tab === 'website' && perms.has('site.read') ? <Website canWrite={perms.has('site.write')} canPublish={perms.has('site.publish')} /> : null}
-      {tab === 'users' && perms.has('users.read') ? <Users selfId={state.userId} selfRole={state.role ?? 'user'} canWrite={perms.has('users.write')} canRoles={perms.has('roles.write')} /> : null}
+      {tab === 'users' && perms.has('users.read') ? <Users selfId={state.userId} selfRole={state.role ?? 'user'} canWrite={perms.has('users.write')} canRoles={perms.has('roles.write')} item={item} go={(i) => onGo('users', i)} /> : null}
       {tab === 'roles' && perms.has('users.read') ? <Roles onGo={() => onGo('users')} /> : null}
       {tab === 'orgs' && perms.has('users.read') ? <AdminOrgs canWrite={perms.has('users.write')} canInvite={perms.has('invites.write')} item={item} go={(i) => onGo('orgs', i)} /> : null}
       {tab === 'invites' && perms.has('invites.read') ? <Invites canWrite={perms.has('invites.write')} canRoles={perms.has('roles.write')} item={item} go={(i) => onGo('invites', i)} /> : null}
@@ -640,12 +640,13 @@ function AdminOrgs({ canWrite, canInvite, item, go }: { canWrite: boolean; canIn
   const orgs = (data?.orgs ?? []).filter((o) => !hosted || o.kind !== 'direct')
   const directs = hosted ? (data?.orgs ?? []).length - orgs.length : 0
   const [issued, setIssued] = useState<{ code: string; label: string; expiresAt: string; emailed: boolean } | null>(null)
-  const [managing, setManaging] = useState<string | null>(null)
   const [find, setFind] = useState('')
+  const parent = { label: 'Tenants', to: href({ name: 'console', scope: 'server', section: 'orgs' }) }
   if (hosted && canInvite && item === 'new') {
-    return <InviteCompany parent={{ label: 'Tenants', to: href({ name: 'console', scope: 'server', section: 'orgs' }) }}
+    return <InviteCompany parent={parent}
                           onClose={() => go(null)} onIssued={(x) => { setIssued(x); go(null) }} />
   }
+  if (hosted && item && item !== 'new') return <TenantPage key={item} id={item} parent={parent} canWrite={canWrite} onChanged={reload} />
   return (
     <Section title={hosted ? 'Tenants' : 'Organizations'} actions={hosted && canInvite
       ? <button type="button" className="btn btn-primary btn-sm" onClick={() => go('new')}><IconPlus size={15} />Invite a company</button> : null} sub={hosted
@@ -698,7 +699,7 @@ function AdminOrgs({ canWrite, canInvite, item, go }: { canWrite: boolean; canIn
                     </span>
                   ) : <span className="muted">None</span>}</td>
                   <td data-label="Created" title={when(o.createdAt)}>{day(o.createdAt)}</td>
-                  {canWrite || hosted ? <td className="stack-actions"><div className="row-actions">{hosted ? <button className="btn btn-secondary btn-sm" aria-label={`Manage ${o.hint || 'company'}`} onClick={() => setManaging(o.id)}>Manage</button> : null}{canWrite ? <ConfirmButton className="btn btn-danger-ghost btn-sm" ariaLabel={`Delete ${o.hint}`} label="Delete" confirm="Yes, delete it"
+                  {canWrite || hosted ? <td className="stack-actions"><div className="row-actions">{hosted ? <button className="btn btn-secondary btn-sm" aria-label={`Manage ${o.hint || 'company'}`} onClick={() => go(o.id)}>Manage</button> : null}{canWrite ? <ConfirmButton className="btn btn-danger-ghost btn-sm" ariaLabel={`Delete ${o.hint}`} label="Delete" confirm="Yes, delete it"
                     message={`Delete "${o.hint}" and everything in it — its collections and their items — for all its members? This cannot be undone and is recorded in the audit log.`}
                     onConfirm={async () => { if (await run(toast, (t) => api.admin.deleteOrg(t, o.id), 'Organization deleted')) await reload() }} /> : null}</div></td> : null}
                 </tr>
@@ -708,7 +709,6 @@ function AdminOrgs({ canWrite, canInvite, item, go }: { canWrite: boolean; canIn
         </div>
         </>
       )}
-      {managing ? <TenantPanel id={managing} canWrite={canWrite} onClose={() => setManaging(null)} onChanged={reload} /> : null}
       {directs ? <p className="muted small">Not listed: {directs} private share{directs === 1 ? '' : 's'} between two people.</p> : null}
     </Section>
   )
