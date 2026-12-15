@@ -477,7 +477,7 @@ project can do now. One item at a time, each finished in detail before the next.
   (no raw ids like recovery.set).
 
 **Server pages**
-- [ ] S1 Organizations: plain column names, members shown as joined / invited, a detail view,
+- [x] S1 Organizations: plain column names, members shown as joined / invited, a detail view,
   delete behind a labelled action.
 - [ ] S2 Service desk: filter chips like every other list, search, who a ticket is assigned to.
 
