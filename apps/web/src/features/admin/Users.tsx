@@ -320,7 +320,7 @@ function AccountPage({ id, parent, selfId, selfRole, canWrite, canRoles, onClose
                   <form className="step-form step-danger" aria-labelledby="del-title" onSubmit={async (e) => {
                     e.preventDefault()
                     if (confirmText !== 'delete') return
-                    if (await run(toast, (t) => api.admin.deleteUser(t, id), 'Account deleted')) { onClose(); await onChanged() }
+                    if (await run(toast, (t) => api.admin.deleteUser(t, id), 'Account deleted')) { await onChanged(); onClose() }
                   }}>
                     <h3 id="del-title">Delete this account?</h3>
                     <p className="muted small"><strong>{name}</strong> and its {d.entries} encrypted item{d.entries === 1 ? '' : 's'} will be removed permanently. Nobody can recover them: the server never held a key that opens them. Only an earlier server backup still has them.</p>

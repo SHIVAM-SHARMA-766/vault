@@ -12,14 +12,15 @@ test('an account is a page: its address, back to the same list, and gone once de
   try {
     const owner = await s.person()
     await s.register(owner, 'owner@example.test')
-    for (const n of ['bob', 'bea', 'cy']) await s.register(await s.person(), `${n}@example.test`)
+    for (const n of ['nora', 'noel', 'cy']) await s.register(await s.person(), `${n}@example.test`)
     await s.menu(owner, 'Admin console')
     await owner.locator('.console-layout .sidebar .side-item', { hasText: 'Users' }).click()
-    await owner.getByLabel('Search users').fill('b')
+    // Not a hex letter: the search also matches the start of an account's id.
+    await owner.getByLabel('Search users').fill('no')
     await owner.getByRole('button', { name: 'Open cy@example.test' }).waitFor({ state: 'detached' })
-    await owner.getByRole('button', { name: 'Open bob@example.test' }).click()
+    await owner.getByRole('button', { name: 'Open nora@example.test' }).click()
 
-    await owner.getByRole('heading', { level: 1, name: 'bob@example.test' }).waitFor()
+    await owner.getByRole('heading', { level: 1, name: 'nora@example.test' }).waitFor()
     assert.match(new URL(owner.url()).pathname, /^\/app\/console\/server\/users\/[^/]+$/)
     assert.equal(await owner.locator('h1').count(), 1)
     assert.equal(await owner.getByRole('dialog').count(), 0)
@@ -28,19 +29,19 @@ test('an account is a page: its address, back to the same list, and gone once de
 
     // Back, by the link and by the browser: the search is still there.
     await owner.getByRole('link', { name: 'All users' }).click()
-    await owner.getByRole('button', { name: 'Open bea@example.test' }).waitFor()
-    assert.equal(await owner.getByLabel('Search users').inputValue(), 'b')
+    await owner.getByRole('button', { name: 'Open noel@example.test' }).waitFor()
+    assert.equal(await owner.getByLabel('Search users').inputValue(), 'no')
     assert.equal(await owner.getByRole('button', { name: 'Open cy@example.test' }).count(), 0)
-    await owner.getByRole('button', { name: 'Open bob@example.test' }).click()
-    await owner.getByRole('heading', { level: 1, name: 'bob@example.test' }).waitFor()
+    await owner.getByRole('button', { name: 'Open nora@example.test' }).click()
+    await owner.getByRole('heading', { level: 1, name: 'nora@example.test' }).waitFor()
     const address = new URL(owner.url()).pathname
     await owner.goBack()
-    await owner.getByRole('button', { name: 'Open bob@example.test' }).waitFor()
+    await owner.getByRole('button', { name: 'Open nora@example.test' }).waitFor()
 
     // Opened by its address, as from a bookmark.
     await owner.goto(s.base + address)
     await s.unlock(owner, 'owner@example.test')
-    await owner.getByRole('heading', { level: 1, name: 'bob@example.test' }).waitFor()
+    await owner.getByRole('heading', { level: 1, name: 'nora@example.test' }).waitFor()
 
     // It fits a phone.
     await owner.setViewportSize({ width: 390, height: 844 })
@@ -50,9 +51,9 @@ test('an account is a page: its address, back to the same list, and gone once de
     await owner.getByRole('button', { name: 'Delete account' }).click()
     await owner.fill('#del-confirm', 'delete')
     await owner.getByRole('button', { name: 'Delete permanently' }).click()
-    await owner.getByRole('button', { name: 'Open bea@example.test' }).waitFor()
+    await owner.getByRole('button', { name: 'Open noel@example.test' }).waitFor()
     assert.equal(new URL(owner.url()).pathname, '/app/console/server/users')
-    assert.equal(await owner.getByRole('button', { name: 'Open bob@example.test' }).count(), 0)
+    assert.equal(await owner.getByRole('button', { name: 'Open nora@example.test' }).count(), 0)
 
     // An account that is gone says so.
     await owner.evaluate((x) => { history.pushState(null, '', x); window.dispatchEvent(new Event('vault:navigate')) }, address)
