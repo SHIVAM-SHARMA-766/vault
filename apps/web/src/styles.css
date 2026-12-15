@@ -1174,26 +1174,29 @@ table.data thead th { position: sticky; top: 0; background: var(--surface); z-in
 .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 12px 0 0; }
 .pager select { margin-left: 4px; height: 30px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
 
-.drawer-backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(8 10 16 / .45); display: flex; justify-content: flex-end; }
-.drawer { width: min(520px, 100%); height: 100%; overflow-y: auto; background: var(--bg, var(--surface)); border-left: 1px solid var(--line); box-shadow: var(--shadow-lg); padding: 20px 22px 32px; }
-.drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
-.drawer-head h2 { font-size: 19px; font-weight: 700; word-break: break-all; }
-.drawer-body h3 { margin: 22px 0 8px; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.drawer-body .danger-title { color: var(--danger, #dc2626); }
+/* An account or a tenant on its own page: what it is, then a card per subject. */
+.admin-detail { display: grid; gap: 16px; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.detail-grid > .settings-card { margin: 0; }
+.detail-wide { grid-column: 1 / -1; }
+.detail-danger { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
+.detail-danger .settings-card-head { color: var(--danger); }
 .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.mini-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 0; }
+.mini-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .mini-stats div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .mini-stats strong { font-size: 18px; }
 .mini-stats span { color: var(--muted); font-size: 12px; }
-.drawer-facts { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; margin: 0; font-size: 13.5px; }
-.drawer-facts dt { color: var(--muted); }
-.drawer-facts dd { margin: 0; }
+.detail-facts { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; margin: 0; font-size: 13.5px; }
+.detail-facts dt { color: var(--muted); }
+.detail-facts dd { margin: 0; }
 .plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13.5px; }
 .plain-list li { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .action-list { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 760px) {
   .mini-stats { grid-template-columns: repeat(2, 1fr); }
-  .drawer-facts { grid-template-columns: 1fr; }
+  .detail-facts { grid-template-columns: 1fr; gap: 2px; }
+  .detail-facts dd { margin-bottom: 10px; }
+  .detail-grid { grid-template-columns: minmax(0, 1fr); }
   .pager { justify-content: space-between; flex-wrap: wrap; }
 }
 .table-toolbar > select, .table-toolbar .date-field input { width: auto; flex: 0 0 auto; max-width: 220px; }
@@ -1249,7 +1252,7 @@ table.data thead th { position: sticky; top: 0; background: var(--surface); z-in
 .dns-record .recovery-key code { font-size: 12px; word-break: break-all; }
 .inline-form input[type=number] { width: 140px; }
 .pill-plain { text-transform: none; }
-.drawer-body .plain-list + .inline-form, .drawer-body .muted + .inline-form { margin-top: 10px; }
+.admin-detail .plain-list + .inline-form, .admin-detail .muted + .inline-form { margin-top: 10px; }
 .api-tokens { grid-column: 1 / -1; }
 .api-tokens .scim-url, .api-tokens .issued, .api-tokens .token-form { margin: 12px 0; }
 .api-tokens .token-form { display: grid; gap: 4px; max-width: 640px; }

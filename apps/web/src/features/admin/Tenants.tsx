@@ -1,4 +1,4 @@
-// One hosted company, run by the operator (admin console phase 4): its seats,
+// One hosted company on a page of its own, run by the operator (admin console phase 4): its seats,
 // suspend and resume, and the domains it verified. Vault contents and the
 // company's own settings stay with the company.
 
@@ -6,11 +6,11 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { type AdminTenant, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
-import { IconX } from '../../ui/icons.js'
+import { IconAlert, IconGlobe, IconUser, IconUsers } from '../../ui/icons.js'
 import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
-import { ErrorBox, run, when } from './common.js'
+import { type Crumb, DetailCard, ErrorBox, Section, run, when } from './common.js'
 
-export function TenantPanel({ id, canWrite, onClose, onChanged }: { id: string; canWrite: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
+export function TenantPage({ id, parent, canWrite, onChanged }: { id: string; parent: Crumb; canWrite: boolean; onChanged: () => Promise<void> }) {
   const toast = useToast()
   const [t, setT] = useState<AdminTenant | null>(null)
   const [error, setError] = useState('')
@@ -23,32 +23,21 @@ export function TenantPanel({ id, canWrite, onClose, onChanged }: { id: string; 
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not load.') }
   }, [id])
   useEffect(() => { void load() }, [load])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   const act = async (fn: (tok: string) => Promise<unknown>, done: string) => { if (await run(toast, fn, done)) { await load(); await onChanged() } }
 
   return (
-    <div className="drawer-backdrop" onClick={onClose}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="tenant-title" onClick={(e) => e.stopPropagation()}>
-        <div className="drawer-head">
-          <div>
-            <h2 id="tenant-title">{t?.hint || 'Company'}</h2>
-            {t?.createdAt ? <p className="muted small">Created {when(t.createdAt)}</p> : null}
-          </div>
-          <button className="icon-btn" aria-label="Close" onClick={onClose}><IconX size={18} /></button>
-        </div>
+    <Section title={t?.hint || 'Company'} parent={parent} sub={t?.createdAt ? `Created ${when(t.createdAt)}` : null}>
+      <div className="admin-detail">
         <ErrorBox error={error} />
-        {!t ? <div className="skeleton" /> : (
-          <div className="drawer-body">
+        {!t ? (error ? null : <div className="skeleton" />) : (
+          <>
             <div className="pill-row">
               {t.suspended ? <span className="pill pill-danger">Suspended</span> : <span className="pill pill-ok">Active</span>}
-              <span className="pill pill-plain">{t.seatLimit === null ? `${t.seatsUsed} seats used, no limit` : `${t.seatsUsed} of ${t.seatLimit} seats`}</span>
+              <span className="pill pill-plain">{t.seatLimit === null ? `${t.seatsUsed} seat${t.seatsUsed === 1 ? '' : 's'} used, no limit` : `${t.seatsUsed} of ${t.seatLimit} seats`}</span>
             </div>
 
-            <h3>Seats</h3>
+            <div className="detail-grid">
+            <DetailCard title="Seats" icon={<IconUser size={18} />} wide>
             <p className="muted small">Members and open invitations each take a seat. At the limit, the company can invite no one new until someone leaves or an invitation is withdrawn.</p>
             <form className="inline-form" onSubmit={(e) => {
               e.preventDefault()
@@ -58,8 +47,9 @@ export function TenantPanel({ id, canWrite, onClose, onChanged }: { id: string; 
               <input id="tenant-seats" type="number" min={1} max={100000} inputMode="numeric" placeholder="No limit" aria-label="Seat limit" disabled={!canWrite} value={seats} onChange={(e) => setSeats(e.target.value)} />
               <button className="btn btn-secondary btn-sm" type="submit" disabled={!canWrite}>Save</button>
             </form>
+            </DetailCard>
 
-            <h3>Domains</h3>
+            <DetailCard title="Domains" icon={<IconGlobe size={18} />} wide>
             <p className="muted small">A verified domain is this company&apos;s. People who sign up with an address at it get their vault without waiting for approval, and are listed below to invite. Joining the company still needs an invitation and a fingerprint check.</p>
             {t.domains.length === 0 ? <p className="muted small">No domains yet.</p> : (
               <ul className="plain-list">
@@ -89,15 +79,14 @@ export function TenantPanel({ id, canWrite, onClose, onChanged }: { id: string; 
                 <button className="btn btn-secondary btn-sm" type="submit" disabled={!domain.trim()}>Add domain</button>
               </form>
             ) : null}
+            </DetailCard>
 
-            {t.atDomains.length ? <>
-              <h3>At its domains, not in it yet</h3>
+            {t.atDomains.length ? <DetailCard title="At its domains, not in it yet" icon={<IconUsers size={18} />} wide>
               <ul className="plain-list">{t.atDomains.map((a) => <li key={a.userId}>{a.email}</li>)}</ul>
               <p className="muted small">The company&apos;s admins invite them from People.</p>
-            </> : null}
+            </DetailCard> : null}
 
-            {canWrite ? <>
-              <h3 className="danger-title">Danger zone</h3>
+            {canWrite ? <DetailCard title="Danger zone" icon={<IconAlert size={18} />} wide danger>
               <div className="action-list">
                 {t.suspended
                   ? <button className="btn btn-sm btn-secondary" onClick={() => void act((tok) => api.admin.updateTenant(tok, id, { suspended: false }), 'Company resumed')}>Resume company</button>
@@ -105,10 +94,11 @@ export function TenantPanel({ id, canWrite, onClose, onChanged }: { id: string; 
                                    message={`Suspend ${t.hint || 'this company'}? Its members keep their own vaults but cannot open the company's collections, and it takes no one new, until you resume it. The other owners and admins are told.`}
                                    onConfirm={() => act((tok) => api.admin.updateTenant(tok, id, { suspended: true }), 'Company suspended')} />}
               </div>
-            </> : null}
-          </div>
+            </DetailCard> : null}
+            </div>
+          </>
         )}
-      </aside>
-    </div>
+      </div>
+    </Section>
   )
 }

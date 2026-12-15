@@ -17,12 +17,12 @@ test('the owner sees each role, what it may do, and who holds it; support does n
 
     await s.menu(owner, 'Admin console')
     const side = (page, label) => page.locator('.console-layout .sidebar .side-item', { hasText: label })
-    // Make Sam support, from the user panel, which now explains the role.
+    // Make Sam support, from the account's page, which now explains the role.
     await side(owner, 'Users').click()
     await owner.getByRole('button', { name: 'Open sam@example.test' }).click()
-    await owner.selectOption('.drawer select[aria-label="Role"]', 'support')
+    await owner.selectOption('.admin-detail select[aria-label="Role"]', 'support')
     await owner.waitForSelector('text=Role set to Support', { state: 'attached' })
-    await owner.locator('.drawer .role-help').getByRole('link', { name: 'What each role may do' }).click()
+    await owner.locator('.admin-detail .role-help').getByRole('link', { name: 'What each role may do' }).click()
 
     await owner.waitForSelector('.role-grid')
     const cards = owner.locator('.role-card')

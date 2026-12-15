@@ -42,15 +42,15 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
 
     await op.reload(); await s.unlock(op, 'op@example.test')
     await op.getByRole('button', { name: 'Manage Acme Corp' }).click()
-    await op.waitForSelector('.drawer #tenant-seats')
+    await op.waitForSelector('.admin-detail #tenant-seats')
     await op.fill('#tenant-seats', '5')
-    await op.locator('.drawer').getByRole('button', { name: 'Save' }).click()
+    await op.locator('.admin-detail').getByRole('button', { name: 'Save' }).click()
     await op.waitForSelector('text=Seat limit set to 5', { state: 'attached' })
-    await op.waitForSelector('.drawer .pill:has-text("1 of 5 seats")')
+    await op.waitForSelector('.admin-detail .pill:has-text("1 of 5 seats")')
 
     await op.fill('input[aria-label="Domain"]', 'acme.example')
     await op.getByRole('button', { name: 'Add domain' }).click()
-    await op.waitForSelector('.drawer .pill:has-text("Waiting for DNS")')
+    await op.waitForSelector('.admin-detail .pill:has-text("Waiting for DNS")')
     assert.match(await op.locator('.dns-record code').innerText(), /_vault-verify\.acme\.example\s+TXT\s+"vault-verify=[0-9a-f]{32}"/)
 
     await op.getByRole('button', { name: 'Suspend company' }).click()
@@ -58,7 +58,7 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
 
     await op.getByRole('button', { name: 'Yes, suspend' }).click()
     await op.waitForSelector('text=Company suspended', { state: 'attached' })
-    await op.keyboard.press('Escape')
+    await op.getByRole('link', { name: 'All tenants' }).click()
     await op.waitForSelector('tr:has-text("Acme Corp") .pill:has-text("Suspended")')
     assert.match(await op.locator('tr:has-text("Acme Corp")').innerText(), /1 \/ 5/)
 

@@ -110,14 +110,13 @@ test('admin panel: offboard an account, send an invitation again, brand the serv
 
     await s.menu(owner, 'Admin panel')
     await owner.locator('.sidebar .side-item', { hasText: 'Users' }).click()
-    // Each account opens in a side panel that holds its actions.
+    // Each account opens on a page that holds its actions.
     await owner.getByRole('button', { name: 'Open dee@example.test' }).click()
     await owner.getByRole('button', { name: /^Offboard/ }).click()
 
     await owner.getByRole('button', { name: 'Yes, offboard' }).click()
     await owner.waitForSelector('text=Offboarded: disabled, signed out', { state: 'attached' })
-    await owner.waitForSelector('.drawer button:has-text("Enable")')
-    await owner.keyboard.press('Escape')
+    await owner.waitForSelector('.admin-detail button:has-text("Enable")')
 
     await owner.locator('.sidebar .side-item', { hasText: 'Invitations' }).click()
     await owner.getByRole('button', { name: 'Invite someone' }).click()
