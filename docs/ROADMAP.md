@@ -524,8 +524,9 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] P5 Touch targets: search boxes, breadcrumbs, back links and the length slider are 44 px tall
   on a phone.
 - [x] P6 One spelling of "Favorites", and no Types heading in a vault with nothing in it.
-- [ ] P7 `scripts/demo-seed.mjs` still looks for the old Collections and Members forms; bring it up to date.
-- [ ] P8 The vault's list header cuts "Password health" short beside the sort menu.
+- [x] P7 `scripts/demo-seed.mjs` follows the current pages. *Built: a test runs it small against a
+  hosted server, twice, so a page that changes cannot break it unnoticed.*
+- [x] P8 The vault's list header shows its whole title; the sort menu moves below one that is long.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

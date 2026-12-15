@@ -1595,7 +1595,9 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 .monogram img.monogram-pending { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
 /* The list header keeps its title readable next to the sort menu. */
-.list-head h1 { flex: 0 1 auto; min-width: 6ch; }
+/* A title that does not fit beside the tools sends them to a line of their own. */
+.list-head { flex-wrap: wrap; row-gap: 6px; }
+.list-head h1 { flex: 0 0 auto; max-width: calc(100% - 4ch); }
 .list-tools select { width: 104px; max-width: 104px; text-overflow: ellipsis; }
 
 @media (max-width: 760px) {
