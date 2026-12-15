@@ -528,6 +528,22 @@ project can do now. One item at a time, each finished in detail before the next.
   hosted server, twice, so a page that changes cannot break it unnoticed.*
 - [x] P8 The vault's list header shows its whole title; the sort menu moves below one that is long.
 
+**Third pass** (64 screens in dark mode with a populated company, desktop and phone)
+- [x] R1 Every text is readable in light and dark: white on pale red (Delete account, Suspend, the
+  notification count), initials on pale circles, the dashes in the Roles table; every main button
+  has the same text color. *Built: a server with its own accent now has buttons and a logo in it
+  (they stayed violet); a test measures every text on 30 screens, in both themes and each accent.*
+- [ ] R2 An account and a tenant open as pages with an address of their own, not a drawer over the
+  list.
+- [ ] R3 The overview's counts are true: items in shared collections are counted, Refresh counts
+  again instead of showing a figure up to five minutes old.
+- [ ] R4 The console no longer says addresses never reach the server: the email address is the
+  username, and staff see it.
+- [ ] R5 Phone: Remove sits beside the person it removes, Password health's score card wraps cleanly,
+  the website editor's page list has no stray marker, and sign-in, sign-up, an item and its editor
+  have a main heading.
+- [ ] R6 Small: an invitation's actions line up, American spelling throughout ("color").
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its
