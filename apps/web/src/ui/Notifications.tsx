@@ -67,7 +67,7 @@ export function NotificationBell() {
   }
 
   return (
-    <div className="menu" ref={ref}>
+    <div className="menu bell-menu" ref={ref}>
       <button className="icon-btn bell" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} aria-expanded={open} onClick={() => setOpen(!open)}>
         <IconBell size={18} />
         {unread ? <span className="bell-count" aria-hidden="true">{unread > 9 ? '9+' : unread}</span> : null}

@@ -7,7 +7,7 @@ import { MAX_FOLDER_DEPTH, type FolderNode, type Issue, describeMinutes, folderT
 import { usePrefs } from '../../lib/prefs.js'
 import { idleMinutes } from '../../lib/session.js'
 
-import { IconEdit, IconFolder, IconGrid, IconInbox, IconLock, IconNote, IconPlus, IconPulse, IconStar, IconTrash, IconUsers } from '../../ui/icons.js'
+import { IconArrowLeft, IconEdit, IconFolder, IconGrid, IconInbox, IconLock, IconNote, IconPlus, IconPulse, IconStar, IconTrash, IconUsers } from '../../ui/icons.js'
 import { TYPES } from '../../ui/kit.js'
 import type { Folder } from './model.js'
 import { t } from '../../lib/i18n.js'
@@ -17,7 +17,7 @@ export type Filter = { kind: 'health'; issue?: Issue } | { kind: 'collection'; i
 export const sameFilter = (a: Filter, b: Filter) => JSON.stringify(a) === JSON.stringify(b)
 
 export function Sidebar({ filter, setFilter, counts, folders, folderCounts, collections, onNewFolder, onRenameFolder, onDeleteFolder,
-  vaults = [], scope = null, setScope, vaultCounts, onNewVault, onRenameVault, onDeleteVault }: {
+  vaults = [], scope = null, setScope, vaultCounts, onNewVault, onRenameVault, onDeleteVault, onBack }: {
   /** The account's vaults besides Personal; scope is the one shown (null: all, '': Personal). */
   vaults?: { id: string; name: string }[]
   scope?: string | null
@@ -26,6 +26,8 @@ export function Sidebar({ filter, setFilter, counts, folders, folderCounts, coll
   onNewVault?: () => void
   onRenameVault?: (id: string, name: string) => void
   onDeleteVault?: (id: string, name: string) => void
+  /** On a narrow screen the column opens in place of the list; this goes back. */
+  onBack?: (() => void) | undefined
   collections: { id: string; label: string; group: string }[]
   filter: Filter
   setFilter: (f: Filter) => void
@@ -42,6 +44,12 @@ export function Sidebar({ filter, setFilter, counts, folders, folderCounts, coll
   const shownTypes = TYPES.filter(({ type }) => counts[type] || (filter.kind === 'type' && filter.type === type))
   return (
     <nav className="sidebar" aria-label="Filter">
+      {onBack ? (
+        <div className="browse-head">
+          <button type="button" className="back-link" autoFocus onClick={onBack}><IconArrowLeft size={16} />{t('Back to items')}</button>
+          <h1>{t('Browse')}</h1>
+        </div>
+      ) : null}
       {setScope ? (
         <div className="vault-switch" aria-label="Vaults">
           <div className="sidebar-heading sidebar-heading-row">

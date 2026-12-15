@@ -40,6 +40,9 @@ export const hi: Record<string, string> = {
   'Help and support': 'मदद और सहायता',
   Notifications: 'सूचनाएँ',
   'Mark all read': 'सब पढ़ा हुआ करें',
+  'Skip to content': 'सीधे सामग्री पर जाएँ',
+  Browse: 'ब्राउज़ करें',
+  'Back to items': 'आइटम पर वापस',
   // Sidebar and list
   'All items': 'सभी आइटम',
   Favorites: 'पसंदीदा',

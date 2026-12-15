@@ -13,7 +13,7 @@ import { checkBreaches } from '../../lib/breach.js'
 import { deleteAttachments } from '../../lib/attachments.js'
 import { useInstance } from '../../lib/instance.js'
 import * as session from '../../lib/session.js'
-import { IconAlert, IconGlobe, IconInbox, IconPlus, IconRows, IconSearch, IconShield, IconStar, IconTrash, IconUpload } from '../../ui/icons.js'
+import { IconAlert, IconFolder, IconGlobe, IconInbox, IconPlus, IconRows, IconSearch, IconShield, IconStar, IconTrash, IconUpload } from '../../ui/icons.js'
 import { Monogram, TYPES, copySecret, typeInfo, useToast } from '../../ui/kit.js'
 import * as prefs from '../../lib/prefs.js'
 import { href, navigate } from '../../lib/router.js'
@@ -71,6 +71,12 @@ export function Vault({ state }: { state: session.Unlocked }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>({ kind: 'view' })
   const [filter, setFilter] = useState<Filter>({ kind: 'all' })
+  // Where the left column does not fit, it opens in place of the list.
+  const [browsing, setBrowsing] = useState(false)
+  const browseRef = useRef<HTMLButtonElement>(null)
+  const stopBrowsing = () => { setBrowsing(false); requestAnimationFrame(() => browseRef.current?.focus()) }
+  // Any change of view, such as a folder just made, shows its items.
+  useEffect(() => { setBrowsing(false) }, [filter, scope])
   // Opened items, for "Opened lately" on the home pane.
   useEffect(() => { if (selectedId && state.userId) rememberOpened(state.userId, selectedId) }, [selectedId, state.userId])
   const [query, setQuery] = useState('')
@@ -423,15 +429,15 @@ export function Vault({ state }: { state: session.Unlocked }) {
         <div className="search">
           <IconSearch size={16} />
           <input ref={searchRef} type="search" placeholder={t('Search vault')} aria-label={t('Search vault')}
-                 value={query} onChange={(e) => setQuery(e.target.value)} />
+                 value={query} onChange={(e) => { setQuery(e.target.value); setBrowsing(false) }} />
           <kbd>/</kbd>
         </div>
       }
       actions={<button className="btn btn-primary" onClick={startNew}><IconPlus size={16} /><span className="hide-sm">{t('New item')}</span></button>}
     >
-      <div className={`layout ${paneOpen ? 'pane-open' : ''}`}>
-        <Sidebar filter={filter} setFilter={setFilter} counts={counts} folders={folders} folderCounts={folderCounts}
-                 vaults={vault.vaults.map((v) => ({ id: v.id, name: v.name }))} scope={scope} setScope={(sc) => { setScope(sc); setSelectedId(null); setMode({ kind: 'view' }) }} vaultCounts={vaultCounts}
+      <div className={`layout ${paneOpen ? 'pane-open' : ''} ${browsing ? 'browse-open' : ''}`}>
+        <Sidebar filter={filter} setFilter={(f) => { setFilter(f); if (browsing) stopBrowsing() }} onBack={browsing ? stopBrowsing : undefined} counts={counts} folders={folders} folderCounts={folderCounts}
+                 vaults={vault.vaults.map((v) => ({ id: v.id, name: v.name }))} scope={scope} setScope={(sc) => { setScope(sc); if (browsing) stopBrowsing(); setSelectedId(null); setMode({ kind: 'view' }) }} vaultCounts={vaultCounts}
                  onNewVault={() => setDialog({ kind: 'vault-new' })}
                  onRenameVault={(id, name) => setDialog({ kind: 'vault-rename', id, name })}
                  onDeleteVault={(id, name) => setDialog({ kind: 'vault-delete', id, name })}
@@ -538,6 +544,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
             </div>
           ) : null}
           <div className="filter-chips">
+            <button ref={browseRef} type="button" className="chip chip-browse" onClick={() => setBrowsing(true)}><IconFolder size={14} />{t('Browse')}</button>
             {chips.map(({ f, label }) => (
               <button key={JSON.stringify(f)} className={`chip ${sameFilter(filter, f) ? 'chip-active' : ''}`} onClick={() => setFilter(f)}>{label}</button>
             ))}
@@ -730,7 +737,7 @@ function MemberOnboarding({ teams }: { teams: ReturnType<typeof useTeams> }) {
       ))}
       {fresh.map((o) => (
         <div key={o.id} className="alert alert-ok list-alert onboarding" role="status">
-          <span><strong>You are in {o.name}.</strong> What it shares with you appears under <strong>Shared</strong> in the left column, encrypted to your own key. {o.policies.requireTwoFactor ? 'It requires two-factor sign-in. ' : ''}Ask an admin if you need a collection you cannot see.</span>
+          <span><strong>You are in {o.name}.</strong> What it shares with you is among your items, and by collection under <strong>Shared</strong>, encrypted to your own key. {o.policies.requireTwoFactor ? 'It requires two-factor sign-in. ' : ''}Ask an admin if you need a collection you cannot see.</span>
           <button className="btn btn-ghost btn-sm" onClick={() => dismiss(o.id)}>Got it</button>
         </div>
       ))}

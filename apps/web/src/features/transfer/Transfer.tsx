@@ -135,7 +135,7 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
         <>
           <p className="muted small">
             From Chrome, Edge, Brave, Firefox, Safari, Bitwarden (JSON or CSV), 1Password, LastPass, KeePass, Zoho Vault,
-            a Vault encrypted export, or a Vault personal backup. Other CSV files work when their columns have recognisable names.
+            a Vault encrypted export, or a Vault personal backup. Other CSV files work when their columns have recognizable names.
           </p>
           <label className="file-drop">
             <input type="file" accept=".csv,.json,.txt,text/csv,application/json" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
