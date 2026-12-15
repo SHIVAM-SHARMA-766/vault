@@ -500,8 +500,10 @@ project can do now. One item at a time, each finished in detail before the next.
   again, publishing the website and an organization's recovery key are steps on the page. The
   master password asked before a sensitive change stays in front on purpose: it can interrupt any
   page, and nothing else should happen until it is answered.*
-- [ ] E5 The same in the vault: naming and deleting folders and vaults, and
-  sharing by link. Then the first-run setup wizard, the last dialog of the admin console.
+- [x] E5 The same in the vault. *Built: naming and deleting folders and vaults open in the detail
+  pane (the whole screen on a phone), above an item being edited so nothing typed is lost; a
+  share link is made under the item's own buttons.*
+- [ ] E6 The first-run setup wizard, the last dialog of the admin console, as a page.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

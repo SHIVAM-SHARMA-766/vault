@@ -14,7 +14,7 @@ async function newFolder(page, name, parent) {
     await page.getByRole('button', { name: 'New folder', exact: true }).click()
   }
   await page.fill('#fd-name', name)
-  await page.locator('.modal').getByRole('button', { name: 'Save' }).click()
+  await page.locator('.pane-step').getByRole('button', { name: 'Save' }).click()
   await page.waitForSelector(`.folder-item:has-text("${name}")`)
 }
 

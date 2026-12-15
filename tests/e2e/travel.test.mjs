@@ -23,7 +23,7 @@ test('travel mode hides vaults not marked safe until it is turned off with the m
     await addLogin(page, 'Bank')
     await page.getByRole('button', { name: 'New vault' }).click()
     await page.fill('#fd-name', 'Holiday')
-    await page.click('.modal .btn-primary')
+    await page.click('.pane-step .btn-primary')
     await page.waitForSelector('text=Vault “Holiday” created')
     await addLogin(page, 'Airline')
 

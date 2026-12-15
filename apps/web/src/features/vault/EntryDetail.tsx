@@ -10,7 +10,7 @@ import { Markdown } from '../../ui/Markdown.js'
 import { IconAlert, IconArrowLeft, IconClock, IconCopy, IconExternal, IconKey, IconDownload, IconLink, IconUsers, IconEdit, IconInbox, IconLock, IconRefresh, IconShield, IconStar, IconTrash } from '../../ui/icons.js'
 import { Monogram, copySecret, iconHost, typeInfo, useToast } from '../../ui/kit.js'
 import { FieldView, SecretRow, TextRow } from './fields.js'
-import { ShareLinkDialog } from './ShareLink.js'
+import { ShareLinkForm } from './ShareLink.js'
 import { describeSize, saveAttachment } from '../../lib/attachments.js'
 import type { Decrypted, Folder, Version } from './model.js'
 import { day, when } from '../../lib/format.js'
@@ -92,10 +92,10 @@ export function EntryDetail({ entry, folders, related = [], onOpenItem, vaultNam
                     disabled={entry.unreadable} aria-pressed={showHistory} aria-label={t('History')}><IconClock size={15} /><span className="btn-label">{t('History')}</span></button>
           )}
           {!shared && (shareTargets.length || onShareWithPerson) ? (
-            <button className={`btn btn-secondary btn-sm ${sharing ? 'btn-pressed' : ''}`} onClick={() => setSharing(!sharing)} aria-label={t('Share')}><IconUsers size={15} /><span className="btn-label">{t('Share')}</span></button>
+            <button className={`btn btn-secondary btn-sm ${sharing ? 'btn-pressed' : ''}`} onClick={() => { setSharing(!sharing); setLinking(false) }} aria-label={t('Share')}><IconUsers size={15} /><span className="btn-label">{t('Share')}</span></button>
           ) : null}
           {vaultKey && !shared ? (
-            <button className="btn btn-secondary btn-sm" onClick={() => setLinking(true)} disabled={entry.unreadable} aria-label="Share by link"><IconLink size={15} /><span className="btn-label">{t('Link')}</span></button>
+            <button className={`btn btn-secondary btn-sm ${linking ? 'btn-pressed' : ''}`} aria-pressed={linking} onClick={() => { setLinking(!linking); setSharing(false) }} disabled={entry.unreadable} aria-label="Share by link"><IconLink size={15} /><span className="btn-label">{t('Link')}</span></button>
           ) : null}
           {onToggleArchive ? (
             <button className="btn btn-secondary btn-sm" onClick={onToggleArchive} disabled={entry.unreadable}
@@ -199,7 +199,7 @@ export function EntryDetail({ entry, folders, related = [], onOpenItem, vaultNam
           <span>Tell the admins whenever someone opens this</span></label>
       ) : shared?.sensitive ? <p className="muted small">Sensitive: the organization&apos;s admins are told when it is opened, revealed or copied.</p> : null}
 
-      {linking && vaultKey ? <ShareLinkDialog entry={entry} vaultKey={vaultKey} maxDays={linkMaxDays} onClose={() => setLinking(false)} /> : null}
+      {linking && vaultKey ? <ShareLinkForm entry={entry} vaultKey={vaultKey} maxDays={linkMaxDays} onClose={() => setLinking(false)} /> : null}
 
       {showHistory ? <History entry={entry} load={loadHistory} onRestore={onRestore} /> : null}
 

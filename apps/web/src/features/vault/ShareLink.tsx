@@ -15,7 +15,7 @@ import { when } from '../../lib/format.js'
 const EXPIRY = [[3600, '1 hour'], [86_400, '1 day'], [7 * 86_400, '7 days'], [30 * 86_400, '30 days']] as const
 const VIEWS = [[1, 'Once'], [2, '2 times'], [5, '5 times'], [10, '10 times'], [null, 'No limit']] as const
 
-export function ShareLinkDialog({ entry, vaultKey, maxDays = 30, onClose }: { entry: EntryContent; vaultKey: Uint8Array; maxDays?: number; onClose: () => void }) {
+export function ShareLinkForm({ entry, vaultKey, maxDays = 30, onClose }: { entry: EntryContent; vaultKey: Uint8Array; maxDays?: number; onClose: () => void }) {
   const expiry = EXPIRY.filter(([v]) => v <= maxDays * 86_400)
   const [expiresIn, setExpiresIn] = useState<number>(86_400)
   const [maxViews, setMaxViews] = useState<number | null>(1)
@@ -38,22 +38,22 @@ export function ShareLinkDialog({ entry, vaultKey, maxDays = 30, onClose }: { en
   }
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sl-title" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
-      <form className="modal" onSubmit={create}>
+      <form className="step-form share-step" aria-labelledby="sl-title" onSubmit={create}
+            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
         <h2 id="sl-title">Share “{entry.name || 'Untitled'}” by link</h2>
         {link ? (
           <>
-            <p className="muted">Anyone with this link can open the item, until {when(link.expiresAt)}{maxViews ? `, ${maxViews === 1 ? 'once' : `${maxViews} times`}` : ''}. Send it over a channel you trust.</p>
+            <p className="muted small">Anyone with this link can open the item, until {when(link.expiresAt)}{maxViews ? `, ${maxViews === 1 ? 'once' : `${maxViews} times`}` : ''}. Send it over a channel you trust.</p>
             <div className="share-link">
               <input readOnly aria-label="Share link" value={link.url} onFocus={(e) => e.currentTarget.select()} className="mono" />
               <CopyButton value={link.url} label="link" />
             </div>
             <p className="muted small">The key is the part after #. Vault never receives it, so it cannot show you this link again — copy it now. You can revoke it in Settings → Security.</p>
-            <div className="modal-actions"><button type="button" className="btn btn-primary" onClick={onClose}>Done</button></div>
+            <div className="confirm-actions"><button type="button" className="btn btn-primary btn-sm" onClick={onClose}>Done</button></div>
           </>
         ) : (
           <>
-            <p className="muted">Makes an encrypted copy of this item that opens without an account. Later edits to the item are not in the copy.</p>
+            <p className="muted small">Makes an encrypted copy of this item that opens without an account. Later edits to the item are not in the copy.</p>
             <div className="grid-2">
               <div className="field">
                 <label htmlFor="sl-expiry">Expires after</label>
@@ -69,13 +69,12 @@ export function ShareLinkDialog({ entry, vaultKey, maxDays = 30, onClose }: { en
               </div>
             </div>
             {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
-            <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? <span className="spinner" /> : null}Create link</button>
+            <div className="confirm-actions">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? <span className="spinner" /> : null}Create link</button>
             </div>
           </>
         )}
       </form>
-    </div>
   )
 }
