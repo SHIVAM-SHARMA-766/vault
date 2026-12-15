@@ -17,14 +17,16 @@ import { type ServerTab, ServerSection, serverTabs } from '../admin/Admin.js'
 import { useTeams } from '../orgs/model.js'
 import { TeamHealth } from './TeamHealth.js'
 import { ReauthPrompt } from '../admin/Reauth.js'
-import { OrgBackup, OrgMembers, OrgRecovery, PermissionSets, PoliciesForm, useOrgPeople } from '../orgs/Orgs.js'
+import { InvitePerson } from './InvitePerson.js'
+import { PermissionSets } from './PermissionSets.js'
+import { OrgBackup, OrgMembers, OrgRecovery, PoliciesForm, useOrgPeople } from '../orgs/Orgs.js'
 import { CollectionsSection, GroupsSection } from './OrgEntities.js'
 import { OrgActivity } from './OrgActivity.js'
 
 type ConsoleRoute = Extract<Route, { name: 'console' }>
 
 const ORG_SECTIONS = [
-  { id: 'members', label: 'People', Icon: IconUser, intro: 'Everyone in the organization: who is waiting for you to confirm them, who is invited, and inviting more.' },
+  { id: 'members', label: 'People', Icon: IconUser, intro: 'Everyone in the organization: who belongs, who is invited, and who is waiting for you to confirm them.' },
   { id: 'groups', label: 'Groups', Icon: IconUsers, intro: 'Teams of members, to give collections to several people at once.' },
   { id: 'collections', label: 'Collections', Icon: IconFolder, intro: 'Shared folders, who can open each, and requests for access.' },
   { id: 'health', label: 'Password health', Icon: IconPulse, intro: 'Weak, reused, old and breached passwords in the collections you manage, worked out in this browser.' },
@@ -160,6 +162,9 @@ function OrgNav({ orgId, section }: { orgId: string; section: string | null }) {
   return <NavList items={[...ORG_SECTIONS]} active={active} onGo={go} />
 }
 
+/** What the page that adds one is called, per section. */
+const NEW_LABEL: Partial<Record<OrgSection, string>> = { members: 'Invite someone', groups: 'New group', collections: 'New collection', sets: 'New permission set' }
+
 function OrgScope({ state, orgId, fallbackName, section, item = null }: { state: session.Unlocked; orgId: string; fallbackName: string; section: string | null; item?: string | null }) {
   const teams = useTeams(state.vaultKey)
   const org = teams.orgs.find((o) => o.id === orgId)
@@ -168,7 +173,8 @@ function OrgScope({ state, orgId, fallbackName, section, item = null }: { state:
   const info = ORG_SECTIONS.find((t) => t.id === tab)!
   // A group or collection has a page of its own under its section.
   // The crumb for a group or collection page: its name, or "New …".
-  const itemLabel = !item ? null : item === 'new' ? `New ${tab === 'groups' ? 'group' : 'collection'}`
+  const itemLabel = !item ? null : item === 'new' ? NEW_LABEL[tab] ?? null
+    : tab === 'sets' ? 'Edit'
     : tab === 'groups' ? people.groups.find((g) => g.id === item)?.name ?? null
     : tab === 'collections' ? teams.collections.find((c) => c.id === item)?.name ?? null : null
   const goItem = (next: string | null) => navigate(href({ name: 'console', scope: 'org', org: orgId, section: tab, item: next }))
@@ -190,11 +196,13 @@ function OrgScope({ state, orgId, fallbackName, section, item = null }: { state:
       {teams.error ? <p className="alert alert-error"><IconAlert size={16} />{teams.error}</p> : null}
       {!org ? <div className="skeletons"><div className="skeleton" /></div> : (
         <>
-          {tab === 'members' ? <OrgMembers org={org} teams={teams} selfId={state.userId} people={people} /> : null}
+          {tab === 'members' ? (item === 'new'
+            ? <InvitePerson org={org} people={people} go={goItem} />
+            : <OrgMembers org={org} teams={teams} selfId={state.userId} people={people} onInvite={() => goItem('new')} />) : null}
           {tab === 'groups' ? <GroupsSection org={org} teams={teams} people={people} item={item} go={goItem} /> : null}
           {tab === 'collections' ? <CollectionsSection org={org} teams={teams} people={people} item={item} go={goItem} /> : null}
           {tab === 'health' ? <TeamHealth org={org} teams={teams} /> : null}
-          {tab === 'sets' ? <PermissionSets org={org} /> : null}
+          {tab === 'sets' ? <PermissionSets org={org} item={item} go={goItem} /> : null}
           {tab === 'policies' ? <section className="settings-card org-card" aria-label={org.name}><PoliciesForm org={org} teams={teams} always /></section> : null}
           {tab === 'activity' ? <OrgActivity org={org} teams={teams} members={people.members} groups={people.groups} /> : null}
           {tab === 'recovery' ? (

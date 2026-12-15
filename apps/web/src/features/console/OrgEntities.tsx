@@ -14,11 +14,11 @@ import { useToast } from '../../ui/kit.js'
 import { type OrgPeople, PERMISSION_LABEL, Requests, describeSet, usePermissionSets } from '../orgs/Orgs.js'
 import type { OrgView, Teams } from '../orgs/model.js'
 
-type Go = (item: string | null) => void
+export type Go = (item: string | null) => void
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-function BackLink({ label, go }: { label: string; go: Go }) {
+export function BackLink({ label, go }: { label: string; go: Go }) {
   return <button type="button" className="back-link entity-back" onClick={() => go(null)}><IconArrowLeft size={16} />{label}</button>
 }
 

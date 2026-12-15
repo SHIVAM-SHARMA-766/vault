@@ -864,8 +864,6 @@ a.brand:hover .brand-mark { filter: brightness(1.1); }
 .badge-shared { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 .shared-note { margin: 0 0 12px; }
 .org-card .small-head { margin-top: 14px; }
-.org-invite { margin: 10px 0 4px; flex-wrap: wrap; }
-.org-invite input:not([type=checkbox]) { flex: 1; min-width: 160px; }
 .collection-row { align-items: flex-start; }
 .access-panel { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .access-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1109,14 +1107,11 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin: 0 1px; 
   .console-chips { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 8px; }
   .console-chips .chip { flex-shrink: 0; }
 }
-.org-invite .inline-form { flex-wrap: wrap; }
-.org-invite .inline-form input { flex: 1 1 200px; min-width: 0; }
 .console-org .settings-head { margin-bottom: 16px; }
 .console-sub { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
 .org-manage { margin: 4px 0 8px; }
 .org-more { margin-top: 14px; }
 .org-more summary { cursor: pointer; color: var(--text-2); }
-.org-invite { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .invite-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; border: 0; padding: 0; }
 .invite-groups .check { margin: 0; display: inline-flex; align-items: center; gap: 6px; width: auto; }
 .invite-groups .check input[type=checkbox] { width: 15px; height: 15px; flex: none; margin: 0; }
@@ -1130,13 +1125,14 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin: 0 1px; 
 .account-menu summary::-webkit-details-marker { display: none; }
 .account-menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; min-width: 180px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); }
 .account-menu-pop .btn { justify-content: flex-start; }
-.signup-code { margin-top: 12px; }
 .console-prompt { padding-bottom: 0; }
 
 /* Permission sets (decisions/0032, 2b) */
-.set-form { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); max-width: 560px; }
 .set-level { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
-.set-level legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.set-level legend { padding: 0; font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+.set-options { margin-bottom: 14px; }
+.set-options .check { display: flex; align-items: center; gap: 9px; width: auto; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--text); }
+.set-options .check input { width: 16px; height: 16px; flex: none; margin: 0; }
 .set-hint { margin-top: 8px; }
 
 /* Team password health (decisions/0032, 2c) */
@@ -1152,9 +1148,6 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin: 0 1px; 
 .health-issues { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .health-collection { justify-content: space-between; }
 
-/* Guests (decisions/0032, 2d) */
-.guest-until { display: grid; gap: 4px; margin-top: 8px; max-width: 420px; }
-.guest-until input { max-width: 200px; }
 
 /* Tenants (decisions/0033) */
 .company-invite { margin-bottom: 18px; }
@@ -1635,12 +1628,8 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 .invite-toggle { margin: 0 0 14px; }
 .pw-group > .hint { margin: 0 0 12px; }
 
-/* Organization invite: labelled fields on a grid, the action in a footer. */
-.org-invite-grid { display: grid; grid-template-columns: 1.4fr 1fr 0.8fr; gap: 12px; }
-.org-invite-grid .field { margin: 0; }
 .invite-foot .hint { margin: 0; max-width: 60ch; }
-.guest-until, .invite-groups { margin-top: 12px; }
-@media (max-width: 760px) { .org-invite-grid { grid-template-columns: 1fr; } }
+.invite-groups { margin-top: 12px; }
 /* Roles page (review R1): role cards, then the permission matrix. */
 .role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .role-card { display: flex; flex-direction: column; gap: 6px; }

@@ -30,6 +30,7 @@ test('a guest sees only the collection given to them, with the end date, and not
 
     // Invited as a guest, until a date.
     await s.manage(alice, 'Acme', 'People')
+    await alice.getByRole('button', { name: 'Invite someone' }).click()
     await alice.fill('input[aria-label="Email to invite"]', 'gus@example.test')
     await alice.fill('input[aria-label="Name for this member"]', 'Gus (auditor)')
     await alice.selectOption('select[aria-label="Invite as"]', 'guest')

@@ -29,6 +29,7 @@ test('a swapped or unsigned grant is refused after signing; honest grants open',
     await s.manage(alice, 'Acme', 'Collections')
     await s.newCollection(alice, 'Finance')
     await s.manage(alice, 'Acme', 'Members')
+    await alice.getByRole('button', { name: 'Invite someone' }).click()
     await alice.fill('input[aria-label="Email to invite"]', 'bob@example.test')
     await alice.fill('input[aria-label="Name for this member"]', 'Bob')
     await alice.getByRole('button', { name: 'Invite', exact: true }).click()

@@ -33,6 +33,7 @@ test('share a collection between two people, confirmed by fingerprint, then remo
     const bob = await s.person()
     await s.register(bob, 'bob@example.test')
     await s.manage(alice, 'Acme', 'Members')
+    await alice.getByRole('button', { name: 'Invite someone' }).click()
     await alice.fill('input[aria-label="Email to invite"]', 'bob@example.test')
     await alice.fill('input[aria-label="Name for this member"]', 'Bob')
     await alice.getByRole('button', { name: 'Invite', exact: true }).click()
