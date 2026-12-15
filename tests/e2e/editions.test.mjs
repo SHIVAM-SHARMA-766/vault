@@ -93,6 +93,7 @@ test('a business Vault: one company, People, a sign-up code for a newcomer, Add 
 
     // A newcomer with no account: one invitation, with a sign-up code.
     await s.manage(it, 'Acme', 'People')
+    await it.getByRole('button', { name: 'Invite someone' }).click()
     await it.fill('input[aria-label="Email to invite"]', 'newcomer@acme.test')
     await it.fill('input[aria-label="Name for this member"]', 'Nia')
     await it.getByRole('button', { name: 'Invite', exact: true }).click()

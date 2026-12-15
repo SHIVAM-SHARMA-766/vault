@@ -248,18 +248,13 @@ export function useOrgPeople(org: OrgView | undefined, teams: Teams) {
 export type OrgPeople = ReturnType<typeof useOrgPeople>
 
 /** The admin's members section: confirming by fingerprint, re-confirming
- *  after a key change, removing, and inviting. */
-export function OrgMembers({ org, teams, selfId, people, direct = false }: { org: OrgView; teams: Teams; selfId: string; people: OrgPeople; direct?: boolean }) {
+ *  after a key change, and removing. Inviting has its own page
+ *  (features/console/InvitePerson.tsx). */
+export function OrgMembers({ org, teams, selfId, people, direct = false, onInvite }: { org: OrgView; teams: Teams; selfId: string; people: OrgPeople; direct?: boolean; onInvite?: () => void }) {
   const toast = useToast()
   const { members, pending, groups } = people
   const [confirming, setConfirming] = useState<{ m: OrgMember; fp: string } | null>(null)
   const [reconfirming, setReconfirming] = useState<{ m: OrgMember; fp: string } | null>(null)
-  const [email, setEmail] = useState('')
-  const [label, setLabel] = useState('')
-  const [inviteGroups, setInviteGroups] = useState<string[]>([])
-  // A guest (2d): only the collections given to them, optionally until a date.
-  const [inviteRole, setInviteRole] = useState<'member' | 'guest'>('member')
-  const [guestUntil, setGuestUntil] = useState('')
   const waiting = members.filter((m) => m.status === 'accepted')
   // People (decisions/0032): with the server's account facts and actions for
   // an admin who also holds those permissions, and in a business Vault, the
@@ -273,7 +268,6 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
   useEffect(() => { void loadAccounts().catch(() => setAccounts(null)) }, [seeAccounts, members.length])
   const accountOf = (id: string) => accounts?.find((a) => a.userId === id)
   const outside = edition === 'business' && accounts ? accounts.filter((a) => !members.some((m) => m.userId === a.userId)) : []
-  const [signup, setSignup] = useState<{ label: string; code: string; emailed: boolean; expiresAt: string; warning?: string } | null>(null)
   async function accountAction(label: string, run: (t: string) => Promise<unknown>, done: string) {
     try { await run(await session.token()); toast(done); await loadAccounts() }
     catch (err) { toast(err instanceof Error ? err.message : `Could not ${label}.`, 'error') }
@@ -286,9 +280,10 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
     <section className="settings-card org-card" aria-label={org.name}>
       {/* In the admin console the page already names the organization; the
           card says what is in it. A direct share keeps its name. */}
-      <div className="settings-card-head"><IconUser size={18} />{direct
+      <div className="settings-card-head entity-head"><IconUser size={18} />{direct
         ? <><h2>{org.name}</h2><span className="pill" title="Made by Share with a person: just the two of you">Direct share</span></>
-        : <h2>{members.length} member{members.length === 1 ? '' : 's'}{pending.length ? ` · ${pending.length} invited` : ''}</h2>}</div>
+        : <h2>{members.length} member{members.length === 1 ? '' : 's'}{pending.length ? ` · ${pending.length} invited` : ''}</h2>}
+        {onInvite ? <button type="button" className="btn btn-primary btn-sm" onClick={onInvite}><IconPlus size={15} />Invite someone</button> : null}</div>
       {waiting.length ? <p className="alert alert-info"><IconAlert size={16} /><span>{waiting.length === 1 ? `${waiting[0]!.label} is` : `${waiting.length} people are`} waiting for you to confirm them. Ask them to read you their fingerprint first.</span></p> : null}
       {org.ownerChanged ? <OwnerChanged org={org} teams={teams} /> : null}
 
@@ -410,127 +405,6 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
           </div>
         </div>
       ) : null}
-
-      {direct ? null : <form className="org-invite" onSubmit={async (e) => {
-        e.preventDefault()
-        try {
-          // A business Vault sends someone without an account a sign-up code too (0032).
-          const until = inviteRole === 'guest' && guestUntil ? new Date(`${guestUntil}T23:59:59`).toISOString() : undefined
-          const res = await api.orgs.invite(await session.token(), org.id, email.trim(), label.trim(), inviteRole, inviteGroups, edition === 'business', until)
-          const who = label.trim() || email.trim().split('@')[0]!
-          if (res.signup) setSignup({ label: who, ...res.signup, ...(res.warning ? { warning: res.warning } : {}) })
-          else toast('Invited. They will see it when they sign in.')
-          setEmail(''); setLabel(''); setInviteGroups([]); setInviteRole('member'); setGuestUntil(''); await people.reload()
-        } catch (err) { toast(err instanceof Error ? err.message : 'Could not invite.', 'error') }
-      }}>
-        <h3 className="small-head">Invite someone</h3>
-        <div className="org-invite-grid">
-          <div className="field">
-            <label htmlFor="oi-email">Email</label>
-            <input id="oi-email" type="email" required placeholder="name@example.com" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="oi-label">Name <span className="muted">(for you, optional)</span></label>
-            <input id="oi-label" placeholder="e.g. Ravi" aria-label="Name for this member" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="oi-role">Invite as</label>
-            <select id="oi-role" aria-label="Invite as" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as 'member' | 'guest')}>
-              <option value="member">Member</option>
-              <option value="guest">Guest</option>
-            </select>
-          </div>
-        </div>
-        {inviteRole === 'guest' ? (
-          <div className="guest-until">
-            <label htmlFor="guest-until" className="small">Guest until <span className="muted">(optional)</span></label>
-            <input id="guest-until" type="date" value={guestUntil} min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)} max={new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10)} onChange={(e) => setGuestUntil(e.target.value)} />
-            <p className="hint">A guest sees only the collections you give them, not the other members or groups, and cannot ask for more. Their access ends on this date.</p>
-          </div>
-        ) : null}
-        {groups.length ? (
-          <div className="invite-groups" role="group" aria-label="Add to groups once confirmed">
-            <span className="small muted">Add to groups once confirmed:</span>
-            {groups.map((g) => (
-              <label key={g.id} className="check"><input type="checkbox" checked={inviteGroups.includes(g.id)}
-                onChange={(e) => setInviteGroups(e.target.checked ? [...inviteGroups, g.id] : inviteGroups.filter((x) => x !== g.id))} /><span>{g.name}</span></label>
-            ))}
-          </div>
-        ) : null}
-        <div className="invite-foot">
-          <p className="hint">{edition === 'business'
-            ? 'Someone without an account gets a sign-up code. They accept under My organizations, then you confirm them here by fingerprint.'
-            : 'They need an account on this server. They accept under My organizations, then you confirm them here by fingerprint.'}</p>
-          <button className="btn btn-primary" type="submit"><IconPlus size={16} />Invite</button>
-        </div>
-        {signup ? (
-          <div className="confirm signup-code" role="status">
-            <p><strong>{signup.label} has no account yet.</strong> {signup.emailed ? 'They were emailed a sign-up link.' : 'Send them this sign-up code, by a channel you trust:'} It works once, until {when(signup.expiresAt)}; then they accept the invitation and you confirm them here.</p>
-            {signup.emailed ? null : <div className="recovery-key"><code>{signup.code}</code><CopyButton value={signup.code} label="Sign-up code" /></div>}
-            {signup.warning ? <p className="alert alert-warn"><IconAlert size={16} />{signup.warning}</p> : null}
-            <div className="confirm-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => setSignup(null)}>Done</button></div>
-          </div>
-        ) : null}
-      </form>}
-    </section>
-  )
-}
-
-/** The admin's collections section: access requests first, then every
- *  collection with who can open it, then a new one. */
-/** The console's Permission sets section (decisions/0032, 2b): the built-in
- *  sets, and custom ones an admin makes from the same rights. */
-export function PermissionSets({ org }: { org: OrgView }) {
-  const toast = useToast()
-  const { sets, reload } = usePermissionSets(org.id)
-  const blank = { id: '', name: '', level: 'view' as SharePermission, reveal: true, fill: true, export: false }
-  const [draft, setDraft] = useState<typeof blank | null>(null)
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    if (!draft) return
-    try { await api.orgs.putPermissionSet(await session.token(), org.id, { ...draft, id: draft.id || crypto.randomUUID(), name: draft.name.trim() }); toast(`Saved ${draft.name.trim()}`); setDraft(null); await reload() }
-    catch (err) { toast(err instanceof Error ? err.message : 'Could not save it.', 'error') }
-  }
-  return (
-    <section className="settings-card org-card" aria-label={org.name}>
-      <div className="settings-card-head"><IconShield size={18} /><h2>{sets.length} permission set{sets.length === 1 ? '' : 's'}</h2></div>
-      <ul className="device-list set-list">
-        {sets.map((x) => (
-          <li key={x.id} className="device-row set-row">
-            <div className="device-text">
-              <span className="device-name">{x.name}{x.builtin ? <span className="pill">Built in</span> : null}</span>
-              <span className="muted small">{describeSet(x)}</span>
-            </div>
-            {x.builtin ? null : (
-              <div className="device-actions">
-                <button className="btn btn-secondary btn-sm" onClick={() => setDraft({ id: x.id, name: x.name, level: x.level, reveal: x.reveal, fill: x.fill, export: x.export })}>Edit</button>
-                <ConfirmButton className="icon-btn icon-danger" ariaLabel={`Remove ${x.name}`} label={<IconX size={15} />}
-                  message={`Remove the permission set ${x.name}?`} confirm="Yes, remove"
-                  onConfirm={async () => {
-                    try { await api.orgs.deletePermissionSet(await session.token(), org.id, x.id); toast(`${x.name} removed`); await reload() }
-                    catch (err) { toast(err instanceof Error ? err.message : 'Could not remove it.', 'error') }
-                  }} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {draft ? (
-        <form className="set-form" onSubmit={save} aria-label={draft.id ? `Edit ${draft.name}` : 'New permission set'}>
-          <div className="field"><label htmlFor="set-name">Name</label><input id="set-name" required maxLength={80} placeholder="e.g. Auditor" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
-          <fieldset className="field set-level"><legend>Items</legend>
-            {(['view', 'edit', 'manage'] as SharePermission[]).map((l) => (
-              <label key={l} className="check"><input type="radio" name="set-level" checked={draft.level === l} onChange={() => setDraft({ ...draft, level: l })} />
-                <span>{l === 'view' ? 'Open and use them' : l === 'edit' ? 'Add and change them' : 'Add and change them, and give access'}</span></label>
-            ))}
-          </fieldset>
-          <label className="check"><input type="checkbox" checked={draft.reveal} onChange={(e) => setDraft({ ...draft, reveal: e.target.checked })} /><span>See and copy passwords (off: fill only)</span></label>
-          <label className="check"><input type="checkbox" checked={draft.fill} onChange={(e) => setDraft({ ...draft, fill: e.target.checked })} /><span>Fill pages with the browser extension</span></label>
-          <label className="check"><input type="checkbox" checked={draft.export} onChange={(e) => setDraft({ ...draft, export: e.target.checked })} /><span>Include items in organization backups</span></label>
-          <p className="hint">Changing a set changes it for everyone it was given to.</p>
-          <div className="settings-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => setDraft(null)}>Cancel</button><button type="submit" className="btn btn-primary btn-sm" disabled={!draft.name.trim()}>Save set</button></div>
-        </form>
-      ) : <button className="btn btn-secondary btn-sm" onClick={() => setDraft(blank)}><IconPlus size={14} />New permission set</button>}
     </section>
   )
 }

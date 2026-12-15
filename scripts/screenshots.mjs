@@ -147,6 +147,7 @@ try {
   await s.manage(page, 'Rao Family', 'Groups')
   await s.newGroup(page, 'Parents')
   await s.manage(page, 'Rao Family', 'Members')
+  await page.getByRole('button', { name: 'Invite someone' }).click()
   await page.fill('input[aria-label="Email to invite"]', 'ravi@example.com')
   await page.fill('input[aria-label="Name for this member"]', 'Ravi')
   await page.getByRole('button', { name: 'Invite', exact: true }).click()

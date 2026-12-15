@@ -515,11 +515,13 @@ project can do now. One item at a time, each finished in detail before the next.
   settings and organization pages. *Built: a group, a collection and the pages that make them are
   titled with their own name; the vault's list title is its main heading; an organization page's
   breadcrumbs are links, as on server pages.*
-- [ ] P3 Inviting has a page of its own, for an organization's People, server Invitations and
-  Emergency access; the list comes first. New permission set sits at the top like New group.
+- [x] P3 Organization pages: inviting someone, and making or changing a permission set, each have
+  a page of their own, opened from a button at the top; the list comes first.
+- [ ] P3b The same for server Invitations, Tenants and Emergency access.
 - [ ] P4 An organization with no passwords is scored 100 of 100; say there is nothing to check yet.
 - [ ] P5 Touch targets: search boxes, breadcrumbs and number fields are too short for a finger.
 - [ ] P6 Small words: "Favourites" beside "Favorites"; a Types heading with nothing under it in an empty vault.
+- [ ] P7 `scripts/demo-seed.mjs` still looks for the old Collections and Members forms; bring it up to date.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

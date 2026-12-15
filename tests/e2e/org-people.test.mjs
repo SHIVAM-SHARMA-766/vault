@@ -39,6 +39,7 @@ test('group on invite, then removal lists the passwords to change until they are
 
     // Invite Bob into Engineering.
     await s.manage(alice, 'Acme', 'Members')
+    await alice.getByRole('button', { name: 'Invite someone' }).click()
     await alice.waitForSelector('.invite-groups')
     await alice.fill('input[aria-label="Email to invite"]', 'bob@example.test')
     await alice.fill('input[aria-label="Name for this member"]', 'Bob')

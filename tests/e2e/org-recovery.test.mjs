@@ -36,6 +36,7 @@ test('a member recovers an organization with its recovery key and opens what it 
     await s.manage(alice, 'Acme', 'Recovery & backup')
     await alice.waitForSelector('text=covers 1 of 1 collection')
     await s.manage(alice, 'Acme', 'Members')
+    await alice.getByRole('button', { name: 'Invite someone' }).click()
     await alice.fill('input[aria-label="Email to invite"]', 'bob@example.test')
     await alice.fill('input[aria-label="Name for this member"]', 'Bob')
     await alice.getByRole('button', { name: 'Invite', exact: true }).click()
