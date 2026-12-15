@@ -198,6 +198,7 @@ async function menu(page, item) {
 async function inviteCode(owner, label) {
   await menu(owner, 'Admin')
   await owner.locator('.sidebar .side-item', { hasText: 'Invitations' }).click()
+  await owner.getByRole('button', { name: 'Invite someone' }).click()
   await owner.fill('#inv-label', label)
   await owner.getByRole('button', { name: 'Create invitation' }).click()
   const code = (await owner.locator('.recovery-key code').first().innerText()).trim()
@@ -218,6 +219,7 @@ async function companyCode(owner, company) {
   const tenants = owner.locator('.sidebar .side-item', { hasText: 'Tenants' })
   await tenants.waitFor({ timeout: 30_000 })
   await tenants.click()
+  await owner.getByRole('button', { name: 'Invite a company' }).click()
   await owner.fill('input[aria-label="Company name"]', company)
   await owner.getByRole('button', { name: 'Create invitation' }).click()
   return (await owner.locator('.company-code .recovery-key code').innerText()).trim()

@@ -12,7 +12,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 
 export type Route =
   | { name: 'vault' }
-  | { name: 'settings'; tab?: string | null }
+  | { name: 'settings'; tab?: string | null; page?: 'new' | null }
   | { name: 'transfer' }
   /** `page: 'new'` is the form's own page: /app/support/new, /app/orgs/new. */
   | { name: 'support'; page?: 'new' | null }
@@ -23,13 +23,13 @@ export type Route =
 
 export function parse(pathname: string): Route {
   const parts = pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean)
-  if (parts[0] === 'settings') return { name: 'settings', tab: parts[1] ?? null }
+  if (parts[0] === 'settings') return { name: 'settings', tab: parts[1] ?? null, page: parts[2] === 'new' ? 'new' : null }
   if (parts[0] === 'import-export') return { name: 'transfer' }
   if (parts[0] === 'support') return { name: 'support', page: parts[1] === 'new' ? 'new' : null }
   if (parts[0] === 'orgs') return { name: 'orgs', page: parts[1] === 'new' ? 'new' : null }
   if (parts[0] === 'admin') return { name: 'console', scope: 'server', section: parts[1] ?? null }
   if (parts[0] === 'console') {
-    if (parts[1] === 'server') return { name: 'console', scope: 'server', section: parts[2] ?? null }
+    if (parts[1] === 'server') return { name: 'console', scope: 'server', section: parts[2] ?? null, item: parts[3] ?? null }
     if (parts[1] === 'org' && parts[2]) return { name: 'console', scope: 'org', org: parts[2], section: parts[3] ?? null, item: parts[4] ?? null }
     return { name: 'console', scope: null, section: null }
   }
@@ -39,12 +39,12 @@ export function parse(pathname: string): Route {
 export function href(route: Route): string {
   switch (route.name) {
     case 'vault': return '/app/'
-    case 'settings': return route.tab ? `/app/settings/${route.tab}` : '/app/settings'
+    case 'settings': return route.tab ? `/app/settings/${route.tab}${route.page ? `/${route.page}` : ''}` : '/app/settings'
     case 'transfer': return '/app/import-export'
     case 'support': return route.page ? `/app/support/${route.page}` : '/app/support'
     case 'orgs': return route.page ? `/app/orgs/${route.page}` : '/app/orgs'
     case 'console':
-      if (route.scope === 'server') return route.section ? `/app/console/server/${route.section}` : '/app/console/server'
+      if (route.scope === 'server') return route.section ? `/app/console/server/${route.section}${route.item ? `/${route.item}` : ''}` : '/app/console/server'
       if (route.scope === 'org' && route.org) return `/app/console/org/${route.org}${route.section ? `/${route.section}` : ''}${route.section && route.item ? `/${route.item}` : ''}`
       return '/app/console'
   }

@@ -20,6 +20,7 @@ test('a trusted contact requests access, is approved, and reads the vault read-o
     await s.register(ravi, 'ravi@example.test')
 
     await s.settings(asha, 'Emergency access')
+    await asha.getByRole('button', { name: 'Add a trusted contact' }).click()
     await asha.fill('#em-email', 'ravi@example.test')
     await asha.fill('#em-label', 'Ravi')
     await asha.fill('#em-from', 'Asha')

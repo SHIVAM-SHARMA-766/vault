@@ -165,6 +165,7 @@ try {
 
   // Emergency access.
   await s.settings(page, 'Emergency access')
+  await page.getByRole('button', { name: 'Add a trusted contact' }).click()
   await page.fill('#em-email', 'ravi@example.com')
   await page.fill('#em-label', 'Ravi (brother)')
   await page.getByRole('button', { name: 'Add trusted contact' }).click()

@@ -17,7 +17,6 @@ import {
   type UpdateStatus,
   type Permission,
   type RegistrationMode,
-  type Role,
   type ServerPolicy,
   api,
 } from '../../lib/api.js'
@@ -28,6 +27,7 @@ import { Users } from './Users.js'
 import { Roles } from './Roles.js'
 import { Audit } from './AuditLog.js'
 import { NeedsAttention, Reports } from './Insights.js'
+import { InviteCompany, InviteMany, NewInvitation } from './InvitePages.js'
 import { TenantPanel } from './Tenants.js'
 import { Website } from './Website.js'
 import { System } from './System.js'
@@ -75,7 +75,7 @@ export function serverTabs(state: session.Unlocked, features: Features, edition:
 }
 
 /** One server section, inside the admin console (decisions/0031). */
-export function ServerSection({ state, tab, onGo }: { state: session.Unlocked; tab: Tab; onGo: (t: Tab) => void }) {
+export function ServerSection({ state, tab, item, onGo }: { state: session.Unlocked; tab: Tab; item: string | null; onGo: (t: Tab, item?: string | null) => void }) {
   const perms = new Set<Permission>(state.permissions ?? [])
   return (
     <>
@@ -84,8 +84,8 @@ export function ServerSection({ state, tab, onGo }: { state: session.Unlocked; t
       {tab === 'website' && perms.has('site.read') ? <Website canWrite={perms.has('site.write')} canPublish={perms.has('site.publish')} /> : null}
       {tab === 'users' && perms.has('users.read') ? <Users selfId={state.userId} selfRole={state.role ?? 'user'} canWrite={perms.has('users.write')} canRoles={perms.has('roles.write')} /> : null}
       {tab === 'roles' && perms.has('users.read') ? <Roles onGo={() => onGo('users')} /> : null}
-      {tab === 'orgs' && perms.has('users.read') ? <AdminOrgs canWrite={perms.has('users.write')} canInvite={perms.has('invites.write')} /> : null}
-      {tab === 'invites' && perms.has('invites.read') ? <Invites canWrite={perms.has('invites.write')} canRoles={perms.has('roles.write')} /> : null}
+      {tab === 'orgs' && perms.has('users.read') ? <AdminOrgs canWrite={perms.has('users.write')} canInvite={perms.has('invites.write')} item={item} go={(i) => onGo('orgs', i)} /> : null}
+      {tab === 'invites' && perms.has('invites.read') ? <Invites canWrite={perms.has('invites.write')} canRoles={perms.has('roles.write')} item={item} go={(i) => onGo('invites', i)} /> : null}
       {tab === 'audit' && perms.has('audit.read') ? <Audit /> : null}
       {tab === 'reports' && perms.has('audit.read') ? <Reports /> : null}
       {tab === 'system' && perms.has('overview.read') ? <System canWrite={perms.has('settings.write')} canTokens={perms.has('roles.write')} /> : null}
@@ -491,93 +491,6 @@ function Stat({ label, value, note, onClick }: { label: string; value: number; n
 
 const loadInvites = (t: string) => api.admin.invites(t)
 
-/** "email, name" per line — what a spreadsheet column pastes as. */
-export function parsePeople(text: string): { people: { email: string; name?: string }[]; problems: string[] } {
-  const people: { email: string; name?: string }[] = []
-  const problems: string[] = []
-  text.split(/\r?\n/).forEach((raw, i) => {
-    const line = raw.trim()
-    if (!line || /^email\b/i.test(line)) return
-    const [email = '', ...rest] = line.split(/[,;\t]/).map((x) => x.trim())
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { problems.push(`Line ${i + 1}: "${email}" is not an email address`); return }
-    const name = rest.join(' ').trim()
-    people.push({ email, ...(name ? { name } : {}) })
-  })
-  return { people, problems }
-}
-
-function BulkInvite({ canRoles, onDone }: { canRoles: boolean; onDone: () => Promise<void> }) {
-  const toast = useToast()
-  const [open, setOpen] = useState(false)
-  const [text, setText] = useState('')
-  const [days, setDays] = useState(7)
-  const [role, setRole] = useState<Role>('user')
-  const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<Awaited<ReturnType<typeof api.admin.bulkInvite>> | null>(null)
-  const parsed = parsePeople(text)
-
-  async function send(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      const res = await api.admin.bulkInvite(await session.token(), parsed.people, days, role)
-      setDone(res); setText('')
-      await onDone()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not send the invitations.', 'error')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (!open) return <p className="small"><button className="link" onClick={() => setOpen(true)}>Invite many people at once…</button></p>
-  return (
-    <form className="admin-card bulk-invite" onSubmit={send} aria-labelledby="bulk-title">
-      <h2 id="bulk-title">Invite many people</h2>
-      <div className="field">
-        <label htmlFor="bulk-people">One person per line: email, then a name you will recognise (optional)</label>
-        <textarea id="bulk-people" rows={6} spellCheck={false} placeholder={'asha@example.com, Asha (finance)\nravi@example.com, Ravi'} value={text} onChange={(e) => setText(e.target.value)} />
-        <p className="hint">{parsed.people.length} {parsed.people.length === 1 ? 'person' : 'people'}{parsed.problems.length ? ` · ${parsed.problems.length} line${parsed.problems.length === 1 ? '' : 's'} to fix` : ''}. Pasting a column from a spreadsheet works.</p>
-        {parsed.problems.slice(0, 5).map((p) => <p key={p} className="hint hint-error">{p}</p>)}
-      </div>
-      <div className="grid-2">
-        <div className="field">
-          <label htmlFor="bulk-days">Expires after</label>
-          <select id="bulk-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d > 1 ? 's' : ''}</option>)}
-          </select>
-        </div>
-        {canRoles ? (
-          <div className="field">
-            <label htmlFor="bulk-role">Everyone starts as</label>
-            <select id="bulk-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              {(['user', 'viewer', 'support', 'marketing', 'admin'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-            </select>
-          </div>
-        ) : null}
-      </div>
-      {done ? (
-        <div className="issued">
-          {done.warning ? <p className="alert alert-warn"><IconAlert size={16} /><span>{done.warning}</span></p> : null}
-          <p><strong>{done.results.filter((r) => r.emailed).length} of {done.results.length} emailed.</strong> {done.results.some((r) => !r.emailed) ? 'Send the others their code yourself — each is shown once:' : ''}</p>
-          {done.results.some((r) => r.code) ? (
-            <>
-              <ul className="bulk-codes">{done.results.filter((r) => r.code).map((r) => <li key={r.email}><span>{r.email}</span> <code>{r.code}</code></li>)}</ul>
-              <CopyButton value={done.results.filter((r) => r.code).map((r) => `${r.email},${r.code}`).join('\n')} label="Codes" />
-            </>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="settings-actions">
-        <button type="button" className="btn btn-secondary" onClick={() => { setOpen(false); setDone(null) }}>Close</button>
-        <button className="btn btn-primary" type="submit" disabled={busy || !parsed.people.length || parsed.problems.length > 0}>
-          {busy ? <><span className="spinner" />Sending…</> : `Invite ${parsed.people.length || ''}`.trim()}
-        </button>
-      </div>
-    </form>
-  )
-}
-
 /** Requests for a vault from accounts that have none (decisions/0037).
  *  Approving emails the person, who then creates their vault. */
 function VaultRequests({ canWrite }: { canWrite: boolean }) {
@@ -611,36 +524,12 @@ function VaultRequests({ canWrite }: { canWrite: boolean }) {
   )
 }
 
-function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean }) {
+function Invites({ canWrite, canRoles, item, go }: { canWrite: boolean; canRoles: boolean; item: string | null; go: (item: string | null) => void }) {
   const toast = useToast()
-  const [role, setRole] = useState<Role>('user')
   const { data, error, reload } = useAdminData(loadInvites)
-  const [label, setLabel] = useState('')
-  const [days, setDays] = useState(7)
-  const [email, setEmail] = useState('')
   const [issued, setIssued] = useState<{ code: string; label: string; expiresAt: string; emailedTo?: string } | null>(null)
-  const [busy, setBusy] = useState(false)
   const [resending, setResending] = useState<{ invite: AdminInvite; email: string } | null>(null)
   const [show, setShow] = useState<'all' | 'active' | 'used' | 'expired'>('all')
-
-  async function create(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      const res = await api.admin.createInvite(await session.token(), label.trim(), days, role, email.trim())
-      setIssued({ code: res.code, label: res.invite.label, expiresAt: res.invite.expiresAt, ...(res.emailed ? { emailedTo: email.trim() } : {}) })
-      if (res.warning) toast(res.warning, 'error')
-      if (email.trim() && !res.emailed) toast('The invitation was created, but the email could not be sent. Copy the code instead.', 'error')
-      setRole('user')
-      setLabel('')
-      setEmail('')
-      await reload()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not create the invitation.', 'error')
-    } finally {
-      setBusy(false)
-    }
-  }
 
   // The form opens under its row, which may be the last one on the screen.
   useEffect(() => { if (resending) document.querySelector('.row-form')?.scrollIntoView({ block: 'nearest' }) }, [resending?.invite.id])
@@ -659,45 +548,19 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
     requestAnimationFrame(() => document.querySelector('.issued')?.scrollIntoView({ block: 'center' }))
   }
 
+  const parent = { label: 'Invitations', to: href({ name: 'console', scope: 'server', section: 'invites' }) }
+  if (canWrite && item === 'new') return <NewInvitation parent={parent} canRoles={canRoles} onClose={() => go(null)} onIssued={(x) => { setIssued(x); go(null); void reload() }} />
+  if (canWrite && item === 'many') return <InviteMany parent={parent} canRoles={canRoles} onDone={reload} onClose={() => go(null)} />
+
   return (
-    <Section title="Invitations" sub="Single-use codes. Registration must be set to “Invite only” or “Open” for them to work.">
+    <Section title="Invitations" sub="Single-use codes. Registration must be set to “Invite only” or “Open” for them to work."
+             actions={canWrite ? <>
+               <button type="button" className="btn btn-secondary btn-sm" onClick={() => go('many')}>Invite many</button>
+               <button type="button" className="btn btn-primary btn-sm" onClick={() => go('new')}><IconPlus size={15} />Invite someone</button>
+             </> : null}>
       <ErrorBox error={error} />
 
       <VaultRequests canWrite={canWrite} />
-
-      {canWrite ? <form className="admin-card invite-card" onSubmit={create} aria-labelledby="inv-title">
-        <div className="admin-card-head"><IconPlus size={16} /><h2 id="inv-title">Invite someone</h2></div>
-        <div className="invite-grid">
-        <div className="field">
-          <label htmlFor="inv-label">Who is it for?</label>
-          <input id="inv-label" required maxLength={80} placeholder="e.g. Rahul — personal laptop" value={label} onChange={(e) => setLabel(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="inv-email">Email it to <span className="muted">(optional)</span></label>
-          <input id="inv-email" type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="inv-days">Expires after</label>
-          <select id="inv-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d > 1 ? 's' : ''}</option>)}
-          </select>
-        </div>
-        {canRoles ? (
-          <div className="field">
-            <label htmlFor="inv-role">Starts as</label>
-            <select id="inv-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              {(['user', 'viewer', 'support', 'marketing', 'admin'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-            </select>
-          </div>
-        ) : null}
-        </div>
-        <div className="invite-foot">
-          <span className="muted small">A single-use code, emailed with a link if you give an address.</span>
-          <button className="btn btn-primary" type="submit" disabled={busy || !label.trim()}>{busy ? <span className="spinner" /> : <IconPlus size={16} />}Create invitation</button>
-        </div>
-      </form> : null}
-
-      {canWrite ? <BulkInvite canRoles={canRoles} onDone={reload} /> : null}
 
       {issued ? (
         <div className="issued">
@@ -709,7 +572,7 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
 
       {!data ? <div className="skeletons"><div className="skeleton" /></div> : data.invites.length === 0 ? (
         <EmptyState icon={<IconKey size={26} />} title="No invitations yet">
-          {canWrite ? 'Create one above. Each code works once, and only its fingerprint is kept here.' : 'Invitations staff create appear here.'}
+          {canWrite ? 'Invite someone to create a code. Each works once, and only its fingerprint is kept here.' : 'Invitations staff create appear here.'}
         </EmptyState>
       ) : <>
         <div className="health-chips invite-filter" role="group" aria-label="Show invitations">
@@ -769,48 +632,34 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
 
 const loadOrgs = (t: string) => api.admin.orgs(t)
 
-function AdminOrgs({ canWrite, canInvite }: { canWrite: boolean; canInvite: boolean }) {
+function AdminOrgs({ canWrite, canInvite, item, go }: { canWrite: boolean; canInvite: boolean; item: string | null; go: (item: string | null) => void }) {
   const toast = useToast()
   const { data, error, reload } = useAdminData(loadOrgs)
   // A hosted server's companies are its tenants, invited by its operator (decisions/0033).
   const hosted = useInstance()?.companiesInvited === true
   const orgs = (data?.orgs ?? []).filter((o) => !hosted || o.kind !== 'direct')
   const directs = hosted ? (data?.orgs ?? []).length - orgs.length : 0
-  const [company, setCompany] = useState('')
-  const [email, setEmail] = useState('')
   const [issued, setIssued] = useState<{ code: string; label: string; expiresAt: string; emailed: boolean } | null>(null)
   const [managing, setManaging] = useState<string | null>(null)
   const [find, setFind] = useState('')
+  if (hosted && canInvite && item === 'new') {
+    return <InviteCompany parent={{ label: 'Tenants', to: href({ name: 'console', scope: 'server', section: 'orgs' }) }}
+                          onClose={() => go(null)} onIssued={(x) => { setIssued(x); go(null) }} />
+  }
   return (
-    <Section title={hosted ? 'Tenants' : 'Organizations'} sub={hosted
+    <Section title={hosted ? 'Tenants' : 'Organizations'} actions={hosted && canInvite
+      ? <button type="button" className="btn btn-primary btn-sm" onClick={() => go('new')}><IconPlus size={15} />Invite a company</button> : null} sub={hosted
       ? 'The companies on this server. Each runs itself from its own Admin console; names, collections and items are encrypted for their members, and nobody here can open them.'
       : 'Every organization on this server, by counts. Names, collections and items are encrypted for their members; nobody here can open them.'}>
       <ErrorBox error={error} />
-      {hosted && canInvite ? (
-        <form className="admin-card company-invite" onSubmit={async (e) => {
-          e.preventDefault()
-          try {
-            const res = await api.admin.companyInvite(await session.token(), company.trim(), email.trim())
-            setIssued({ code: res.code, label: res.invite.label, expiresAt: res.invite.expiresAt, emailed: res.emailed }); setCompany(''); setEmail('')
-          } catch (err) { toast(err instanceof Error ? err.message : 'Could not create the invitation.', 'error') }
-        }}>
-          <div className="admin-card-head"><h2>Invite a company</h2></div>
-          <p className="muted small">The person who signs up with the code may create one company, and runs it from their own Admin console: its people, collections and policies.</p>
-          <div className="inline-form">
-            <input required maxLength={80} placeholder="Company, e.g. Acme Corp" aria-label="Company name" value={company} onChange={(e) => setCompany(e.target.value)} />
-            <input type="email" placeholder="Their email (optional)" aria-label="Their email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <button className="btn btn-primary btn-sm" type="submit" disabled={!company.trim()}>Create invitation</button>
-          </div>
-          {issued ? (
-            <div className="issued company-code">
-              <p><strong>Invitation for {issued.label}</strong> — expires {when(issued.expiresAt)}. {issued.emailed ? 'Emailed, with a link. ' : ''}This code is shown once.</p>
-              <div className="recovery-key"><code>{issued.code}</code><CopyButton value={issued.code} label="Company invitation code" /></div>
-              <button className="link" onClick={() => setIssued(null)}>Done</button>
-            </div>
-          ) : null}
-        </form>
+      {issued ? (
+        <div className="issued company-code">
+          <p><strong>Invitation for {issued.label}</strong> — expires {when(issued.expiresAt)}. {issued.emailed ? 'Emailed, with a link. ' : ''}This code is shown once.</p>
+          <div className="recovery-key"><code>{issued.code}</code><CopyButton value={issued.code} label="Company invitation code" /></div>
+          <button className="link" onClick={() => setIssued(null)}>Done</button>
+        </div>
       ) : null}
-      {!data ? <div className="skeletons"><div className="skeleton" /></div> : orgs.length === 0 ? <EmptyState icon={<IconUsers size={26} />} title={hosted ? 'No tenants yet' : 'No organizations yet'}>{hosted ? 'Invite a company above.' : 'Members create them from Account menu → My organizations. They show here by counts; their contents stay encrypted.'}</EmptyState> : (
+      {!data ? <div className="skeletons"><div className="skeleton" /></div> : orgs.length === 0 ? <EmptyState icon={<IconUsers size={26} />} title={hosted ? 'No tenants yet' : 'No organizations yet'}>{hosted ? 'Invite a company: whoever signs up with the code creates it, and it shows here.' : 'Members create them from Account menu → My organizations. They show here by counts; their contents stay encrypted.'}</EmptyState> : (
         <>
         {orgs.length > 8 ? (
           <label className="search-field org-search">

@@ -35,7 +35,7 @@ test('invite many: paste a list, get codes back without mail, and a closed serve
     await s.setRegistration(false)
     await s.menu(owner, 'Admin panel')
     await owner.locator('.sidebar .side-item', { hasText: 'Invitations' }).click()
-    await owner.getByRole('button', { name: 'Invite many people at once…' }).click()
+    await owner.getByRole('button', { name: 'Invite many' }).click()
     await owner.fill('#bulk-people', 'email,name\nasha@example.test, Asha (finance)\nnot-an-address\n')
     await owner.waitForSelector('text=1 line to fix')
     assert.equal(await owner.getByRole('button', { name: /^Invite/ }).last().isDisabled(), true)

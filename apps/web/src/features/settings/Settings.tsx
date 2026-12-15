@@ -15,7 +15,7 @@ import { newKdfCost } from '../../lib/kdf.js'
 import { ApiError, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { href, navigate } from '../../lib/router.js'
-import { IconAlert, IconCheck, IconDownload, IconKey, IconLock, IconShield, IconSliders, IconUser, IconUsers } from '../../ui/icons.js'
+import { IconAlert, IconArrowLeft, IconCheck, IconDownload, IconKey, IconLock, IconShield, IconSliders, IconUser, IconUsers } from '../../ui/icons.js'
 import { Check, CopyButton, PasswordInput, StrengthMeter, useToast } from '../../ui/kit.js'
 import { SectionChips } from '../../ui/SectionChips.js'
 import { Shell } from '../../ui/Shell.js'
@@ -25,7 +25,7 @@ import { SecretKey } from './SecretKey.js'
 import { Activity, Devices } from './Devices.js'
 import { Backups } from './Backups.js'
 import { DeleteAccount } from './DeleteAccount.js'
-import { Emergency } from './Emergency.js'
+import { AddContact, Emergency } from './Emergency.js'
 import { ShareLinks } from './ShareLinks.js'
 import { AccountPassword } from './AccountPassword.js'
 import { KdfUpgrade } from './KdfUpgrade.js'
@@ -49,7 +49,7 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
-export function Settings({ state, tab: requested }: { state: session.Unlocked; tab: string | null }) {
+export function Settings({ state, tab: requested, page = null }: { state: session.Unlocked; tab: string | null; page?: 'new' | null }) {
   const [me, setMe] = useState<{ createdAt: string; fingerprint: string | null; twoFactor: TwoFactorStatus; passkeys: UnlockPasskey[]; account: { set: boolean; setAt?: string }; policy: { minPasswordScore: number }; policyGap: string | null } | null>(null)
   const [version, setVersion] = useState(0)
   // Emergency access needs a second account (decisions/0030).
@@ -57,6 +57,8 @@ export function Settings({ state, tab: requested }: { state: session.Unlocked; t
   const tabs = TABS.filter((t) => t.id !== 'emergency' || features.emergencyAccess)
   const tab: Tab = tabs.find((t) => t.id === requested)?.id ?? 'account'
   const info = TABS.find((t) => t.id === tab)!
+  // Adding a trusted contact has a page of its own, under Emergency access.
+  const adding = tab === 'emergency' && page === 'new'
   const go = (t: Tab) => navigate(href({ name: 'settings', tab: t === 'account' ? null : t }))
 
   useEffect(() => {
@@ -90,8 +92,14 @@ export function Settings({ state, tab: requested }: { state: session.Unlocked; t
 
         <main className="settings">
           <div className="settings-head">
-            <h1>{t(info.label)}</h1>
-            <p className="muted">{info.intro}</p>
+            {adding ? <>
+              <button type="button" className="back-link entity-back" onClick={() => go('emergency')}><IconArrowLeft size={16} />{t(info.label)}</button>
+              <h1>Add a trusted contact</h1>
+              <p className="muted">They need an account on this server. They accept, then you confirm them by fingerprint; until then they can open nothing.</p>
+            </> : <>
+              <h1>{t(info.label)}</h1>
+              <p className="muted">{info.intro}</p>
+            </>}
           </div>
 
           {me?.policyGap ? <p className="alert alert-warn"><IconAlert size={16} /><span>{me.policyGap}</span></p> : null}
@@ -129,7 +137,8 @@ export function Settings({ state, tab: requested }: { state: session.Unlocked; t
 
           {tab === 'preferences' ? <Preferences state={state} /> : null}
           {tab === 'backups' ? <Backups /> : null}
-          {tab === 'emergency' ? <Emergency state={state} /> : null}
+          {tab === 'emergency' ? (adding ? <AddContact state={state} onClose={() => go('emergency')} />
+            : <Emergency state={state} onAdd={() => navigate(href({ name: 'settings', tab: 'emergency', page: 'new' }))} />) : null}
         </main>
       </div>
     </Shell>
