@@ -25,6 +25,7 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
     const anita = await s.person()
     await s.register(anita, 'anita@example.test', code)
     await s.menu(anita, 'Organizations')
+    await anita.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await anita.fill('#o-name', 'Acme Corp')
     await anita.getByRole('button', { name: 'Create', exact: true }).click()
     await anita.waitForSelector('#ork-title')
@@ -32,8 +33,11 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
     await anita.getByRole('button', { name: 'Done' }).click()
     // Her invitation was for one company: the form does not stay to be refused.
     await s.menu(anita, 'Organizations')
-    await anita.waitForSelector('#o-invited')
-    assert.equal(await anita.locator('#o-name').count(), 0)
+    await anita.locator('.org-card h2', { hasText: 'Acme Corp' }).waitFor()
+    assert.equal(await anita.getByRole('button', { name: 'New organization' }).count(), 0)
+    // Nor by its address: that leads back to the list.
+    await anita.evaluate(() => { history.pushState(null, '', '/app/orgs/new'); window.dispatchEvent(new Event('vault:navigate')) })
+    await anita.waitForFunction(() => location.pathname === '/app/orgs')
 
     await op.reload(); await s.unlock(op, 'op@example.test')
     await op.getByRole('button', { name: 'Manage Acme Corp' }).click()

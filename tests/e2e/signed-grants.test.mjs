@@ -19,6 +19,7 @@ test('a swapped or unsigned grant is refused after signing; honest grants open',
     await s.register(bob, 'bob@example.test')
 
     await s.menu(alice, 'Organizations')
+    await alice.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await alice.fill('#o-name', 'Acme')
     await alice.getByRole('button', { name: 'Create', exact: true }).click()
     await alice.waitForSelector('#ork-title')

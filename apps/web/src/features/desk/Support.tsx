@@ -5,29 +5,49 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { type Ticket, type TicketMessage, api } from '../../lib/api.js'
 import { SupportContact } from '../../lib/instance.js'
-import { Link } from '../../lib/router.js'
+import { Link, href, navigate } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconHelp, IconPlus } from '../../ui/icons.js'
 import { Check, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { when } from '../../lib/format.js'
+import { EmptyState } from '../admin/common.js'
 
 export const STATUS_LABEL: Record<string, string> = {
   open: 'Open', in_progress: 'In progress', waiting: 'Waiting for you', resolved: 'Resolved', closed: 'Closed',
 }
 const CATEGORY_LABEL: Record<string, string> = { question: 'Question', problem: 'Something is not working', account: 'My account', feature: 'Suggestion' }
 
-export function Support({ state }: { state: session.Unlocked }) {
+export function Support({ state, page = null }: { state: session.Unlocked; page?: 'new' | null }) {
   const toast = useToast()
   const [tickets, setTickets] = useState<Ticket[] | null>(null)
   const [open, setOpen] = useState<string | null>(null)
-  const [composing, setComposing] = useState(false)
 
   const load = useCallback(async () => {
     try { setTickets((await api.desk.mine(await session.token())).tickets) } catch (err) { toast(err instanceof Error ? err.message : 'Could not load.', 'error') }
   }, [])
   useEffect(() => { void load() }, [load])
+  const list = href({ name: 'support' })
+  const compose = <button className="btn btn-primary" onClick={() => navigate(href({ name: 'support', page: 'new' }))}><IconPlus size={16} />New request</button>
 
+  if (page === 'new') {
+    return (
+      <Shell state={state}>
+        <main className="settings">
+          <div className="settings-head">
+            <ol className="crumbs crumbs-admin" aria-label="Breadcrumb">
+              <li><Link to="/app/">Vault</Link></li>
+              <li><Link to={list}>Help &amp; support</Link></li>
+              <li aria-current="page">New request</li>
+            </ol>
+            <h1>New request</h1>
+            <p className="muted">It goes to the people who run this server. They cannot see your vault, so say what you did and what happened.</p>
+          </div>
+          <NewTicket email={state.email} onCancel={() => navigate(list)} onCreated={async (id) => { await load(); setOpen(id); navigate(list) }} />
+        </main>
+      </Shell>
+    )
+  }
   return (
     <Shell state={state}>
       <main className="settings">
@@ -36,18 +56,16 @@ export function Support({ state }: { state: session.Unlocked }) {
             <li><Link to="/app/">Vault</Link></li>
             <li aria-current="page">Help &amp; support</li>
           </ol>
-          <h1>Help &amp; support</h1>
+          <div className="title-row"><h1>Help &amp; support</h1>{tickets?.length ? compose : null}</div>
           <p className="muted">Ask the people who run this server. They can see what you write here, but never your vault — so never put a password in a request.</p>
           <SupportContact />
         </div>
 
-        {composing ? <NewTicket email={state.email} onCancel={() => setComposing(false)} onCreated={async (id) => { setComposing(false); await load(); setOpen(id) }} /> : (
-          <div className="settings-actions settings-actions-left"><button className="btn btn-primary" onClick={() => setComposing(true)}><IconPlus size={16} />New request</button></div>
-        )}
-
         <section className="settings-card" aria-labelledby="s-tickets">
           <div className="settings-card-head"><IconHelp size={18} /><h2 id="s-tickets">Your requests</h2></div>
-          {tickets === null ? <p className="muted small">Loading…</p> : tickets.length === 0 ? <p className="muted small">No requests yet.</p> : (
+          {tickets === null ? <p className="muted small">Loading…</p> : tickets.length === 0 ? (
+            <EmptyState icon={<IconHelp size={26} />} title="No requests yet" action={compose}>Something not working, or a question about your account? Ask here, and the answer comes back on this page.</EmptyState>
+          ) : (
             <ul className="ticket-list">
               {tickets.map((t) => (
                 <li key={t.id}>
@@ -75,7 +93,7 @@ function NewTicket({ email, onCancel, onCreated }: { email: string; onCancel: ()
   const [updates, setUpdates] = useState(true)
   const [busy, setBusy] = useState(false)
   return (
-    <form className="settings-card" onSubmit={async (e) => {
+    <form className="settings-card" aria-label="New request" onSubmit={async (e) => {
       e.preventDefault(); setBusy(true)
       try {
         const { ticket } = await api.desk.create(await session.token(), { subject: subject.trim(), category, message: message.trim(), ...(updates ? { email } : {}) })
@@ -83,7 +101,6 @@ function NewTicket({ email, onCancel, onCreated }: { email: string; onCancel: ()
         await onCreated(ticket.id)
       } catch (err) { toast(err instanceof Error ? err.message : 'Could not send.', 'error'); setBusy(false) }
     }}>
-      <div className="settings-card-head"><IconPlus size={18} /><h2>New request</h2></div>
       <div className="grid-2">
         <div className="field"><label htmlFor="t-subject">Subject</label><input id="t-subject" required maxLength={120} value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
         <div className="field"><label htmlFor="t-category">About</label>
@@ -127,7 +144,10 @@ function Conversation({ id, onChanged }: { id: string; onChanged: () => Promise<
         }}>
           <textarea aria-label="Reply" rows={2} maxLength={5000} placeholder="Write a reply" value={reply} onChange={(e) => setReply(e.target.value)} />
           <div className="settings-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { await api.desk.close(await session.token(), id); await load(); await onChanged() }}>Close request</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
+              try { await api.desk.close(await session.token(), id); toast('Request closed'); await load(); await onChanged() }
+              catch (err) { toast(err instanceof Error ? err.message : 'Could not close it.', 'error') }
+            }}>Close request</button>
             <button type="submit" className="btn btn-primary btn-sm" disabled={!reply.trim()}>Reply</button>
           </div>
         </form>

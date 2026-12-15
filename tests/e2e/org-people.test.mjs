@@ -23,6 +23,7 @@ test('group on invite, then removal lists the passwords to change until they are
     await s.register(bob, 'bob@example.test')
 
     await orgsPage(s, alice)
+    await alice.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await alice.fill('#o-name', 'Acme')
     await alice.getByRole('button', { name: 'Create', exact: true }).click()
     // The organization's recovery key is shown once (decisions/0026).

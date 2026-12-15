@@ -17,6 +17,7 @@ test('a guest sees only the collection given to them, with the end date, and not
     await s.register(gus, 'gus@example.test')
 
     await s.menu(alice, 'Organizations')
+    await alice.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await alice.fill('#o-name', 'Acme')
     await alice.getByRole('button', { name: 'Create', exact: true }).click()
     await alice.waitForSelector('#ork-title')

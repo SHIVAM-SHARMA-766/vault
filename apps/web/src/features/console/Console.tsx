@@ -99,7 +99,7 @@ export function Console({ state, route }: { state: session.Unlocked; route: Cons
             ? <>
                 {noCompany ? (
                   <div className="admin-section console-prompt">
-                    <p className="alert alert-info"><IconAlert size={16} /><span><strong>Create your company</strong> to invite your people: they join it, you confirm them by fingerprint, and you share collections with them. <Link className="link" to="/app/orgs">Create the company</Link></span></p>
+                    <p className="alert alert-info"><IconAlert size={16} /><span><strong>Create your company</strong> to invite your people: they join it, you confirm them by fingerprint, and you share collections with them. <Link className="link" to="/app/orgs/new">Create the company</Link></span></p>
                   </div>
                 ) : null}
                 <ServerScope state={state} features={features} edition={edition} section={route.section} />

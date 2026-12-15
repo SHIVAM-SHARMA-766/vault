@@ -188,6 +188,7 @@ test('shared collections: signed keys only, filled not copied when passwords are
 
     // Acme / Finance, shared with Bob, passwords hidden.
     await s.menu(alice, 'Organizations')
+    await alice.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await alice.fill('#o-name', 'Acme')
     await alice.getByRole('button', { name: 'Create', exact: true }).click()
     await alice.waitForSelector('#ork-title')

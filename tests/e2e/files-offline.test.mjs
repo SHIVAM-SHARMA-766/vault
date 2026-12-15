@@ -88,6 +88,7 @@ test('joining an organization: told what to do while waiting, welcomed once conf
     const bob = await s.person()
     await s.register(bob, 'bob@example.test')
     await s.menu(alice, 'Organizations')
+    await alice.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await alice.fill('#o-name', 'Acme')
     await alice.getByRole('button', { name: 'Create', exact: true }).click()
     // The organization's recovery key is shown once (decisions/0026).

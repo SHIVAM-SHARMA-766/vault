@@ -75,7 +75,10 @@ test('tampering with any part fails closed', async () => {
   const other = await generateIdentityKeyPair()
   const parts = blob.split('.')
   const swappedEphemeral = [parts[0], toBase64Url(other.publicKey), ...parts.slice(2)].join('.')
-  const flipped = blob.slice(0, -2) + (blob.endsWith('A') ? 'B' : 'A') + blob.slice(-1)
+  // Look at the character being replaced: choosing by any other one leaves the
+  // blob unchanged about once in 64 runs, and an unchanged blob rightly opens.
+  const flipped = blob.slice(0, -2) + (blob.at(-2) === 'A' ? 'B' : 'A') + blob.slice(-1)
+  assert.notEqual(flipped, blob)
   for (const bad of [swappedEphemeral, flipped, 'pk1.x.y', 'v1.abc.def', blob.replace(/^pk1/, 'pk2'), '']) {
     await assert.rejects(openFromSender(bob.privateKey, bob.publicKey, bad, 'ctx'), UnsealError, bad.slice(0, 20))
   }

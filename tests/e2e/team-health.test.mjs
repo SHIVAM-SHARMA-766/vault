@@ -25,6 +25,7 @@ test('team password health finds weak and reused passwords in the collections an
     const alice = await s.person()
     await s.register(alice, 'alice@example.test')
     await s.menu(alice, 'Organizations')
+    await alice.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await alice.fill('#o-name', 'Acme')
     await alice.getByRole('button', { name: 'Create', exact: true }).click()
     await alice.waitForSelector('#ork-title')

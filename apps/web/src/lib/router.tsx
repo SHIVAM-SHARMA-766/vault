@@ -14,8 +14,9 @@ export type Route =
   | { name: 'vault' }
   | { name: 'settings'; tab?: string | null }
   | { name: 'transfer' }
-  | { name: 'support' }
-  | { name: 'orgs' }
+  /** `page: 'new'` is the form's own page: /app/support/new, /app/orgs/new. */
+  | { name: 'support'; page?: 'new' | null }
+  | { name: 'orgs'; page?: 'new' | null }
   /** The admin console (two workspaces): the server's administration, or one
    *  organization's, by scope. /app/admin/<tab> is the server scope. */
   | { name: 'console'; scope: 'server' | 'org' | null; org?: string | null; section: string | null; item?: string | null }
@@ -24,8 +25,8 @@ export function parse(pathname: string): Route {
   const parts = pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'settings') return { name: 'settings', tab: parts[1] ?? null }
   if (parts[0] === 'import-export') return { name: 'transfer' }
-  if (parts[0] === 'support') return { name: 'support' }
-  if (parts[0] === 'orgs') return { name: 'orgs' }
+  if (parts[0] === 'support') return { name: 'support', page: parts[1] === 'new' ? 'new' : null }
+  if (parts[0] === 'orgs') return { name: 'orgs', page: parts[1] === 'new' ? 'new' : null }
   if (parts[0] === 'admin') return { name: 'console', scope: 'server', section: parts[1] ?? null }
   if (parts[0] === 'console') {
     if (parts[1] === 'server') return { name: 'console', scope: 'server', section: parts[2] ?? null }
@@ -40,8 +41,8 @@ export function href(route: Route): string {
     case 'vault': return '/app/'
     case 'settings': return route.tab ? `/app/settings/${route.tab}` : '/app/settings'
     case 'transfer': return '/app/import-export'
-    case 'support': return '/app/support'
-    case 'orgs': return '/app/orgs'
+    case 'support': return route.page ? `/app/support/${route.page}` : '/app/support'
+    case 'orgs': return route.page ? `/app/orgs/${route.page}` : '/app/orgs'
     case 'console':
       if (route.scope === 'server') return route.section ? `/app/console/server/${route.section}` : '/app/console/server'
       if (route.scope === 'org' && route.org) return `/app/console/org/${route.org}${route.section ? `/${route.section}` : ''}${route.section && route.item ? `/${route.item}` : ''}`

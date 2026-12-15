@@ -88,13 +88,13 @@ function Signed({ state }: { state: session.Unlocked }) {
   const route = useRoute()
   // A link to a feature this edition does not have opens the vault (decisions/0030).
   const { features, loaded } = useEdition()
-  usePageTitle(route.name === 'settings' ? 'Settings' : route.name === 'transfer' ? 'Import & export' : route.name === 'support' ? 'Help & support'
-    : route.name === 'orgs' ? 'My organizations' : route.name === 'console' ? 'Admin console' : 'Vault')
+  usePageTitle(route.name === 'settings' ? 'Settings' : route.name === 'transfer' ? 'Import & export' : route.name === 'support' ? (route.page === 'new' ? 'New request' : 'Help & support')
+    : route.name === 'orgs' ? (route.page === 'new' ? 'New organization' : 'My organizations') : route.name === 'console' ? 'Admin console' : 'Vault')
   if ((route.name === 'support' || route.name === 'orgs') && !loaded) return <Loading />
   if (route.name === 'settings') return <Suspense fallback={<Loading />}><Settings state={state} tab={route.tab ?? null} /></Suspense>
   if (route.name === 'transfer') return <Suspense fallback={<Loading />}><Transfer state={state} /></Suspense>
-  if (route.name === 'support' && features.serviceDesk) return <Suspense fallback={<Loading />}><Support state={state} /></Suspense>
-  if (route.name === 'orgs' && features.organizations) return <Suspense fallback={<Loading />}><Orgs state={state} /></Suspense>
+  if (route.name === 'support' && features.serviceDesk) return <Suspense fallback={<Loading />}><Support state={state} page={route.page ?? null} /></Suspense>
+  if (route.name === 'orgs' && features.organizations) return <Suspense fallback={<Loading />}><Orgs state={state} page={route.page ?? null} /></Suspense>
   // The admin console (decisions/0031): it decides what this account may manage.
   if (route.name === 'console') return <Suspense fallback={<Loading />}><Console state={state} route={route} /></Suspense>
   return <Vault state={state} />
