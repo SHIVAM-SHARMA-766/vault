@@ -11,7 +11,7 @@ import { useEdition } from '../../lib/instance.js'
 import { Link, href, navigate } from '../../lib/router.js'
 import { refreshScopes } from '../../lib/workspace.js'
 import * as session from '../../lib/session.js'
-import { IconAlert, IconCheck, IconFolder, IconPlus, IconShield, IconUser, IconX } from '../../ui/icons.js'
+import { IconAlert, IconCheck, IconFolder, IconPlus, IconShield, IconUser, IconUsers, IconX } from '../../ui/icons.js'
 import { CopyButton, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { type CollectionView, type OrgView, type Teams, useTeams } from './model.js'
@@ -251,9 +251,11 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
 
   return (
     <section className="settings-card org-card" aria-label={org.name}>
-      <div className="settings-card-head"><IconUser size={18} /><h2>{org.name}</h2>{direct
-        ? <span className="pill" title="Made by Share with a person: just the two of you">Direct share</span>
-        : <span className="muted small">{members.length} member{members.length === 1 ? '' : 's'}{pending.length ? ` · ${pending.length} invited` : ''}</span>}</div>
+      {/* In the admin console the page already names the organization; the
+          card says what is in it. A direct share keeps its name. */}
+      <div className="settings-card-head"><IconUser size={18} />{direct
+        ? <><h2>{org.name}</h2><span className="pill" title="Made by Share with a person: just the two of you">Direct share</span></>
+        : <h2>{members.length} member{members.length === 1 ? '' : 's'}{pending.length ? ` · ${pending.length} invited` : ''}</h2>}</div>
       {waiting.length ? <p className="alert alert-info"><IconAlert size={16} /><span>{waiting.length === 1 ? `${waiting[0]!.label} is` : `${waiting.length} people are`} waiting for you to confirm them. Ask them to read you their fingerprint first.</span></p> : null}
       {org.ownerChanged ? <OwnerChanged org={org} teams={teams} /> : null}
 
@@ -445,7 +447,7 @@ export function OrgCollections({ org, teams, people }: { org: OrgView; teams: Te
   const colls = teams.collections.filter((c) => c.orgId === org.id)
   return (
     <section className="settings-card org-card" aria-label={org.name}>
-      <div className="settings-card-head"><IconFolder size={18} /><h2>{org.name}</h2><span className="muted small">{colls.length} collection{colls.length === 1 ? '' : 's'}</span></div>
+      <div className="settings-card-head"><IconFolder size={18} /><h2>{colls.length} collection{colls.length === 1 ? '' : 's'}</h2></div>
       <Requests org={org} teams={teams} members={people.members} />
       {colls.length === 0 ? <p className="muted small">No collections yet. A collection is a shared folder: items moved into it are encrypted to everyone you give it to.</p> : (
         <ul className="device-list">
@@ -479,7 +481,7 @@ export function PermissionSets({ org }: { org: OrgView }) {
   }
   return (
     <section className="settings-card org-card" aria-label={org.name}>
-      <div className="settings-card-head"><IconShield size={18} /><h2>{org.name}</h2><span className="muted small">{sets.length} set{sets.length === 1 ? '' : 's'}</span></div>
+      <div className="settings-card-head"><IconShield size={18} /><h2>{sets.length} permission set{sets.length === 1 ? '' : 's'}</h2></div>
       <ul className="device-list set-list">
         {sets.map((x) => (
           <li key={x.id} className="device-row set-row">
@@ -634,7 +636,7 @@ export function Groups({ org, teams, people, admin = true }: { org: OrgView; tea
   if (!admin && list.length === 0) return null
   return (
     <section className="settings-card org-card" aria-label={org.name}>
-      <div className="settings-card-head"><IconUser size={18} /><h2>{org.name}</h2><span className="muted small">{list.length} group{list.length === 1 ? '' : 's'}</span></div>
+      <div className="settings-card-head"><IconUsers size={18} /><h2>{list.length} group{list.length === 1 ? '' : 's'}</h2></div>
       <p className="muted small">A group gives a whole team access to collections at once. People added to a group get its collections; removing them retires their copies of the keys.</p>
       {list.length === 0 ? <p className="muted small">No groups yet. A group lets you give a whole team access to a collection at once.</p> : (
         <ul className="device-list">
@@ -705,12 +707,12 @@ export function PoliciesForm({ org, teams, always = false }: { org: OrgView; tea
   const [open, setOpen] = useState(always)
   if (!open) return <div className="policy-line"><PolicySummary org={org} /><button className="link small" onClick={() => setOpen(true)}>Policies…</button></div>
   return (
-    <form className="policies" onSubmit={async (e) => {
+    <form className={always ? 'policies policies-page' : 'policies'} onSubmit={async (e) => {
       e.preventDefault()
       try { await api.orgs.setPolicies(await session.token(), org.id, p); toast('Policies saved'); if (!always) setOpen(false); await teams.load() }
       catch (err) { toast(err instanceof Error ? err.message : 'Could not save.', 'error') }
     }}>
-      <h3 className="small-head">Policies</h3>
+      {always ? null : <h3 className="small-head">Policies</h3>}
       <label className="check"><input type="checkbox" checked={p.requireTwoFactor} onChange={(e) => setP({ ...p, requireTwoFactor: e.target.checked })} /><span>Require two-factor sign-in (checked by the server)</span></label>
       <div className="field"><label htmlFor={`pol-pw-${org.id}`}>Minimum master password strength</label>
         <select id={`pol-pw-${org.id}`} value={p.minPasswordScore} onChange={(e) => setP({ ...p, minPasswordScore: Number(e.target.value) })}>
@@ -747,8 +749,8 @@ export function Activity({ org, teams, members, always = false }: { org: OrgView
     <div className="policy-line">
       {always ? null : <button className="link small" onClick={async () => { if (!open) setEvents((await api.orgs.events(await session.token(), org.id)).events); setOpen(!open) }}>{open ? 'Hide activity' : 'Activity…'}</button>}
       {open ? (
-        <div className="audit">
-          <p className="muted small">Who did what, for a year. Opening, revealing, copying and filling are reported by each member's app.</p>
+        <div className={always ? 'audit audit-page' : 'audit'}>
+          {always ? null : <p className="muted small">Who did what, for a year. Opening, revealing, copying and filling are reported by each member's app.</p>}
           <ul className="activity-list">
             {events.length === 0 ? <li className="muted small">Nothing yet.</li> : events.map((e, i) => {
               const target = e.action.startsWith('item.') ? `${item(e.itemId)} in ${coll(e.collectionId)}`
