@@ -8,6 +8,7 @@ import { ACCOUNT_PASSWORD, start } from './helpers.mjs'
 
 async function invite(page, label, role) {
   await page.getByRole('button', { name: 'Invitations' }).first().click()
+  await page.getByRole('button', { name: 'Invite someone' }).click()
   await page.fill('#inv-label', label)
   await page.selectOption('#inv-role', role)
   await page.getByRole('button', { name: 'Create invitation' }).click()

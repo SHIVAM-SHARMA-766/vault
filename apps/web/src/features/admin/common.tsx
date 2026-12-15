@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 import { Link } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
-import { IconAlert } from '../../ui/icons.js'
+import { IconAlert, IconArrowLeft } from '../../ui/icons.js'
 import type { useToast } from '../../ui/kit.js'
 import { when as fmtWhen } from '../../lib/format.js'
 import type { Role } from '../../lib/api.js'
@@ -25,7 +25,10 @@ export function useAdminData<T>(load: (token: string) => Promise<T>) {
   return { data, error, reload }
 }
 
-export function Section({ title, sub, actions, children }: { title: string; sub?: string; actions?: ReactNode; children: ReactNode }) {
+/** A step of the breadcrumb above a page: the list it was opened from. */
+export type Crumb = { label: string; to: string }
+
+export function Section({ title, sub, parent, actions, children }: { title: string; sub?: string; parent?: Crumb; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className="admin-section">
       <div className="admin-head">
@@ -33,8 +36,10 @@ export function Section({ title, sub, actions, children }: { title: string; sub?
           <ol className="crumbs crumbs-admin" aria-label="Breadcrumb">
             <li><Link to="/app/console">Admin console</Link></li>
             <li><Link to="/app/console/server">Server</Link></li>
+            {parent ? <li><Link to={parent.to}>{parent.label}</Link></li> : null}
             <li aria-current="page">{title}</li>
           </ol>
+          {parent ? <Link to={parent.to} className="back-link entity-back"><IconArrowLeft size={16} />All {parent.label.toLowerCase()}</Link> : null}
           <h1>{title}</h1>
           {sub ? <p className="muted">{sub}</p> : null}
         </div>

@@ -10,7 +10,7 @@ import { type EntryContent, Keyring, fromBase64Url, openEmergencyKey, openEntry,
 import { type EmergencyGrant, type EmergencyTrust, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { fingerprintOf } from '../orgs/trust.js'
-import { IconAlert, IconCheck, IconShield, IconX } from '../../ui/icons.js'
+import { IconAlert, IconCheck, IconPlus, IconShield, IconX } from '../../ui/icons.js'
 import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { myIdentity } from '../orgs/model.js'
 import { SecretRow, TextRow } from '../vault/fields.js'
@@ -22,11 +22,44 @@ const STATUS: Record<string, string> = {
 }
 const when = (iso: string | null) => (iso ? fmtWhen(iso) : '')
 
-export function Emergency({ state }: { state: session.Unlocked }) {
+/** Asking someone to be a trusted contact, on a page of its own. */
+export function AddContact({ state, onClose }: { state: session.Unlocked; onClose: () => void }) {
+  const toast = useToast()
+  const [form, setForm] = useState({ email: '', label: '', fromName: state.email.split('@')[0]!, waitDays: 7 })
+  const [busy, setBusy] = useState(false)
+  return (
+    <form className="settings-card" aria-label="Add a trusted contact" onSubmit={async (e) => {
+      e.preventDefault()
+      setBusy(true)
+      try {
+        await api.emergency.create(await session.token(), { ...form, email: form.email.trim(), label: form.label.trim() || form.email.split('@')[0]!, fromName: form.fromName.trim() })
+        toast('Invited. They will see it when they sign in.')
+        onClose()
+      } catch (err) { toast(err instanceof Error ? err.message : 'That did not work.', 'error'); setBusy(false) }
+    }}>
+      <div className="grid-2">
+        <div className="field"><label htmlFor="em-email">Their email</label><input id="em-email" type="email" required autoFocus value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+        <div className="field"><label htmlFor="em-label">Their name (for you)</label><input id="em-label" maxLength={80} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></div>
+        <div className="field"><label htmlFor="em-from">Your name (for them)</label><input id="em-from" required maxLength={80} value={form.fromName} onChange={(e) => setForm({ ...form, fromName: e.target.value })} /></div>
+        <div className="field"><label htmlFor="em-wait">Waiting period</label>
+          <select id="em-wait" value={form.waitDays} onChange={(e) => setForm({ ...form, waitDays: Number(e.target.value) })}>
+            {[1, 2, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d === 1 ? '' : 's'}</option>)}
+          </select>
+          <p className="hint">How long you have to reject a request before they can read your vault.</p>
+        </div>
+      </div>
+      <div className="settings-actions">
+        <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" type="submit" disabled={busy || !form.email.trim()}>Add trusted contact</button>
+      </div>
+    </form>
+  )
+}
+
+export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: () => void }) {
   const toast = useToast()
   const [grants, setGrants] = useState<EmergencyGrant[]>([])
   const [trust, setTrust] = useState<{ invitations: { id: string; fromName: string; waitDays: number }[]; grants: EmergencyTrust[] }>({ invitations: [], grants: [] })
-  const [form, setForm] = useState({ email: '', label: '', fromName: state.email.split('@')[0]!, waitDays: 7 })
   const [confirming, setConfirming] = useState<{ g: EmergencyGrant; fp: string } | null>(null)
   const [viewing, setViewing] = useState<{ from: string; entries: (EntryContent & { id: string })[] } | null>(null)
 
@@ -58,11 +91,11 @@ export function Emergency({ state }: { state: session.Unlocked }) {
 
   return (
     <section className="settings-card" aria-labelledby="s-emergency">
-      <div className="settings-card-head"><IconShield size={18} /><h2 id="s-emergency">Emergency access</h2></div>
+      <div className="settings-card-head entity-head"><IconShield size={18} /><h2 id="s-emergency">Your trusted contacts</h2>
+        <button type="button" className="btn btn-primary btn-sm" onClick={onAdd}><IconPlus size={15} />Add a trusted contact</button></div>
       <p className="muted small">Choose people who can see your vault if something happens to you. They ask; if you do not reject within the waiting period, they get a read-only view. Nobody else — not the server's owner — can.</p>
 
-      <h3 className="small-head">Your trusted contacts</h3>
-      {grants.length === 0 ? <p className="muted small">None yet.</p> : (
+      {grants.length === 0 ? <p className="muted small">Nobody yet.</p> : (
         <ul className="device-list">
           {grants.map((g) => (
             <li key={g.id} className="device-row">
@@ -98,24 +131,6 @@ export function Emergency({ state }: { state: session.Unlocked }) {
           </div>
         </div>
       ) : null}
-
-      <form className="emergency-form" onSubmit={async (e) => {
-        e.preventDefault()
-        await act((t) => api.emergency.create(t, { ...form, email: form.email.trim(), label: form.label.trim() || form.email.split('@')[0]!, fromName: form.fromName.trim() }), 'Invited. They will see it when they sign in.')
-        setForm({ ...form, email: '', label: '' })
-      }}>
-        <div className="grid-2">
-          <div className="field"><label htmlFor="em-email">Their email</label><input id="em-email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-          <div className="field"><label htmlFor="em-label">Their name (for you)</label><input id="em-label" maxLength={80} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} /></div>
-          <div className="field"><label htmlFor="em-from">Your name (for them)</label><input id="em-from" required maxLength={80} value={form.fromName} onChange={(e) => setForm({ ...form, fromName: e.target.value })} /></div>
-          <div className="field"><label htmlFor="em-wait">Waiting period</label>
-            <select id="em-wait" value={form.waitDays} onChange={(e) => setForm({ ...form, waitDays: Number(e.target.value) })}>
-              {[1, 2, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d === 1 ? '' : 's'}</option>)}
-            </select>
-          </div>
-        </div>
-        <div className="settings-actions"><button className="btn btn-secondary" type="submit" disabled={!form.email.trim()}>Add trusted contact</button></div>
-      </form>
 
       {trust.invitations.length || trust.grants.length ? <h3 className="small-head">Vaults you can request</h3> : null}
       <ul className="device-list">

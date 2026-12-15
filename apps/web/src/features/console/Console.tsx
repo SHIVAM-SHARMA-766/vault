@@ -105,7 +105,7 @@ export function Console({ state, route }: { state: session.Unlocked; route: Cons
                     <p className="alert alert-info"><IconAlert size={16} /><span><strong>Create your company</strong> to invite your people: they join it, you confirm them by fingerprint, and you share collections with them. <Link className="link" to="/app/orgs/new">Create the company</Link></span></p>
                   </div>
                 ) : null}
-                <ServerScope state={state} features={features} edition={edition} section={route.section} />
+                <ServerScope state={state} features={features} edition={edition} section={route.section} item={route.item ?? null} />
               </>
             : <OrgScope state={state} orgId={current.id} fallbackName={current.name} section={route.section} item={route.item ?? null} />}
         </main>
@@ -150,10 +150,10 @@ function ServerNav({ state, features, edition, section }: { state: session.Unloc
   return <NavList items={tabs} active={active} onGo={go} />
 }
 
-function ServerScope({ state, features, edition, section }: { state: session.Unlocked; features: Features; edition: Edition; section: string | null }) {
+function ServerScope({ state, features, edition, section, item }: { state: session.Unlocked; features: Features; edition: Edition; section: string | null; item: string | null }) {
   const tabs = serverTabs(state, features, edition, useInstance()?.companiesInvited === true)
   const tab = (tabs.find((t) => t.id === section)?.id ?? tabs[0]?.id ?? 'overview') as ServerTab
-  return <ServerSection state={state} tab={tab} onGo={(t) => navigate(href({ name: 'console', scope: 'server', section: t }))} />
+  return <ServerSection state={state} tab={tab} item={item} onGo={(t, i = null) => navigate(href({ name: 'console', scope: 'server', section: t, item: i }))} />
 }
 
 function OrgNav({ orgId, section }: { orgId: string; section: string | null }) {

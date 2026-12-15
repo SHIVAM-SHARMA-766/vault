@@ -34,7 +34,7 @@ test('on a phone, sections are chips', async () => {
     const phone = await s.person({ width: 400, height: 860 })
     await s.register(phone, 'pia@example.test')
     await s.settings(phone, 'Emergency access')
-    await phone.waitForSelector('#em-email')
+    await phone.getByRole('button', { name: 'Add a trusted contact' }).waitFor()
     assert.ok(phone.url().endsWith('/app/settings/emergency'))
   } finally {
     await s.stop()

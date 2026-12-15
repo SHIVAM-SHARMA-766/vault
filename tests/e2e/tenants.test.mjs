@@ -13,6 +13,7 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
     await s.register(op, 'op@example.test')
     await s.menu(op, 'Admin console')
     await op.locator('.console-layout .sidebar .side-item', { hasText: 'Tenants' }).click()
+    await op.getByRole('button', { name: 'Invite a company' }).click()
     await op.fill('input[aria-label="Company name"]', 'Acme Corp')
     await op.getByRole('button', { name: 'Create invitation' }).click()
     const code = (await op.locator('.company-code .recovery-key code').innerText()).trim()

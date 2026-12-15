@@ -20,6 +20,7 @@ test('admin steps happen on the page, never in a dialog over it', async () => {
     await s.menu(owner, 'Admin console')
     // An invitation again: under its own row; Escape leaves it alone.
     await side('Invitations').click()
+    await owner.getByRole('button', { name: 'Invite someone' }).click()
     await owner.fill('#inv-label', 'Eve')
     await owner.getByRole('button', { name: 'Create invitation' }).click()
     const code = async () => (await owner.locator('.issued code').first().textContent())?.trim()

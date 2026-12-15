@@ -239,6 +239,7 @@ input.mono { font-family: var(--mono); }
   display: flex; width: fit-content; align-items: center; gap: 6px; margin-bottom: 20px;
   background: none; border: 0; padding: 0; color: var(--muted); font-size: 13.5px; cursor: pointer;
 }
+a.back-link { text-decoration: none; }
 .back-link:hover { color: var(--text); }
 .step {
   display: inline-block; margin-bottom: 10px; padding: 3px 9px;
@@ -877,7 +878,6 @@ a.brand:hover .brand-mark { filter: brightness(1.1); }
 .policy-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
 .policy-line p { margin: 0; }
 .audit { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; max-height: 360px; overflow-y: auto; }
-.emergency-form { margin-top: 10px; }
 .emergency-view { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
 .emergency-entry { border-top: 1px solid var(--line); padding: 8px 0; }
 .emergency-entry summary { cursor: pointer; font-weight: 600; }
@@ -922,8 +922,6 @@ a.brand:hover .brand-mark { filter: brightness(1.1); }
 .generator-mode { grid-template-columns: 1fr 1fr; margin-bottom: 10px; }
 
 /* Admin → Invitations → Invite many */
-.bulk-invite { grid-column: 1 / -1; margin-bottom: 14px; }
-.bulk-invite h2 { font-size: 15px; margin-bottom: 10px; }
 .bulk-invite textarea { font-family: var(--mono); font-size: 13px; }
 .bulk-codes { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; font-size: 13px; }
 .bulk-codes li { display: flex; gap: 12px; justify-content: space-between; }
@@ -1150,9 +1148,6 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin: 0 1px; 
 
 
 /* Tenants (decisions/0033) */
-.company-invite { margin-bottom: 18px; }
-.company-invite .inline-form { flex-wrap: wrap; }
-.company-invite .inline-form input { flex: 1 1 220px; }
 .company-code { margin-top: 12px; }
 
 /* ── Admin console: lists at scale (users, audit) ───────────────────── */
@@ -1553,16 +1548,8 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 /* Admin console UX: invitations. */
 .admin-empty { padding: 40px 24px; background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 16px; }
 .vault-requests { margin-bottom: 16px; border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
-.invite-card { margin-bottom: 12px; }
-.invite-card .admin-card-head { color: var(--accent); }
-.invite-grid { display: grid; grid-template-columns: 1.4fr 1.4fr 1fr 1fr; gap: 12px; }
-.invite-grid .field { margin: 0; }
-.invite-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .invite-filter { margin: 18px 0 10px; }
 .chip-count { margin-left: 4px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11.5px; font-weight: 650; }
-@media (max-width: 1000px) { .invite-grid { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 600px) { .invite-grid { grid-template-columns: 1fr; } .invite-foot { flex-direction: column; align-items: stretch; } }
-.invite-card + p.small { margin: 0 0 18px; }
 
 /* Admin console UX: sections inside a page (System). */
 .section-tabs { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(110px, auto); margin-bottom: 16px; }
@@ -1628,7 +1615,6 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 .invite-toggle { margin: 0 0 14px; }
 .pw-group > .hint { margin: 0 0 12px; }
 
-.invite-foot .hint { margin: 0; max-width: 60ch; }
 .invite-groups { margin-top: 12px; }
 /* Roles page (review R1): role cards, then the permission matrix. */
 .role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }

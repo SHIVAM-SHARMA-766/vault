@@ -28,6 +28,7 @@ test('an admin, support and a viewer see no action the server would refuse', asy
     }
     // An invitation to join as staff, which only an owner may send again.
     await side(owner, 'Invitations').click()
+    await owner.getByRole('button', { name: 'Invite someone' }).click()
     await owner.fill('#inv-label', 'New admin'); await owner.selectOption('#inv-role', 'admin')
     await owner.getByRole('button', { name: 'Create invitation' }).click()
     await owner.getByRole('button', { name: 'Send the invitation for New admin again' }).waitFor()

@@ -51,6 +51,7 @@ test('a phone shows where you are and scrolls nothing sideways', async () => {
     await fits('Service desk')
     assert.ok(await op.locator('td[data-label="Assigned to"]').isVisible())
     await go('/app/console/server/invites')
+    await op.getByRole('button', { name: 'Invite someone' }).click()
     await op.fill('#inv-label', 'Someone with quite a long name, on the platform team')
     await op.getByRole('button', { name: 'Create invitation' }).click()
     await op.locator('td[data-label="Expires"]').waitFor()

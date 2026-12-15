@@ -15,6 +15,7 @@ test('hosted: the operator invites a company, its admin creates it, a personal u
     // The operator's console: Tenants, with Invite a company.
     await s.menu(op, 'Admin console')
     await op.locator('.sidebar .side-item', { hasText: 'Tenants' }).click()
+    await op.getByRole('button', { name: 'Invite a company' }).click()
     await op.fill('input[aria-label="Company name"]', 'Acme Corp')
     await op.getByRole('button', { name: 'Create invitation' }).click()
     const code = (await op.locator('.company-code .recovery-key code').innerText()).trim()

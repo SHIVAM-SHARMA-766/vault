@@ -120,6 +120,7 @@ test('admin panel: offboard an account, send an invitation again, brand the serv
     await owner.keyboard.press('Escape')
 
     await owner.locator('.sidebar .side-item', { hasText: 'Invitations' }).click()
+    await owner.getByRole('button', { name: 'Invite someone' }).click()
     await owner.fill('#inv-label', 'Eve')
     await owner.getByRole('button', { name: 'Create invitation' }).click()
     await owner.waitForSelector('td:has-text("Eve")')

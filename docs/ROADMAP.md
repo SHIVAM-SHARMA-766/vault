@@ -517,7 +517,8 @@ project can do now. One item at a time, each finished in detail before the next.
   breadcrumbs are links, as on server pages.*
 - [x] P3 Organization pages: inviting someone, and making or changing a permission set, each have
   a page of their own, opened from a button at the top; the list comes first.
-- [ ] P3b The same for server Invitations, Tenants and Emergency access.
+- [x] P3b The same for the server: inviting one person, many, or a company, and adding a trusted
+  contact. *Built: the code a new invitation shows once appears above the list on return.*
 - [ ] P4 An organization with no passwords is scored 100 of 100; say there is nothing to check yet.
 - [ ] P5 Touch targets: search boxes, breadcrumbs and number fields are too short for a finger.
 - [ ] P6 Small words: "Favourites" beside "Favorites"; a Types heading with nothing under it in an empty vault.

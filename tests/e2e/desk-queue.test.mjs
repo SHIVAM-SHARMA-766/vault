@@ -42,6 +42,7 @@ test('the desk queue shows its views, finds tickets, and says who has each', asy
 
     // The invitations filter shows too, once there is an invitation.
     await a.locator('.console-layout .sidebar .side-item', { hasText: 'Invitations' }).click()
+    await a.getByRole('button', { name: 'Invite someone' }).click()
     await a.fill('#inv-label', 'Rahul — laptop')
     await a.getByRole('button', { name: 'Create invitation' }).click()
     await a.waitForSelector('.issued')
