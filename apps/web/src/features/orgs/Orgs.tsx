@@ -653,41 +653,6 @@ export function PoliciesForm({ org, teams, always = false }: { org: OrgView; tea
   )
 }
 
-const ACTION_LABEL: Record<string, string> = {
-  'item.view': 'opened', 'item.reveal': 'revealed a secret in', 'item.copy': 'copied from', 'item.fill': 'filled a page from', 'item.create': 'added', 'item.edit': 'edited', 'item.delete': 'deleted',
-  'access.grant': 'gave access to', 'access.change': 'changed access to', 'access.revoke': 'removed access to', 'access.grant-group': 'gave a group access to',
-  'collection.create': 'created', 'collection.delete': 'deleted', 'collection.rotate': 'rotated the key of',
-  'member.invite': 'invited', 'member.confirm': 'confirmed', 'member.remove': 'removed', 'member.leave': 'left', 'policies.change': 'changed the policies',
-}
-
-export function Activity({ org, teams, members, always = false }: { org: OrgView; teams: Teams; members: OrgMember[]; always?: boolean }) {
-  const [open, setOpen] = useState(always)
-  const [events, setEvents] = useState<Awaited<ReturnType<typeof api.orgs.events>>['events']>([])
-  useEffect(() => { if (always) void session.token().then((t) => api.orgs.events(t, org.id)).then((r) => setEvents(r.events)).catch(() => {}) }, [org.id, always])
-  const who = (u: string | null) => members.find((m) => m.userId === u)?.label ?? (u ? 'A former member' : '—')
-  const item = (id: string | null) => teams.shared.find((e) => e.id === id)?.name ?? (id ? 'an item' : '')
-  const coll = (id: string | null) => teams.collections.find((c) => c.id === id)?.name ?? ''
-  return (
-    <div className="policy-line">
-      {always ? null : <button className="link small" onClick={async () => { if (!open) setEvents((await api.orgs.events(await session.token(), org.id)).events); setOpen(!open) }}>{open ? 'Hide activity' : 'Activity…'}</button>}
-      {open ? (
-        <div className={always ? 'audit audit-page' : 'audit'}>
-          {always ? null : <p className="muted small">Who did what, for a year. Opening, revealing, copying and filling are reported by each member's app.</p>}
-          <ul className="activity-list">
-            {events.length === 0 ? <li className="muted small">Nothing yet.</li> : events.map((e, i) => {
-              const target = e.action.startsWith('item.') ? `${item(e.itemId)} in ${coll(e.collectionId)}`
-                : e.action.startsWith('access.') || e.action.startsWith('collection.') ? coll(e.collectionId) + (e.target && e.action !== 'access.grant-group' ? ` (${who(e.target)})` : '')
-                : e.action.startsWith('member.') ? (members.find((m) => m.userId === e.target)?.label ?? e.target ?? '') : ''
-              return <li key={i}><span><strong>{who(e.actor)}</strong> {ACTION_LABEL[e.action] ?? e.action} {target}</span>
-                <span className="muted small">{when(e.at)}{e.reported ? ' · reported by app' : ''}</span></li>
-            })}
-          </ul>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 const DURATIONS: [number | 0, string][] = [[0, 'For good'], [1, 'For 1 hour'], [8, 'For 8 hours'], [24, 'For 1 day'], [72, 'For 3 days'], [168, 'For 1 week']]
 
 /** Access requests waiting on this organization's admins (D7). Approving

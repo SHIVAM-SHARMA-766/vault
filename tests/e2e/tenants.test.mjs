@@ -16,6 +16,11 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
     await op.fill('input[aria-label="Company name"]', 'Acme Corp')
     await op.getByRole('button', { name: 'Create invitation' }).click()
     const code = (await op.locator('.company-code .recovery-key code').innerText()).trim()
+    // The audit log names it in words, never the raw id.
+    await op.locator('.console-layout .sidebar .side-item', { hasText: 'Audit log' }).click()
+    await op.locator('table.data tr', { hasText: 'Invited a company' }).filter({ hasText: 'Acme Corp' }).waitFor()
+    assert.equal(await op.locator('table.data', { hasText: 'invite.company' }).count(), 0)
+    await op.locator('.console-layout .sidebar .side-item', { hasText: 'Tenants' }).click()
 
     const anita = await s.person()
     await s.register(anita, 'anita@example.test', code)

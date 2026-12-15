@@ -80,7 +80,23 @@ test('share a collection between two people, confirmed by fingerprint, then remo
 
     // Alice removes Bob; he loses the collection. First, the audit shows he opened it.
     await s.manage(alice, 'Acme', 'Activity')
-    await alice.waitForSelector('.audit li:has-text("Bob opened AWS root in Finance")')
+    await alice.locator('.org-activity tr', { hasText: 'Opened an item' }).filter({ hasText: 'Bob' }).filter({ hasText: 'AWS root' }).filter({ hasText: 'Finance' }).waitFor()
+    // Filters narrow it in this browser: Bob's item events only; a search
+    // that matches nothing says so; the CSV carries the decrypted names.
+    const activity = alice.locator('.org-activity')
+    await activity.getByLabel('Person').selectOption({ label: 'Bob' })
+    await activity.getByLabel('Kind of action').selectOption({ label: 'Items' })
+    const rows = activity.locator('tbody tr')
+    assert.ok(await rows.count() >= 1)
+    for (const t of await rows.allInnerTexts()) assert.match(t, /Bob/)
+    await activity.getByLabel('Search the activity').fill('no such thing')
+    await activity.getByText('Nothing matches').waitFor()
+    await activity.getByRole('button', { name: 'Clear filters' }).click()
+    assert.ok(await rows.count() >= 3, 'every event is back')
+    const [csv] = await Promise.all([alice.waitForEvent('download'), activity.getByRole('button', { name: 'Export CSV' }).click()])
+    const text = await (await import('node:fs/promises')).readFile(await csv.path(), 'utf8')
+    assert.match(text, /^"When","Who","Action","Detail","Collection","Reported by app"/)
+    assert.match(text, /"Bob","Opened an item","AWS root","Finance","yes"/)
     await s.manage(alice, 'Acme', 'Members')
     await alice.getByRole('button', { name: 'Remove Bob' }).click()
 
