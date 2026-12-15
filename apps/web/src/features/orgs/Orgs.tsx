@@ -12,7 +12,7 @@ import { Link, href, navigate } from '../../lib/router.js'
 import { refreshScopes } from '../../lib/workspace.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconCheck, IconFolder, IconPlus, IconShield, IconUser, IconUsers, IconX } from '../../ui/icons.js'
-import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
+import { LoadFailed, ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { type CollectionView, type OrgView, type Teams, useTeams } from './model.js'
 import { when } from '../../lib/format.js'
@@ -104,7 +104,7 @@ export function Orgs({ state, page = null }: { state: session.Unlocked; page?: '
           <p className="muted">The teams you belong to and what they share with you. Shared items are used from your vault, under <strong>Shared</strong>; everything is encrypted to your own key.</p>
         </div>
 
-        {teams.error ? <p className="alert alert-error"><IconAlert size={16} />{teams.error}</p> : null}
+        {teams.error ? <LoadFailed error={teams.error} onRetry={teams.load} /> : null}
 
         {teams.invitations.length ? (
           <section className="settings-card" aria-labelledby="o-inv">
@@ -568,8 +568,10 @@ export function Requests({ org, teams, members, collectionId }: { org: OrgView; 
   const toast = useToast()
   const [list, setList] = useState<{ collectionId: string; userId: string; label: string; reason: string; at: string }[]>([])
   const [choice, setChoice] = useState<Record<string, { perm: SharePermission; hours: number }>>({})
-  const load = async () => { try { setList((await api.orgs.requests(await session.token(), org.id)).requests.filter((r) => !collectionId || r.collectionId === collectionId)) } catch { setList([]) } }
+  const [error, setError] = useState('')
+  const load = async () => { try { setList((await api.orgs.requests(await session.token(), org.id)).requests.filter((r) => !collectionId || r.collectionId === collectionId)); setError('') } catch (err) { setError(err instanceof Error ? err.message : 'Could not load.') } }
   useEffect(() => { void load() }, [org.id, teams.collections.length])
+  if (error) return <LoadFailed error={`Access requests could not be loaded. ${error}`} onRetry={load} />
   if (!list.length) return null
   return (
     <>

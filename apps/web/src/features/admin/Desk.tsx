@@ -44,7 +44,7 @@ export function Desk({ selfId, canWrite, canApprove, canReset, canRoles }: { sel
   }
   return (
     <Section title="Service desk" sub="Access requests, sign-in help and support tickets. Staff can read tickets; nobody here can read a vault.">
-      <ErrorBox error={error} />
+      <ErrorBox error={error} onRetry={() => reload()} />
       <div className="health-chips desk-filters" role="group" aria-label="Show tickets">
         {filters.map((f) => (
           <button key={f.id} className={`chip ${filter === f.id ? 'chip-active' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
@@ -56,7 +56,7 @@ export function Desk({ selfId, canWrite, canApprove, canReset, canRoles }: { sel
         <IconSearch size={16} />
         <input type="search" placeholder="Search by subject, number or requester" aria-label="Search tickets" value={find} onChange={(e) => setFind(e.target.value)} />
       </label>
-      {!data ? <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>
+      {!data ? (error ? null : <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>)
         : visible.length === 0 ? <EmptyState icon={<IconInbox size={26} />} title={q ? 'No ticket matches' : filter === 'active' ? 'All caught up' : 'Nothing here'}>{q ? 'Try another word, a ticket number, or another view.' : filter === 'active' ? 'No ticket needs you right now. Requests from the sign-in page and members’ tickets arrive here.' : 'No tickets in this view.'}</EmptyState> : (
         <div className="table-wrap">
           <table className="data stack">
@@ -65,7 +65,7 @@ export function Desk({ selfId, canWrite, canApprove, canReset, canRoles }: { sel
               {visible.map((t) => (
                 <tr key={t.id} className="row-link" onClick={() => setOpenId(t.id)}>
                   <td className="num" data-label="Number">{t.number}</td>
-                  <td data-label="Subject">
+                  <td data-label="Subject" className="cell-wrap">
                     <button className="link-strong" onClick={() => setOpenId(t.id)}>{t.subject}</button>
                     {t.priority === 'high' ? <span className="pill pill-danger">High</span> : null}
                     {t.lastFrom === 'requester' && t.status !== 'closed' ? <span className="pill pill-accent">Awaiting reply</span> : null}
@@ -94,9 +94,14 @@ function TicketView({ id, selfId, canWrite, canApprove, canReset, canRoles, onBa
   const [internal, setInternal] = useState(false)
   const [issued, setIssued] = useState<{ code: string; emailed: boolean } | null>(null)
   const [role, setRole] = useState<Role>('user')
-  const load = useCallback(async () => setData(await api.admin.ticket(await session.token(), id)), [id])
+  const [error, setError] = useState('')
+  const load = useCallback(async () => {
+    setError('')
+    try { setData(await api.admin.ticket(await session.token(), id)) } catch (err) { setError(err instanceof Error ? err.message : 'Could not load this ticket.') }
+  }, [id])
   useEffect(() => { void load() }, [load])
-  if (!data) return <Section title="Service desk"><div className="skeletons"><div className="skeleton" /></div></Section>
+  const back = <button className="btn btn-secondary btn-sm" onClick={onBack}><IconArrowLeft size={15} />Queue</button>
+  if (!data) return <Section title="Ticket" actions={back}>{error ? <ErrorBox error={error} onRetry={load} /> : <div className="skeletons"><div className="skeleton" /></div>}</Section>
   const t = data.ticket
   const closed = t.status === 'closed'
   const update = async (patch: Parameters<typeof api.admin.updateTicket>[2], done: string) => {
@@ -105,7 +110,8 @@ function TicketView({ id, selfId, canWrite, canApprove, canReset, canRoles, onBa
 
   return (
     <Section title={`#${t.number} ${t.subject}`} sub={`${KIND_LABEL[t.kind]} · opened ${when(t.createdAt)}`}
-             actions={<button className="btn btn-secondary btn-sm" onClick={onBack}><IconArrowLeft size={15} />Queue</button>}>
+             actions={back}>
+      <ErrorBox error={error} onRetry={load} />
       <div className="desk-grid">
         <div className="thread">
           {data.messages.map((m, i) => (

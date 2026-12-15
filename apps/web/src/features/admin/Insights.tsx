@@ -17,8 +17,8 @@ const loadInsights = (t: string) => api.admin.insights(t)
 
 /** "Needs attention", most urgent first, each a way to the accounts behind it. */
 export function NeedsAttention({ onGo }: { onGo: Go }) {
-  const { data, error } = useAdminData(loadInsights)
-  if (error) return <ErrorBox error={error} />
+  const { data, error, reload } = useAdminData(loadInsights)
+  if (error) return <ErrorBox error={error} onRetry={() => reload()} />
   if (!data) return <div className="skeleton" />
   return (
     <>
@@ -155,27 +155,29 @@ const REPORT_INFO: Record<string, { group: (typeof REPORT_GROUPS)[number]; icon:
 
 export function Reports() {
   const toast = useToast()
-  const { data, error } = useAdminData(loadReports)
+  const { data, error, reload } = useAdminData(loadReports)
   const [kind, setKind] = useState<string | null>(null)
   const [report, setReport] = useState<AdminReport | null>(null)
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const viewRef = useRef<HTMLDivElement>(null)
   // Opening a report brings it into view: it draws below every card.
   useEffect(() => { if (kind) viewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [kind, report])
   useEffect(() => {
     if (!kind) return
     let live = true
-    setLoading(true); setReport(null)
+    setLoading(true); setReport(null); setFailed('')
     void session.token().then((t) => api.admin.report(t, kind)).then((r) => { if (live) setReport(r) })
-      .catch((err: unknown) => toast(err instanceof Error ? err.message : 'Could not load the report.', 'error'))
+      .catch((err: unknown) => { if (live) setFailed(err instanceof Error ? err.message : 'Could not load the report.') })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
-  }, [kind, toast])
+  }, [kind, attempt])
 
   return (
     <Section title="Reports" sub="About accounts and staff actions, never vault contents: the server cannot read those. Download any of them as CSV for a spreadsheet or an audit.">
-      <ErrorBox error={error} />
-      {!data ? <div className="skeletons">{[0, 1].map((i) => <div key={i} className="skeleton" />)}</div> : (
+      <ErrorBox error={error} onRetry={() => reload()} />
+      {!data ? (error ? null : <div className="skeletons">{[0, 1].map((i) => <div key={i} className="skeleton" />)}</div>) : (
         <>{REPORT_GROUPS.map((g) => {
           const reports = data.reports.filter((r) => (REPORT_INFO[r.kind]?.group ?? 'Activity') === g)
           return reports.length ? (
@@ -203,8 +205,8 @@ export function Reports() {
       )}
       {kind ? (
         <div className="admin-card report-view" ref={viewRef}>
-          <div className="admin-card-head"><h2>{report?.title ?? 'Loading…'}</h2>{report ? <span className="muted small">{report.rows.length} row(s)</span> : null}</div>
-          {loading || !report ? <div className="skeleton" /> : report.rows.length === 0 ? <p className="muted">Nothing to report.</p> : (
+          <div className="admin-card-head"><h2>{report?.title ?? data?.reports.find((r) => r.kind === kind)?.title ?? 'Report'}</h2>{report ? <span className="muted small">{report.rows.length} row(s)</span> : null}</div>
+          {failed ? <ErrorBox error={failed} onRetry={() => setAttempt((n) => n + 1)} /> : loading || !report ? <div className="skeleton" /> : report.rows.length === 0 ? <p className="muted">Nothing to report.</p> : (
             <div className="table-wrap">
               <table className="data stack">
                 <thead><tr>{report.columns.map((c) => <th key={c}>{c.replace(/_/g, ' ')}</th>)}</tr></thead>

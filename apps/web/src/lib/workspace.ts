@@ -33,21 +33,24 @@ async function adminOrgs(userId: string): Promise<Extract<Scope, { kind: 'org' }
     return rows
       .filter((r) => r.status === 'confirmed' && (r.role === 'owner' || r.role === 'admin') && r.kind !== 'direct')
       .map((r) => ({ kind: 'org' as const, id: r.id, name: r.hint || 'Organization', role: r.role }))
-  })().catch(() => [])
+  })()
   cache = { userId, orgs }
+  // A failure is not remembered: the next screen asks again.
+  orgs.catch(() => { if (cache?.orgs === orgs) cache = null })
   return orgs
 }
 
 /** Everything this account may administer, server first. */
-export function useScopes(state: session.Unlocked): { scopes: Scope[]; loaded: boolean } {
+export function useScopes(state: session.Unlocked): { scopes: Scope[]; loaded: boolean; error: string } {
   const [orgs, setOrgs] = useState<Extract<Scope, { kind: 'org' }>[] | null>(null)
+  const [error, setError] = useState('')
   useEffect(() => {
     let live = true
-    const load = () => void adminOrgs(state.userId || state.email).then((o) => { if (live) setOrgs(o) })
+    const load = () => void adminOrgs(state.userId || state.email).then((o) => { if (live) { setOrgs(o); setError('') } }, (err: unknown) => { if (live) { setOrgs((was) => was ?? []); setError(err instanceof Error ? err.message : 'Could not load.') } })
     load()
     window.addEventListener(EVENT, load)
     return () => { live = false; window.removeEventListener(EVENT, load) }
   }, [state.userId, state.email])
   const server: Scope[] = state.isAdmin ? [{ kind: 'server' }] : []
-  return { scopes: [...server, ...(orgs ?? [])], loaded: orgs !== null && state.role !== undefined }
+  return { scopes: [...server, ...(orgs ?? [])], loaded: orgs !== null && state.role !== undefined, error }
 }

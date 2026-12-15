@@ -14,7 +14,8 @@ import { deleteAttachments } from '../../lib/attachments.js'
 import { useInstance } from '../../lib/instance.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconFolder, IconGlobe, IconInbox, IconPlus, IconRows, IconSearch, IconShield, IconStar, IconTrash, IconUpload } from '../../ui/icons.js'
-import { Monogram, TYPES, copySecret, typeInfo, useToast } from '../../ui/kit.js'
+import { usePhone } from '../../ui/usePhone.js'
+import { LoadFailed, Monogram, TYPES, copySecret, typeInfo, useToast } from '../../ui/kit.js'
 import * as prefs from '../../lib/prefs.js'
 import { href, navigate } from '../../lib/router.js'
 import { CommandPalette, type PaletteAction, ShortcutsDialog } from './CommandPalette.js'
@@ -80,6 +81,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
   // Opened items, for "Opened lately" on the home pane.
   useEffect(() => { if (selectedId && state.userId) rememberOpened(state.userId, selectedId) }, [selectedId, state.userId])
   const [query, setQuery] = useState('')
+  const phone = usePhone()
   const [dialog, setDialog] = useState<Dialog>(null)
   // Going somewhere else leaves a half-done folder or vault step behind.
   useEffect(() => setDialog(null), [selectedId, filter, scope])
@@ -164,7 +166,10 @@ export function Vault({ state }: { state: session.Unlocked }) {
     }
   }
 
+  // The vault has never been read in this session: nothing here may say it is empty.
+  const unread = !vault.loaded && !vault.loading
   const counts = useMemo(() => {
+    if (unread) return {}
     const c: Record<string, number> = { all: active.length, favorites: 0, unfiled: 0, health: [...health.issues.values()].filter((l) => l.some((i) => i !== 'twofactor')).length, archive: entries.length - active.length }
     for (const e of active) {
       c[e.type] = (c[e.type] ?? 0) + 1
@@ -175,7 +180,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
       if (!inFolder(e) && !sharedOf(e)) c['unfiled']! += 1
     }
     return c
-  }, [entries, folderIds, health])
+  }, [entries, folderIds, health, unread])
 
   // A folder's count includes everything beneath it.
   const folderCounts = useMemo(() => {
@@ -429,7 +434,11 @@ export function Vault({ state }: { state: session.Unlocked }) {
         <div className="search">
           <IconSearch size={16} />
           <input ref={searchRef} type="search" placeholder={t('Search vault')} aria-label={t('Search vault')}
-                 value={query} onChange={(e) => { setQuery(e.target.value); setBrowsing(false) }} />
+                 value={query} onChange={(e) => {
+                   setQuery(e.target.value); setBrowsing(false)
+                   // One pane at a time on a phone: the results are behind an open item.
+                   if (phone && mode.kind === 'view') setSelectedId(null)
+                 }} />
           <kbd>/</kbd>
         </div>
       }
@@ -449,7 +458,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
         <section className="list" aria-label={title}>
           <div className="list-head">
             <h1 className="truncate">{title}</h1>
-            <span className="muted">{visible.length}</span>
+            {unread ? null : <span className="muted">{visible.length}</span>}
             <div className="list-tools">
               <select aria-label={t('Sort by')} className="select-sm" value={view.listSort} onChange={(e) => void prefs.save(state.vaultKey, { listSort: e.target.value as ListSort })}>
                 <option value="name">{t('Name')}</option>
@@ -550,14 +559,15 @@ export function Vault({ state }: { state: session.Unlocked }) {
             ))}
           </div>
 
-          {vault.error ? <p className="alert alert-error"><IconAlert size={16} />{vault.error}</p> : null}
+          {vault.error ? <LoadFailed error={unread ? `Your vault could not be loaded. ${vault.error}` : vault.error} onRetry={vault.retry} />
+            : teams.error ? <LoadFailed error={`Shared items could not be loaded. ${teams.error}`} onRetry={teams.load} /> : null}
           {state.policyGap ? <p className="alert alert-warn list-alert" data-testid="server-policy-gap"><IconAlert size={16} /><span>{state.policyGap} <Link to="/app/settings/security">Open Security</Link></span></p> : null}
           <MemberOnboarding teams={teams} />
           {teams.orgs.filter((o) => o.policyGap).map((o) => <p key={o.id} className="alert alert-warn list-alert"><IconAlert size={16} />{o.name}: {o.policyGap}</p>)}
 
           {vault.loading ? (
             <div className="skeletons">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton" />)}</div>
-          ) : visible.length === 0 && filter.kind === 'health' ? (
+          ) : unread ? null : visible.length === 0 && filter.kind === 'health' ? (
             <div className="empty"><div className="empty-icon"><IconShield size={28} /></div><h3>{health.checked ? 'No issues' : 'Nothing to check'}</h3>
               <p>{health.checked ? 'Every password here is unique, strong, recent and used over https, and nothing has expired or expires soon.' : 'Passwords of logins, Wi-Fi, databases and servers are checked once you add some; cards and documents for expiry.'}</p></div>
           ) : visible.length === 0 && filter.kind === 'archive' ? (
@@ -579,7 +589,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
                           onClick={() => { if (picked) { if (pickable(e)) togglePick(e.id); return } setSelectedId(e.id); setMode({ kind: 'view' }) }}>
                     <Monogram name={e.name} url={e.url} />
                     <span className="row-text">
-                      <span className="row-name">{e.name || 'Untitled'}{e.favorite ? <span className="row-star"><IconStar size={12} filled /></span> : null}</span>
+                      <span className="row-name"><span className="row-title">{e.name || 'Untitled'}</span>{e.favorite ? <span className="row-star"><IconStar size={12} filled /></span> : null}</span>
                       <span className="row-meta">{e.unreadable ? 'This entry could not be decrypted' : filter.kind === 'health'
                         ? (health.issues.get(e.id) ?? []).map((i) => ISSUES.find((x) => x.issue === i)!.label).join(' · ')
                         : subtitle(e)}</span>
@@ -650,6 +660,8 @@ export function Vault({ state }: { state: session.Unlocked }) {
                          onDelete={() => remove(selected.id)}
                          loadHistory={() => vault.history(selected.id)}
                          onRestore={async (content) => { await vault.saveEntry({ ...content, favorite: selected.favorite, ...(selected.folderId ? { folderId: selected.folderId } : {}) }, selected.id) }} />
+          ) : unread ? (
+            <div className="pane-empty"><IconAlert size={40} /><h2>Your items are not shown</h2><p>The vault could not be read from the server. They appear here as soon as it answers.</p></div>
           ) : (
             state.userId ? <VaultHome userId={state.userId} entries={active} health={health} sharedCount={active.filter((e) => !!sharedOf(e)).length}
                                        onOpen={(id) => { setSelectedId(id); setMode({ kind: 'view' }) }} onNew={startNew} onReview={() => setFilter({ kind: 'health' })} onTwoFactor={() => setFilter({ kind: 'health', issue: 'twofactor' })} /> : null

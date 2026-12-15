@@ -42,13 +42,13 @@ const AREAS: { area: string; icon: ReactNode; items: { permission: Permission; l
 const STAFF: Role[] = ['owner', 'admin', 'support', 'marketing', 'viewer']
 
 export function Roles({ onGo }: { onGo: () => void }) {
-  const { data, error } = useAdminData(loadRoles)
+  const { data, error, reload } = useAdminData(loadRoles)
   const seePeople = (role: Role) => { presetUsersFilter({ role }); onGo() }
   const has = (role: Role, p: Permission) => data?.roles.find((r) => r.role === role)?.permissions.includes(p) ?? false
   return (
     <Section title="Roles" sub="Who can do what in this admin console. Owners are set in the host configuration; an owner gives the other roles to people from Users. Nobody, whatever their role, can open another person's vault.">
-      <ErrorBox error={error} />
-      {!data ? <div className="skeletons">{[0, 1].map((i) => <div key={i} className="skeleton" />)}</div> : <>
+      <ErrorBox error={error} onRetry={() => reload()} />
+      {!data ? (error ? null : <div className="skeletons">{[0, 1].map((i) => <div key={i} className="skeleton" />)}</div>) : <>
         <div className="role-grid">
           {data.roles.map((r) => (
             <article key={r.role} className={`admin-card role-card role-${r.role}`} aria-labelledby={`role-${r.role}`}>

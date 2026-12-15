@@ -2,6 +2,7 @@
 // while you were away. The server sends ids and the labels it already holds;
 // nothing here names an item, because the server cannot read item names.
 
+import { LoadFailed } from './kit.js'
 import { useEffect, useRef, useState } from 'react'
 
 import { type Note, api } from '../lib/api.js'
@@ -38,8 +39,10 @@ export function NotificationBell() {
   const [unread, setUnread] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
 
+  const [error, setError] = useState('')
+
   const load = async () => {
-    try { const r = await api.notifications(await session.token()); setNotes(r.notes); setUnread(r.unread) } catch { /* the bell stays quiet */ }
+    try { const r = await api.notifications(await session.token()); setNotes(r.notes); setUnread(r.unread); setError('') } catch (err) { setError(err instanceof Error ? err.message : 'Could not load.') }
   }
   useEffect(() => {
     void load()
@@ -78,7 +81,7 @@ export function NotificationBell() {
             <strong>{t('Notifications')}</strong>
             {unread ? <button className="link small" onClick={() => void markAll()}>{t('Mark all read')}</button> : null}
           </div>
-          {notes.length === 0 ? <p className="muted small notes-empty">Nothing yet. Sign-ins and account changes are under Settings → Security.</p> : (
+          {error && notes.length === 0 ? <LoadFailed error={error} onRetry={load} /> : notes.length === 0 ? <p className="muted small notes-empty">Nothing yet. Sign-ins and account changes are under Settings → Security.</p> : (
             <ul className="notes-list">
               {notes.map((n) => {
                 const { text } = describeNote(n)

@@ -74,6 +74,8 @@ export function useVault(vaultKey: Uint8Array) {
   const [wrapped, setWrapped] = useState<Map<string, string>>(new Map())
   const [travel, setTravel] = useState<{ on: boolean; safe: string[] }>({ on: false, safe: [] })
   const [loading, setLoading] = useState(true)
+  // True once the vault has been read: until then an empty list means nothing.
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -105,6 +107,7 @@ export function useVault(vaultKey: Uint8Array) {
       setVaults(openedVaults)
       setRing(keys)
       setWrapped(new Map(sealedVaults.map((v) => [v.id, v.key])))
+      setLoaded(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the vault.')
     } finally {
@@ -113,6 +116,15 @@ export function useVault(vaultKey: Uint8Array) {
   }, [vaultKey])
 
   useEffect(() => { void load() }, [load])
+
+  const retry = useCallback(async () => { setLoading(true); await load() }, [load])
+  // Back online after a failed load: ask again without being told to.
+  useEffect(() => {
+    if (!error) return
+    const again = () => void load()
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [error, load])
 
   /** Saves an entry. When an existing entry changes, its previous version is
    *  sealed into its history first, so nothing typed over is lost. */
@@ -224,5 +236,5 @@ export function useVault(vaultKey: Uint8Array) {
     await load()
   }
 
-  return { entries, folders, vaults, ring, travel, loading, error, load, saveEntry, deleteEntry, saveFolder, deleteFolder, history, moveEntry, createVault, renameVault, deleteVault }
+  return { entries, folders, vaults, ring, travel, loading, loaded, retry, error, load, saveEntry, deleteEntry, saveFolder, deleteFolder, history, moveEntry, createVault, renameVault, deleteVault }
 }

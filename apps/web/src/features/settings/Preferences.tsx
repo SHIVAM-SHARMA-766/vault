@@ -211,7 +211,7 @@ function EmailAlerts() {
           catch (err) { toast(err instanceof Error ? err.message : 'Could not save.', 'error') }
         }}>Email me when my account signs in on a device</Check>
       ) : <p className="muted small">This server does not send sign-in emails.</p>}
-      <p className="hint">This server keeps only a fingerprint of your address, so it can write to you only as you sign in. Signing in with your recovery key is always announced.</p>
+      <p className="hint">This server keeps your address encrypted, because it is your username. Signing in with your recovery key is always announced.</p>
     </section>
   )
 }

@@ -14,6 +14,20 @@ import {
 import * as prefs from '../lib/prefs.js'
 import { usePrefs } from '../lib/prefs.js'
 
+// ── A failed load ─────────────────────────────────────────────────────────
+
+/** Something could not be loaded: why, and a button that asks again. Shown in
+ *  place of the thing, so nobody reads a failure as "there is none". */
+export function LoadFailed({ error, onRetry }: { error: string; onRetry: () => unknown }) {
+  return (
+    <div className="alert alert-error load-failed" role="alert">
+      <IconAlert size={16} />
+      <span>{error}</span>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => void onRetry()}>Try again</button>
+    </div>
+  )
+}
+
 // ── Toasts ────────────────────────────────────────────────────────────────
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error' }
@@ -26,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((text: string, tone: Toast['tone'] = 'ok') => {
     const id = ++next.current
     setToasts((t) => [...t, { id, text, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 6000 : 2600)
   }, [])
 
   return (
@@ -36,7 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div key={t.id} className={`toast toast-${t.tone}`}>
             {t.tone === 'ok' ? <IconCheck size={16} /> : <IconAlert size={16} />}
-            {t.text}
+            <span>{t.text}</span>
           </div>
         ))}
       </div>

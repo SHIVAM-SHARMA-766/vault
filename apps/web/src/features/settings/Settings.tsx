@@ -16,7 +16,7 @@ import { ApiError, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { href, navigate } from '../../lib/router.js'
 import { IconAlert, IconArrowLeft, IconCheck, IconDownload, IconKey, IconLock, IconShield, IconSliders, IconUser, IconUsers } from '../../ui/icons.js'
-import { Check, CopyButton, PasswordInput, StrengthMeter, useToast } from '../../ui/kit.js'
+import { LoadFailed, Check, CopyButton, PasswordInput, StrengthMeter, useToast } from '../../ui/kit.js'
 import { SectionChips } from '../../ui/SectionChips.js'
 import { Shell } from '../../ui/Shell.js'
 import { proveCurrent } from './prove.js'
@@ -51,6 +51,7 @@ type Tab = (typeof TABS)[number]['id']
 
 export function Settings({ state, tab: requested, page = null }: { state: session.Unlocked; tab: string | null; page?: 'new' | null }) {
   const [me, setMe] = useState<{ createdAt: string; fingerprint: string | null; twoFactor: TwoFactorStatus; passkeys: UnlockPasskey[]; account: { set: boolean; setAt?: string }; policy: { minPasswordScore: number }; policyGap: string | null } | null>(null)
+  const [meError, setMeError] = useState('')
   const [version, setVersion] = useState(0)
   // Emergency access needs a second account (decisions/0030).
   const { features } = useEdition()
@@ -70,7 +71,8 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
         // Turning on two-factor here may close a policy gap; the vault's
         // banner follows.
         session.patch({ policyGap: info.policyGap })
-      } catch { /* sections that need it say so */ }
+        setMeError('')
+      } catch (err) { setMeError(err instanceof Error ? err.message : 'Could not load your account.') }
     })()
   }, [version])
 
@@ -102,6 +104,7 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
             </>}
           </div>
 
+          {meError && (tab === 'account' || tab === 'security') ? <LoadFailed error={me ? meError : `Your sign-in settings could not be loaded, so they cannot be changed right now. ${meError}`} onRetry={() => setVersion((v) => v + 1)} /> : null}
           {me?.policyGap ? <p className="alert alert-warn"><IconAlert size={16} /><span>{me.policyGap}</span></p> : null}
 
           {tab === 'account' ? <>
@@ -116,7 +119,7 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
                 yours, compare this fingerprint with them over a channel you trust — in person or on a call.
               </p>
               <div className="fingerprint">
-                {me?.fingerprint ? <code>{me.fingerprint}</code> : <span className="muted">{me ? 'Being created — unlock again to see it.' : 'Loading…'}</span>}
+                {me?.fingerprint ? <code>{me.fingerprint}</code> : <span className="muted">{me ? 'Being created — unlock again to see it.' : meError ? 'Could not be loaded.' : 'Loading…'}</span>}
                 {me?.fingerprint ? <CopyButton value={me.fingerprint} label="Fingerprint" /> : null}
               </div>
             </section>

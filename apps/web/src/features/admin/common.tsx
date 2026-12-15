@@ -1,30 +1,16 @@
 // Pieces every admin tab shares: loading, the section frame, dates, and
 // running an action with a toast.
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { Link } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconArrowLeft } from '../../ui/icons.js'
-import type { useToast } from '../../ui/kit.js'
+import { LoadFailed, type useToast } from '../../ui/kit.js'
 import { when as fmtWhen } from '../../lib/format.js'
 import type { Role } from '../../lib/api.js'
 
-export function useAdminData<T>(load: (token: string) => Promise<T>) {
-  const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState('')
-  // Another loader may answer once: a Refresh that asks the server to count again.
-  const reload = useCallback(async (once: (token: string) => Promise<T> = load) => {
-    setError('')
-    try {
-      setData(await once(await session.token()))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load.')
-    }
-  }, [load])
-  useEffect(() => { void reload() }, [reload])
-  return { data, error, reload }
-}
+export { useLoad as useAdminData } from '../../lib/load.js'
 
 /** A step of the breadcrumb above a page: the list it was opened from. */
 export type Crumb = { label: string; to: string }
@@ -73,8 +59,10 @@ export function EmptyState({ icon, title, children, action }: { icon: ReactNode;
   )
 }
 
-export function ErrorBox({ error }: { error: string }) {
-  return error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null
+/** Why a page could not load. With onRetry, a button asks again. */
+export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => unknown }) {
+  if (!error) return null
+  return onRetry ? <LoadFailed error={error} onRetry={onRetry} /> : <p className="alert alert-error"><IconAlert size={16} />{error}</p>
 }
 
 export function when(iso: string | null | undefined): string {

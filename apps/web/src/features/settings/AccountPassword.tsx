@@ -63,7 +63,7 @@ export function AccountPassword({ state, status, reload }: { state: session.Unlo
             <button type="submit" className="btn btn-primary" disabled={busy || !next}>{busy ? <span className="spinner" /> : null}{status?.set ? 'Change it' : 'Set it'}</button>
           </div>
         </form>
-      ) : <div className="settings-actions"><button className="btn btn-secondary" disabled={!status} onClick={() => setOpen(true)}>{status?.set ? 'Change account password' : 'Set an account password'}</button></div>}
+      ) : <div className="settings-actions"><button className="btn btn-secondary" disabled={!status} onClick={() => setOpen(true)}>{status && !status.set ? 'Set an account password' : 'Change account password'}</button></div>}
     </section>
   )
 }

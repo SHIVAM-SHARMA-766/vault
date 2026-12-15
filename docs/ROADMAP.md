@@ -555,6 +555,21 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] S5 Someone with nothing to administer who opens the console is shown the way back.
 - [x] S6 One way back per sign-in screen; small links are easier to tap; American spelling.
 
+**Fifth pass** (a server that fails or cannot be reached, long names, requests and tickets, import)
+- [x] F1 A vault that could not be loaded says so and offers *Try again*. It claimed to be empty, invited
+  the owner to add a first item, and Import & export offered a backup of 0 items.
+- [x] F2 Every console page and card that fails to load says so with *Try again*. Some said *Loading…*
+  for ever, and email templates could be saved over ones that had not loaded.
+- [x] F3 The same for settings, tickets, notifications and organizations: *No links yet*, *Nothing
+  recorded yet* and *Nobody yet* are said only when they are true.
+- [x] F4 Long addresses, subjects and words wrap instead of running off the screen.
+- [x] F5 Messages on a phone use its width and stay clear of the buttons; errors stay longer.
+- [x] F6 Small words: a failed load no longer says "nothing was changed"; the approval email is true
+  about the address; a subject shows its limit.
+- [x] F7 A big vault: the filter chips on a phone are not squeezed by a long list, a long name ends in
+  "…", searching on a phone shows the results when an item is open, and an item's warning sits
+  beside its icon.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

@@ -103,7 +103,7 @@ export function TeamHealth({ org, teams }: { org: OrgView; teams: Teams }) {
                       <span className="device-name">{e.name}</span>
                       <span className="muted small">{where(e.collectionId)}{e.passwordChangedAt ? ` · changed ${when(e.passwordChangedAt)}` : ''}</span>
                     </div>
-                    <span className="health-issues">
+                    <span className="team-issues">
                       {(report.issues.get(e.id) ?? []).map((i) => <span key={i} className={`pill ${PASSWORD_ISSUES.includes(i) ? 'pill-danger' : ''}`} title={ISSUES.find((x) => x.issue === i)!.advice}>{ISSUES.find((x) => x.issue === i)!.label}</span>)}
                     </span>
                   </li>

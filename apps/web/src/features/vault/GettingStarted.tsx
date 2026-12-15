@@ -18,6 +18,7 @@ export function GettingStarted({ userId, hasItems, onNew, compact = false }: { u
   const [backups, setBackups] = useState<boolean | null>(null)
   const [recoverySaved, setRecoverySaved] = useState(false)
   const [hidden, setHidden] = useState(false)
+  const [unknown, setUnknown] = useState(false)
   // The account id can arrive a moment after unlock; read its flags once it has.
   useEffect(() => {
     setRecoverySaved(read(key(userId, 'recovery')))
@@ -31,7 +32,7 @@ export function GettingStarted({ userId, hasItems, onNew, compact = false }: { u
         const [me, b] = await Promise.all([api.me(t), api.backups.get(t)])
         setTwoFactor(me.twoFactor.enabled)
         setBackups(b.schedule.frequency !== 'off' || b.runs.some((r) => r.ok))
-      } catch { /* the steps stay unticked */ }
+      } catch { setUnknown(true) /* a step already done must not be asked for again */ }
     })()
   }, [])
 
@@ -46,7 +47,7 @@ export function GettingStarted({ userId, hasItems, onNew, compact = false }: { u
       action: <><button className="link" onClick={() => { write(key(userId, 'recovery')); setRecoverySaved(true) }}>I have stored it</button> · <Link to={href({ name: 'settings' })} className="link">Issue a new one</Link></> },
   ]
   const left = steps.filter((s) => !s.done).length
-  if (hidden || left === 0) {
+  if (hidden || unknown || left === 0) {
     return compact ? null : <div className="pane-empty"><IconShield size={40} /><p>Select an item to see its details</p></div>
   }
 

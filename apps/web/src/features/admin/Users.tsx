@@ -147,8 +147,8 @@ export function Users({ selfId, selfRole, canWrite, canRoles, item, go }: {
         </div>
       ) : null}
 
-      <ErrorBox error={error} />
-      {!page ? <div className="skeletons">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}</div>
+      <ErrorBox error={error} onRetry={() => load(query)} />
+      {!page ? (error ? null : <div className="skeletons">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}</div>)
         : page.total === 0 ? <EmptyState icon={<IconUser size={26} />} title={page.counts.all === 0 ? 'No accounts yet' : 'No account matches'}>{page.counts.all ? 'Try another search or filter.' : 'Invite people from Invitations.'}</EmptyState> : (
         <div className={`table-wrap ${loading ? 'is-loading' : ''}`}>
           <table className="data users-table">
@@ -216,6 +216,7 @@ function AccountPage({ id, parent, selfId, selfRole, canWrite, canRoles, onClose
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
   const load = useCallback(async () => {
+    setError('')
     try { setD(await api.admin.user(await session.token(), id)) } catch (err) { setError(err instanceof Error ? err.message : 'Could not load.') }
   }, [id])
   useEffect(() => { void load() }, [load])
@@ -230,7 +231,7 @@ function AccountPage({ id, parent, selfId, selfRole, canWrite, canRoles, onClose
   return (
     <Section title={u ? name : 'Account'} parent={parent} sub={u ? <code className="acct-id">{u.userId}</code> : null}>
       <div className="admin-detail">
-        <ErrorBox error={error} />
+        <ErrorBox error={error} onRetry={load} />
         {!d || !u ? (error ? null : <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>) : (
           <>
             <div className="pill-row">

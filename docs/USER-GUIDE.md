@@ -257,8 +257,8 @@ Print it or write it down.
 
 Preferences are **encrypted with your vault key** and saved on the server, so they follow you to
 every device, and the server cannot read them. The one exception is the email alert switch,
-which the server has to read to know whether to write to you. The server keeps only a
-fingerprint of your address, so it can email you only as you sign in. Alerts about other
+which the server has to read to know whether to write to you. Your address is your
+username, so the server keeps it encrypted with its own key. Alerts about other
 events, such as a share link being opened, appear in **Security activity** instead. An organization can set a shorter auto-lock than
 yours; when it does, the section says so.
 
