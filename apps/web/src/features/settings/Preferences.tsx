@@ -17,7 +17,7 @@ import type { Folder } from '../vault/model.js'
 import * as prefs from '../../lib/prefs.js'
 import * as session from '../../lib/session.js'
 import { IconClock, IconCopy, IconEye, IconGlobe, IconFolder, IconInbox, IconKey, IconSun } from '../../ui/icons.js'
-import { Check, GeneratedHistory, useToast } from '../../ui/kit.js'
+import { Check, GeneratedHistory, LoadFailed, useToast } from '../../ui/kit.js'
 import { LOCALE_NAMES, t } from '../../lib/i18n.js'
 import { Templates } from './Templates.js'
 
@@ -164,28 +164,31 @@ export function Preferences({ state }: { state: session.Unlocked }) {
 /** Where a new item goes when no folder is open (F6). */
 function DefaultFolder({ state, p, saving, change }: { state: session.Unlocked; p: Prefs; saving: boolean; change: (n: Partial<Prefs>) => Promise<void> }) {
   const [folders, setFolders] = useState<Folder[] | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    setError('')
     void (async () => {
       try {
         const { folders: sealed } = await api.vault(await session.token())
         const opened = await Promise.all(sealed.map(async (f) => { try { return { ...(await openFolder(f.id, f.blob, state.vaultKey)), id: f.id } } catch { return null } }))
         setFolders(opened.filter((f): f is Folder => f !== null))
-      } catch { setFolders([]) }
+      } catch (err) { setError(err instanceof Error ? err.message : 'Could not load your folders.') }
     })()
-  }, [state.vaultKey])
+  }, [state.vaultKey, attempt])
   const options = folders ? flattenTree(folderTree(folders)) : []
   const missing = p.defaultFolderId && folders && !folders.some((f) => f.id === p.defaultFolderId)
   return (
     <section className="settings-card" aria-labelledby="p-folder">
       <div className="settings-card-head"><IconFolder size={18} /><h2 id="p-folder">New items</h2></div>
-      <div className="field">
+      {error ? <LoadFailed error={`Your folders could not be loaded. ${error}`} onRetry={() => setAttempt((n) => n + 1)} /> : <div className="field">
         <label htmlFor="p-default-folder">Put new items in</label>
         <select id="p-default-folder" value={missing ? '' : p.defaultFolderId} disabled={saving || folders === null} onChange={(e) => void change({ defaultFolderId: e.target.value })}>
           <option value="">No folder</option>
           {options.map((n) => <option key={n.folder.id} value={n.folder.id}>{'\u00a0\u00a0'.repeat(n.depth)}{n.folder.name}</option>)}
         </select>
         <p className="hint">Used when no folder is open. Opening a folder first still puts the item there.</p>
-      </div>
+      </div>}
     </section>
   )
 }

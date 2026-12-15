@@ -69,9 +69,10 @@ test('every console page and settings card that fails to load says so and can be
     await page.getByRole('button', { name: 'Try again' }).click()
     await page.locator('#tpl-subject').waitFor()
 
-    for (const path of ['activity', 'shares', 'sessions', 'auth/me']) await page.route(`**/api/${path}`, broken)
+    for (const path of ['activity', 'shares', 'sessions', 'auth/me', 'vault']) await page.route(`**/api/${path}`, broken)
     await go(page, '/app/settings/security')
-    await page.locator('.load-failed').nth(3).waitFor()
+    await page.locator('.load-failed').nth(4).waitFor()
+    assert.equal(await page.locator('.travel-card .pill').count(), 0, 'travel mode may be on')
     for (const lie of ['No links yet.', 'Nothing recorded yet.', 'Set an account password']) {
       assert.equal(await page.getByText(lie).count(), 0, `"${lie}" is not known to be true`)
     }
@@ -125,6 +126,7 @@ test('a big vault on a phone keeps its filters, cuts long names cleanly, and sho
     await page.getByRole('button', { name: 'Import 40 items' }).click()
     await page.getByRole('link', { name: 'Go to the vault' }).click()
     await page.locator('.row-item').nth(39).waitFor()
+    assert.deepEqual((await page.locator('.row-title').allInnerTexts()).slice(1, 12), Array.from({ length: 11 }, (_, i) => `Service ${i + 1}`))
     await page.setViewportSize({ width: 390, height: 844 })
     const chips = await page.locator('.filter-chips').boundingBox(), rows = await page.locator('.rows').boundingBox()
     assert.ok(chips.height >= 30, `the filters are ${chips.height}px tall`)

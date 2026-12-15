@@ -2,6 +2,7 @@
 // on them. Everything is encrypted here before it leaves and decrypted here
 // after it arrives; the server sees ids and ciphertext.
 
+import { byName } from '../../lib/sort.js'
 import { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -85,7 +86,7 @@ export function useVault(vaultKey: Uint8Array) {
       setTravel(travelNow ?? { on: false, safe: [] })
       // One request returns the whole vault; everything after this is local.
       // The server cannot search or sort it, because it cannot read it.
-      const openedVaults = (await openVaults(sealedVaults, vaultKey)).sort((a, b) => a.name.localeCompare(b.name))
+      const openedVaults = (await openVaults(sealedVaults, vaultKey)).sort(byName)
       const keys = new Keyring(vaultKey, openedVaults)
       const opened = await Promise.all(sealed.map(async (e): Promise<Decrypted> => {
         const where = e.vaultId ? { vaultId: e.vaultId } : {}
@@ -101,7 +102,7 @@ export function useVault(vaultKey: Uint8Array) {
       const openedFolders = (await Promise.all(sealedFolders.map(async (f) => {
         try { return { ...(await openFolder(f.id, f.blob, vaultKey)), id: f.id } } catch { return null }
       }))).filter((f): f is Folder => f !== null)
-      opened.sort((a, b) => a.name.localeCompare(b.name))
+      opened.sort(byName)
       setEntries(opened)
       setFolders(openedFolders)
       setVaults(openedVaults)

@@ -2,6 +2,7 @@
 // entry on the right. Data and its encryption live in model.ts; fields in
 // fields.tsx; the editor and detail in their own files.
 
+import { byName } from '../../lib/sort.js'
 import { useEdition } from '../../lib/instance.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -59,7 +60,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
   // Personal entries and the shared items this account can open, together;
   // inside one vault, only that vault's own items.
   const entries: (Decrypted | SharedEntry)[] = useMemo(() => {
-    const all = [...vault.entries, ...teams.shared].sort((a, b) => a.name.localeCompare(b.name))
+    const all = [...vault.entries, ...teams.shared].sort(byName)
     return scope === null ? all : all.filter((e) => !('collectionId' in e) && (e.vaultId ?? '') === scope)
   }, [vault.entries, teams.shared, scope])
   const vaultCounts = useMemo(() => {
@@ -689,7 +690,6 @@ export function Vault({ state }: { state: session.Unlocked }) {
 /** The list's order (E6). Name is the default; updated puts the newest
  *  first; type groups items by kind, then name. */
 function sorter(by: ListSort): (a: Decrypted, b: Decrypted) => number {
-  const byName = (a: Decrypted, b: Decrypted) => a.name.localeCompare(b.name)
   if (by === 'updated') return (a, b) => b.updatedAt.localeCompare(a.updatedAt) || byName(a, b)
   if (by === 'type') return (a, b) => typeInfo(a.type).label.localeCompare(typeInfo(b.type).label) || byName(a, b)
   return byName

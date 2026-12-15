@@ -561,14 +561,14 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] F2 Every console page and card that fails to load says so with *Try again*. Some said *Loading…*
   for ever, and email templates could be saved over ones that had not loaded.
 - [x] F3 The same for settings, tickets, notifications and organizations: *No links yet*, *Nothing
-  recorded yet* and *Nobody yet* are said only when they are true.
+  recorded yet*, *Nobody yet* and travel mode *Off* are said only when they are true.
 - [x] F4 Long addresses, subjects and words wrap instead of running off the screen.
 - [x] F5 Messages on a phone use its width and stay clear of the buttons; errors stay longer.
 - [x] F6 Small words: a failed load no longer says "nothing was changed"; the approval email is true
   about the address; a subject shows its limit.
 - [x] F7 A big vault: the filter chips on a phone are not squeezed by a long list, a long name ends in
   "…", searching on a phone shows the results when an item is open, and an item's warning sits
-  beside its icon.
+  beside its icon. Names sort as people count: *Server 2* before *Server 10*.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

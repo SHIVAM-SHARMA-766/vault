@@ -3,6 +3,7 @@
 // vault to every device of the account, until it is turned off again — which
 // asks for the master password (the server's sudo window).
 
+import { byName } from '../../lib/sort.js'
 import { useEffect, useState } from 'react'
 
 import { openVaults } from '@vault/crypto'
@@ -10,7 +11,7 @@ import { openVaults } from '@vault/crypto'
 import { ApiError, type TravelState, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconGlobe } from '../../ui/icons.js'
-import { Check, useToast } from '../../ui/kit.js'
+import { LoadFailed, Check, useToast } from '../../ui/kit.js'
 import { ReauthPrompt } from '../admin/Reauth.js'
 
 const PERSONAL = 'personal'
@@ -21,13 +22,20 @@ export function Travel({ state }: { state: session.Unlocked }) {
   const [vaults, setVaults] = useState<{ id: string; name: string }[]>([])
   const [busy, setBusy] = useState(false)
 
+  const [error, setError] = useState('')
+
   async function load() {
     const v = await api.vault(await session.token())
     const opened = await openVaults(v.vaults ?? [], state.vaultKey)
-    setVaults([{ id: PERSONAL, name: 'Personal' }, ...opened.map((x) => ({ id: x.id, name: x.name })).sort((a, b) => a.name.localeCompare(b.name))])
+    setVaults([{ id: PERSONAL, name: 'Personal' }, ...opened.map((x) => ({ id: x.id, name: x.name })).sort(byName)])
     setTravel(v.travel ?? { on: false, safe: [] })
   }
-  useEffect(() => { void load().catch(() => setTravel({ on: false, safe: [] })) }, [state.vaultKey])
+  // "Off" is a claim about every device: it is made only once the server has said so.
+  const first = async () => {
+    setError('')
+    try { await load() } catch (err) { setError(err instanceof Error ? err.message : 'Could not load travel mode.') }
+  }
+  useEffect(() => { void first() }, [state.vaultKey])
 
   async function change(body: { on?: boolean; safe?: string[] }, done: string) {
     setBusy(true)
@@ -40,7 +48,12 @@ export function Travel({ state }: { state: session.Unlocked }) {
     } finally { setBusy(false) }
   }
 
-  if (!travel) return null
+  if (!travel) return error ? (
+    <section className="settings-card travel-card" aria-labelledby="s-travel">
+      <div className="settings-card-head"><IconGlobe size={18} /><h2 id="s-travel">Travel mode</h2></div>
+      <LoadFailed error={error} onRetry={first} />
+    </section>
+  ) : null
   const safe = new Set(travel.safe)
   const away = vaults.filter((v) => !safe.has(v.id))
   const toggleSafe = (id: string, on: boolean) => {

@@ -3,6 +3,7 @@
 // vaults you can request yourself. Your vault key is sealed to a contact only
 // after you confirm their fingerprint.
 
+import { byName } from '../../lib/sort.js'
 import { useCallback, useEffect, useState } from 'react'
 
 import { type EntryContent, Keyring, fromBase64Url, openEmergencyKey, openEntry, openVaults, sealEmergencyKey } from '@vault/crypto'
@@ -90,7 +91,7 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
         const k = ring.keyFor(e.vaultId)
         try { return k ? { ...(await openEntry(e.id, e.blob, k)), id: e.id } : null } catch { return null }
       }))).filter((e): e is EntryContent & { id: string } => e !== null)
-      entries.sort((a, b) => a.name.localeCompare(b.name))
+      entries.sort(byName)
       setViewing({ from: g.fromName, entries })
     } catch (err) { toast(err instanceof Error ? err.message : 'Could not open it.', 'error') }
   }
