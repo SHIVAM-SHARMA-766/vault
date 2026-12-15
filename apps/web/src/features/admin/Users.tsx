@@ -10,6 +10,7 @@ import * as session from '../../lib/session.js'
 import { IconDownload, IconRefresh, IconSearch, IconUser, IconX } from '../../ui/icons.js'
 import { useToast } from '../../ui/kit.js'
 import { day } from '../../lib/format.js'
+import { Link, href } from '../../lib/router.js'
 import { EmptyState, ErrorBox, ROLE_HELP, ROLE_LABELS, Section, ago, run, when } from './common.js'
 
 const PAGE_SIZES = [25, 50, 100, 200]
@@ -268,10 +269,16 @@ function UserPanel({ id, selfId, canWrite, canRoles, onClose, onChanged }: {
               <dt>Role</dt>
               <dd>{canRoles && u.role !== 'owner' && !self ? (
                 <select className="role-select" value={u.role} aria-label="Role" title={ROLE_HELP[u.role]}
-                        onChange={(e) => void act((t) => api.admin.setRole(t, id, e.target.value as Role), `Role set to ${ROLE_LABELS[e.target.value as Role]}`)}>
+                        onChange={(e) => {
+                          // Read the choice now: by the time the request goes, the
+                          // controlled select has drawn the old role back.
+                          const role = e.target.value as Role
+                          void act((t) => api.admin.setRole(t, id, role), `Role set to ${ROLE_LABELS[role]}`)
+                        }}>
                   {(['admin', 'support', 'marketing', 'viewer', 'user'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                 </select>
-              ) : <span title={ROLE_HELP[u.role]}>{ROLE_LABELS[u.role]}</span>}</dd>
+              ) : <span title={ROLE_HELP[u.role]}>{ROLE_LABELS[u.role]}</span>}
+                <span className="role-help muted small">{ROLE_HELP[u.role]} <Link className="link" to={href({ name: 'console', scope: 'server', section: 'roles' })}>What each role may do</Link></span></dd>
             </dl>
 
             <h3>Devices</h3>

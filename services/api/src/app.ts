@@ -298,6 +298,7 @@ export function buildRouter(app: App): Router {
   router.get('/api/admin/overview', admined('overview.read', () => admin.overview(app)), 'Instance counts and health')
   router.get('/api/admin/users', admined('users.read', (_u, e) => admin.listUsers(app, e)), 'Accounts on this server: searched, filtered, sorted and paged')
   router.post('/api/admin/users/bulk', sensitive('users.write', (u, e, _p, r) => admin.bulkUsers(app, u, r, e)), 'One action (disable, enable, sign out, reset two-factor) on many accounts')
+  router.get('/api/admin/roles', admined('users.read', () => admin.listRoles(app)), 'Staff roles: what each may do and how many accounts hold it')
   router.get('/api/admin/users/:id', admined('users.read', (_u, _e, id) => admin.userDetail(app, id)), 'One account in full: devices, organizations, activity')
   router.put('/api/admin/users/:id/label', admined('users.write', (u, e, id, r) => admin.setLabel(app, u, r, e, id)), 'Label an account')
   router.put('/api/admin/users/:id/role', sensitive('roles.write', (u, e, id, r) => admin.setRole(app, u, r, e, id)), 'Change an account\'s staff role')
