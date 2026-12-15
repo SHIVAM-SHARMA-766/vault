@@ -11,13 +11,13 @@ import { useEdition } from '../../lib/instance.js'
 import { Link, href, navigate } from '../../lib/router.js'
 import { refreshScopes } from '../../lib/workspace.js'
 import * as session from '../../lib/session.js'
-import { IconAlert, IconCheck, IconFolder, IconPlus, IconShield, IconUser, IconUsers, IconX } from '../../ui/icons.js'
+import { IconAlert, IconCheck, IconFolder, IconPlus, IconShield, IconUser, IconX } from '../../ui/icons.js'
 import { CopyButton, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { type CollectionView, type OrgView, type Teams, useTeams } from './model.js'
 import { when } from '../../lib/format.js'
 
-const PERMISSION_LABEL: Record<SharePermission, string> = { view: 'Can view', edit: 'Can edit', manage: 'Can manage' }
+export const PERMISSION_LABEL: Record<SharePermission, string> = { view: 'Can view', edit: 'Can edit', manage: 'Can manage' }
 
 export function Orgs({ state }: { state: session.Unlocked }) {
   const toast = useToast()
@@ -207,7 +207,7 @@ export function useOrgPeople(org: OrgView | undefined, teams: Teams) {
     const t = await session.token()
     const [r, g] = await Promise.all([api.orgs.members(t, org.id), api.orgs.groups(t, org.id)])
     setMembers(r.members); setPending(r.pending)
-    setGroups(await Promise.all(g.groups.map(async (x) => ({ id: x.id, members: x.members, name: await teams.groupName(org.id, x.id, x.nameBlob) }))))
+    setGroups(await Promise.all(g.groups.map(async (x) => ({ id: x.id, members: x.members, collections: x.collections ?? [], name: await teams.groupName(org.id, x.id, x.nameBlob) }))))
   }
   useEffect(() => { void reload() }, [org?.id, org?.status, teams.collections.length])
   return { members, pending, groups, reload }
@@ -440,32 +440,6 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
 
 /** The admin's collections section: access requests first, then every
  *  collection with who can open it, then a new one. */
-export function OrgCollections({ org, teams, people }: { org: OrgView; teams: Teams; people: OrgPeople }) {
-  const toast = useToast()
-  const { sets } = usePermissionSets(org.id)
-  const [collName, setCollName] = useState('')
-  const colls = teams.collections.filter((c) => c.orgId === org.id)
-  return (
-    <section className="settings-card org-card" aria-label={org.name}>
-      <div className="settings-card-head"><IconFolder size={18} /><h2>{colls.length} collection{colls.length === 1 ? '' : 's'}</h2></div>
-      <Requests org={org} teams={teams} members={people.members} />
-      {colls.length === 0 ? <p className="muted small">No collections yet. A collection is a shared folder: items moved into it are encrypted to everyone you give it to.</p> : (
-        <ul className="device-list">
-          {colls.map((c) => <CollectionRow key={c.id} c={c} teams={teams} members={people.members} groups={people.groups} sets={sets} />)}
-        </ul>
-      )}
-      <form className="inline-form" onSubmit={async (e) => {
-        e.preventDefault()
-        try { await teams.createCollection(org.id, collName.trim()); setCollName(''); toast('Collection created') }
-        catch (err) { toast(err instanceof Error ? err.message : 'Could not create it.', 'error') }
-      }}>
-        <input required placeholder="New collection, e.g. Finance" aria-label="New collection name" maxLength={80} value={collName} onChange={(e) => setCollName(e.target.value)} />
-        <button className="btn btn-secondary btn-sm" type="submit"><IconPlus size={14} />Add collection</button>
-      </form>
-    </section>
-  )
-}
-
 /** The console's Permission sets section (decisions/0032, 2b): the built-in
  *  sets, and custom ones an admin makes from the same rights. */
 export function PermissionSets({ org }: { org: OrgView }) {
@@ -546,6 +520,7 @@ export function CollectionRow({ c, teams, members, groups, manageable = true, se
   const [who, setWho] = useState('')
   const [setId, setSetId] = useState('viewer')
   const [group, setGroup] = useState('')
+  const [asking, setAsking] = useState<string | null>(null)
   const manage = manageable && c.permission === 'manage'
   const load = async () => setGrants((await api.orgs.access(await session.token(), c.orgId, c.id)).access)
   const chosen = sets.find((x) => x.id === setId)
@@ -561,13 +536,22 @@ export function CollectionRow({ c, teams, members, groups, manageable = true, se
         {c.untrusted ? <span className="pill pill-danger" title="Its signature did not check out against an admin you trust">Key not trusted</span> : null}
         <span className="muted small">{mine ?? 'You have no access'}{c.hidePasswords ? ' · passwords hidden' : ''}{c.until ? ` · until ${when(c.until)}` : ''}</span>
         {!c.permission ? (
-          c.requested ? <span className="pill">Access requested</span> : (
-            <button className="btn btn-secondary btn-sm" onClick={async () => {
-              const reason = window.prompt(`Why do you need ${c.name}? (optional, the admins see this)`) ?? null
-              if (reason === null) return
-              try { await api.orgs.requestAccess(await session.token(), c.orgId, c.id, reason); toast('Asked. The admins have been told.'); await teams.load() }
+          c.requested ? <span className="pill">Access requested</span>
+          : asking === null ? <button className="btn btn-secondary btn-sm" onClick={() => setAsking('')}>Request access</button>
+          : (
+            // Asked on the row itself, not in a browser pop-up.
+            <form className="request-form" onSubmit={async (e) => {
+              e.preventDefault()
+              try { await api.orgs.requestAccess(await session.token(), c.orgId, c.id, asking.trim()); toast('Asked. The admins have been told.'); setAsking(null); await teams.load() }
               catch (err) { toast(err instanceof Error ? err.message : 'Could not ask.', 'error') }
-            }}>Request access</button>
+            }}>
+              <label htmlFor={`req-${c.id}`} className="small">Why do you need {c.name}? <span className="muted">(optional, the admins see this)</span></label>
+              <input id={`req-${c.id}`} autoFocus maxLength={200} value={asking} onChange={(e) => setAsking(e.target.value)} />
+              <div className="settings-actions settings-actions-left">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAsking(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary btn-sm">Send request</button>
+              </div>
+            </form>
           )
         ) : null}
         {open ? (
@@ -623,75 +607,7 @@ export function CollectionRow({ c, teams, members, groups, manageable = true, se
   )
 }
 
-interface GroupView { id: string; name: string; members: string[] }
-
-export function Groups({ org, teams, people, admin = true }: { org: OrgView; teams: Teams; people: OrgPeople; admin?: boolean }) {
-  const toast = useToast()
-  const [name, setName] = useState('')
-  const [adding, setAdding] = useState<Record<string, string>>({})
-  const { members, groups: list } = people
-  const load = people.reload
-  const label = (u: string) => members.find((m) => m.userId === u)?.label ?? 'Member'
-
-  if (!admin && list.length === 0) return null
-  return (
-    <section className="settings-card org-card" aria-label={org.name}>
-      <div className="settings-card-head"><IconUsers size={18} /><h2>{list.length} group{list.length === 1 ? '' : 's'}</h2></div>
-      <p className="muted small">A group gives a whole team access to collections at once. People added to a group get its collections; removing them retires their copies of the keys.</p>
-      {list.length === 0 ? <p className="muted small">No groups yet. A group lets you give a whole team access to a collection at once.</p> : (
-        <ul className="device-list">
-          {list.map((g) => (
-            <li key={g.id} className="device-row group-row">
-              <div className="device-text">
-                <span className="device-name"><IconUser size={15} /> {g.name}</span>
-                <span className="group-members">
-                  {g.members.length === 0 ? <span className="muted small">No members</span> : g.members.map((u) => (
-                    <span key={u} className="pill">{label(u)}
-                      {admin ? <button className="pill-x" aria-label={`Remove ${label(u)} from ${g.name}`} onClick={async () => {
-                        const r = await api.orgs.removeFromGroup(await session.token(), org.id, g.id, u)
-                        await teams.load()
-                        for (const cid of r.rotationNeeded) { try { await teams.rotate(cid) } catch { /* stays marked */ } }
-                        toast(`${label(u)} removed from ${g.name}`); await load()
-                      }}>×</button> : null}
-                    </span>
-                  ))}
-                </span>
-              </div>
-              {admin ? (
-                <form className="inline-form" onSubmit={async (e) => {
-                  e.preventDefault()
-                  const u = adding[g.id]; const m = members.find((x) => x.userId === u)
-                  if (!m) return
-                  try {
-                    const r = await teams.addToGroup(org.id, g.id, m.userId, m.publicKey)
-                    toast(r.skipped ? `${m.label} added; ${r.skipped} collection(s) need someone who can manage them to share` : `${m.label} added to ${g.name}`)
-                    setAdding({ ...adding, [g.id]: '' }); await load(); await teams.load()
-                  } catch (err) { toast(err instanceof Error ? err.message : 'Could not add.', 'error') }
-                }}>
-                  <select aria-label={`Add to ${g.name}`} value={adding[g.id] ?? ''} onChange={(e) => setAdding({ ...adding, [g.id]: e.target.value })}>
-                    <option value="">Add member…</option>
-                    {members.filter((m) => m.status === 'confirmed' && !g.members.includes(m.userId)).map((m) => <option key={m.userId} value={m.userId}>{m.label}</option>)}
-                  </select>
-                  <button className="btn btn-secondary btn-sm" type="submit" disabled={!adding[g.id]}>Add</button>
-                </form>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-      {admin ? (
-        <form className="inline-form" onSubmit={async (e) => {
-          e.preventDefault()
-          try { await teams.createGroup(org.id, name.trim()); setName(''); await load(); toast('Group created') }
-          catch (err) { toast(err instanceof Error ? err.message : 'Could not create it.', 'error') }
-        }}>
-          <input required placeholder="New group, e.g. Engineering" aria-label="New group name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="btn btn-secondary btn-sm" type="submit"><IconPlus size={14} />Add group</button>
-        </form>
-      ) : null}
-    </section>
-  )
-}
+export interface GroupView { id: string; name: string; members: string[]; collections: { collectionId: string; permission: SharePermission; hidePasswords: boolean }[] }
 
 export function PolicySummary({ org }: { org: OrgView }) {
   const p = org.policies
@@ -770,11 +686,11 @@ const DURATIONS: [number | 0, string][] = [[0, 'For good'], [1, 'For 1 hour'], [
 
 /** Access requests waiting on this organization's admins (D7). Approving
  *  seals the collection key to them here, for good or as a check-out. */
-export function Requests({ org, teams, members }: { org: OrgView; teams: Teams; members: OrgMember[] }) {
+export function Requests({ org, teams, members, collectionId }: { org: OrgView; teams: Teams; members: OrgMember[]; collectionId?: string }) {
   const toast = useToast()
   const [list, setList] = useState<{ collectionId: string; userId: string; label: string; reason: string; at: string }[]>([])
   const [choice, setChoice] = useState<Record<string, { perm: SharePermission; hours: number }>>({})
-  const load = async () => { try { setList((await api.orgs.requests(await session.token(), org.id)).requests) } catch { setList([]) } }
+  const load = async () => { try { setList((await api.orgs.requests(await session.token(), org.id)).requests.filter((r) => !collectionId || r.collectionId === collectionId)) } catch { setList([]) } }
   useEffect(() => { void load() }, [org.id, teams.collections.length])
   if (!list.length) return null
   return (

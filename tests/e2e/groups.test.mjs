@@ -22,9 +22,7 @@ test('a group with a collection gives its members access', async () => {
     await alice.getByRole('button', { name: 'Done' }).click()
     // Managed from the admin console (decisions/0031).
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.fill('input[aria-label="New collection name"]', 'Servers')
-    await alice.getByRole('button', { name: 'Add collection' }).click()
-    await alice.waitForSelector('.collection-row:has-text("Servers")')
+    await s.newCollection(alice, 'Servers')
     await s.manage(alice, 'Acme', 'Members')
     await alice.fill('input[aria-label="Email to invite"]', 'bob@example.test')
     await alice.fill('input[aria-label="Name for this member"]', 'Bob')
@@ -41,18 +39,14 @@ test('a group with a collection gives its members access', async () => {
 
     // A group, given the collection, then Bob added to it.
     await s.manage(alice, 'Acme', 'Groups')
-    await alice.fill('input[aria-label="New group name"]', 'Engineering')
-    await alice.getByRole('button', { name: 'Add group' }).click()
-    await alice.waitForSelector('.group-row:has-text("Engineering")')
+    await s.newGroup(alice, 'Engineering')
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.locator('.collection-row', { hasText: 'Servers' }).getByRole('button', { name: 'Access' }).click()
-    await alice.selectOption('select[aria-label="Group"]', { label: 'Engineering' })
-    await alice.getByRole('button', { name: 'Share with group' }).click()
-    await alice.waitForSelector('text=Group given access')
+    await s.openCollection(alice, 'Servers')
+    await alice.selectOption('select[aria-label="Member"]', { label: 'Engineering' })
+    await alice.getByRole('button', { name: 'Give access' }).click()
+    await alice.waitForSelector('text=can open')
     await s.manage(alice, 'Acme', 'Groups')
-    await alice.selectOption('select[aria-label="Add to Engineering"]', { label: 'Bob' })
-    await alice.locator('.group-row', { hasText: 'Engineering' }).getByRole('button', { name: 'Add', exact: true }).click()
-    await alice.waitForSelector('.group-row:has-text("Engineering") .pill:has-text("Bob")')
+    await s.addToGroup(alice, 'Engineering', 'Bob')
 
     // The pill shows as soon as the server adds him; the keys are sealed to him
     // a moment later, so wait for the toast that says the group's access went through.

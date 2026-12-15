@@ -446,6 +446,7 @@ export const api = {
     createCollection: (token: string, org: string, body: { id: string; nameBlob: string; keyBlob: string; recoveryBlob?: string; signature?: string }) =>
       request<{ id: string }>('POST', `/api/orgs/${org}/collections`, { token, body }),
     deleteCollection: (token: string, org: string, coll: string) => request<{ ok: true }>('DELETE', `/api/orgs/${org}/collections/${coll}`, { token }),
+    renameCollection: (token: string, org: string, coll: string, nameBlob: string) => request<{ ok: true }>('PUT', `/api/orgs/${org}/collections/${coll}`, { token, body: { nameBlob } }),
     setPolicies: (token: string, org: string, policies: OrgPolicies) => request<{ policies: OrgPolicies }>('PUT', `/api/orgs/${org}/policies`, { token, body: policies }),
     report: (token: string, org: string, action: 'view' | 'reveal' | 'copy' | 'fill', collectionId: string, itemId: string) =>
       request<{ ok: true }>('POST', `/api/orgs/${org}/events`, { token, body: { action, collectionId, itemId } }),

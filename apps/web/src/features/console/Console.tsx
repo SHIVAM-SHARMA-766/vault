@@ -16,7 +16,8 @@ import { type ServerTab, ServerSection, serverTabs } from '../admin/Admin.js'
 import { useTeams } from '../orgs/model.js'
 import { TeamHealth } from './TeamHealth.js'
 import { ReauthPrompt } from '../admin/Reauth.js'
-import { Activity, Groups, OrgBackup, OrgCollections, OrgMembers, OrgRecovery, PermissionSets, PoliciesForm, useOrgPeople } from '../orgs/Orgs.js'
+import { Activity, OrgBackup, OrgMembers, OrgRecovery, PermissionSets, PoliciesForm, useOrgPeople } from '../orgs/Orgs.js'
+import { CollectionsSection, GroupsSection } from './OrgEntities.js'
 
 type ConsoleRoute = Extract<Route, { name: 'console' }>
 
@@ -102,7 +103,7 @@ export function Console({ state, route }: { state: session.Unlocked; route: Cons
                 ) : null}
                 <ServerScope state={state} features={features} edition={edition} section={route.section} />
               </>
-            : <OrgScope state={state} orgId={current.id} fallbackName={current.name} section={route.section} />}
+            : <OrgScope state={state} orgId={current.id} fallbackName={current.name} section={route.section} item={route.item ?? null} />}
         </main>
       </div>
     </Shell>
@@ -166,12 +167,18 @@ function Chips({ items, active, onGo }: { items: { id: string; label: string }[]
   )
 }
 
-function OrgScope({ state, orgId, fallbackName, section }: { state: session.Unlocked; orgId: string; fallbackName: string; section: string | null }) {
+function OrgScope({ state, orgId, fallbackName, section, item = null }: { state: session.Unlocked; orgId: string; fallbackName: string; section: string | null; item?: string | null }) {
   const teams = useTeams(state.vaultKey)
   const org = teams.orgs.find((o) => o.id === orgId)
   const people = useOrgPeople(org, teams)
   const tab: OrgSection = ORG_SECTIONS.find((t) => t.id === section)?.id ?? 'members'
   const info = ORG_SECTIONS.find((t) => t.id === tab)!
+  // A group or collection has a page of its own under its section.
+  // The crumb for a group or collection page: its name, or "New …".
+  const itemLabel = !item ? null : item === 'new' ? `New ${tab === 'groups' ? 'group' : 'collection'}`
+    : tab === 'groups' ? people.groups.find((g) => g.id === item)?.name ?? null
+    : tab === 'collections' ? teams.collections.find((c) => c.id === item)?.name ?? null : null
+  const goItem = (next: string | null) => navigate(href({ name: 'console', scope: 'org', org: orgId, section: tab, item: next }))
 
   return (
     <div className="admin-section console-org">
@@ -179,7 +186,10 @@ function OrgScope({ state, orgId, fallbackName, section }: { state: session.Unlo
         <ol className="crumbs crumbs-admin" aria-label="Breadcrumb">
           <li>Admin console</li>
           <li>{org?.name ?? fallbackName}</li>
-          <li aria-current="page">{info.label}</li>
+          {itemLabel ? <>
+            <li><button type="button" className="crumb-link" onClick={() => goItem(null)}>{info.label}</button></li>
+            <li aria-current="page">{itemLabel}</li>
+          </> : <li aria-current="page">{info.label}</li>}
         </ol>
         <h1>{info.label}</h1>
         <p className="muted">{info.intro}</p>
@@ -188,8 +198,8 @@ function OrgScope({ state, orgId, fallbackName, section }: { state: session.Unlo
       {!org ? <div className="skeletons"><div className="skeleton" /></div> : (
         <>
           {tab === 'members' ? <OrgMembers org={org} teams={teams} selfId={state.userId} people={people} /> : null}
-          {tab === 'groups' ? <Groups org={org} teams={teams} people={people} /> : null}
-          {tab === 'collections' ? <OrgCollections org={org} teams={teams} people={people} /> : null}
+          {tab === 'groups' ? <GroupsSection org={org} teams={teams} people={people} item={item} go={goItem} /> : null}
+          {tab === 'collections' ? <CollectionsSection org={org} teams={teams} people={people} item={item} go={goItem} /> : null}
           {tab === 'health' ? <TeamHealth org={org} teams={teams} /> : null}
           {tab === 'sets' ? <PermissionSets org={org} /> : null}
           {tab === 'policies' ? <section className="settings-card org-card" aria-label={org.name}><PoliciesForm org={org} teams={teams} always /></section> : null}

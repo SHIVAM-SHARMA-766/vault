@@ -32,13 +32,9 @@ test('group on invite, then removal lists the passwords to change until they are
     await alice.waitForSelector('.console-org .crumbs-admin li:has-text("Acme")')
     // Managed from the admin console (decisions/0031).
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.fill('input[aria-label="New collection name"]', 'Finance')
-    await alice.getByRole('button', { name: 'Add collection' }).click()
-    await alice.waitForSelector('.collection-row:has-text("Finance")')
+    await s.newCollection(alice, 'Finance')
     await s.manage(alice, 'Acme', 'Groups')
-    await alice.fill('input[aria-label="New group name"]', 'Engineering')
-    await alice.getByRole('button', { name: 'Add group' }).click()
-    await alice.waitForSelector('.group-row:has-text("Engineering")')
+    await s.newGroup(alice, 'Engineering')
 
     // Invite Bob into Engineering.
     await s.manage(alice, 'Acme', 'Members')
@@ -61,10 +57,10 @@ test('group on invite, then removal lists the passwords to change until they are
 
     // Give Bob Finance and put a password in it.
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.locator('.collection-row', { hasText: 'Finance' }).getByRole('button', { name: 'Access' }).click()
+    await s.openCollection(alice, 'Finance')
     await alice.selectOption('select[aria-label="Member"]', { label: 'Bob' })
-    await alice.getByRole('button', { name: 'Share', exact: true }).click()
-    await alice.waitForSelector('.access-list li:has-text("Bob")')
+    await alice.getByRole('button', { name: 'Give access' }).click()
+    await alice.waitForSelector('.entity-people li:has-text("Bob")')
     await s.menu(alice, 'Vault')
     await alice.click('.topbar .btn-primary')
     await alice.fill('#f-name', 'Bank portal')

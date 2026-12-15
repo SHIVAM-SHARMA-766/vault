@@ -31,9 +31,7 @@ test('team password health finds weak and reused passwords in the collections an
     await alice.getByLabel('I have stored it somewhere safe').check()
     await alice.getByRole('button', { name: 'Done' }).click()
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.fill('input[aria-label="New collection name"]', 'Ops')
-    await alice.getByRole('button', { name: 'Add collection' }).click()
-    await alice.waitForSelector('.collection-row:has-text("Ops")')
+    await s.newCollection(alice, 'Ops')
 
     await shareItem(s, alice, 'Router', 'password1')
     await shareItem(s, alice, 'Switch', 'password1')

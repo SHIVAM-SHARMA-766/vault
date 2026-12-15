@@ -467,8 +467,12 @@ project can do now. One item at a time, each finished in detail before the next.
 **Organization pages (admin console, organization scope)**
 - [x] O1 One layout with the server pages: no inner card repeating the organization's name on
   every page; Policies and Activity lose the card-in-a-card and the repeated title.
-- [ ] O2 Groups and Collections: add one with a proper action, not a bare input row; each group
-  and collection shows its people and access at a glance.
+- [x] O2 Groups and Collections: add one with a proper action, not a bare input row; each group
+  and collection shows its people and access at a glance. *Built: a list, a page per group and
+  collection (members, access, rename, give and take back, delete confirmed on the page), and a
+  page to make one. Renaming and deleting a collection, deleting a group and taking a collection
+  from a group existed on the server with no way to do them in the app; they are there now. The
+  member's Request access asks on the row instead of a browser prompt.*
 - [ ] O3 Activity: filters (person, action, date), search and export, readable action names
   (no raw ids like recovery.set).
 

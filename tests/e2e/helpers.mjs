@@ -168,6 +168,47 @@ export async function start({ owner = 'owner@example.test', edition, env = {} } 
     await page.locator(`.admin-main .org-card[aria-label="${org}"]`).first().waitFor()
   }
 
+  /** Organization groups and collections (product review O2): each has its
+   *  own page; a new one is made on a page of its own, then the list again. */
+  async function backToList(page, kind) {
+    const back = page.getByRole('button', { name: `All ${kind}`, exact: true })
+    if (await back.count()) { await back.click(); await page.locator('.entity-head').waitFor() }
+  }
+  async function newCollection(page, name) {
+    await backToList(page, 'collections')
+    await page.getByRole('button', { name: 'New collection' }).click()
+    await page.fill('input[aria-label="New collection name"]', name)
+    await page.getByRole('button', { name: 'Create collection' }).click()
+    await page.locator('.entity-title h2', { hasText: name }).waitFor()
+    await backToList(page, 'collections')
+    await page.getByRole('button', { name: `Open ${name}` }).waitFor()
+  }
+  async function newGroup(page, name) {
+    await backToList(page, 'groups')
+    await page.getByRole('button', { name: 'New group' }).click()
+    await page.fill('input[aria-label="New group name"]', name)
+    await page.getByRole('button', { name: 'Create group' }).click()
+    await page.locator('.entity-title h2', { hasText: name }).waitFor()
+    await backToList(page, 'groups')
+    await page.getByRole('button', { name: `Open ${name}` }).waitFor()
+  }
+  async function openCollection(page, name) {
+    await backToList(page, 'collections')
+    await page.getByRole('button', { name: `Open ${name}` }).click()
+    await page.locator('.entity-title h2', { hasText: name }).waitFor()
+  }
+  async function openGroup(page, name) {
+    await backToList(page, 'groups')
+    await page.getByRole('button', { name: `Open ${name}` }).click()
+    await page.locator('.entity-title h2', { hasText: name }).waitFor()
+  }
+  async function addToGroup(page, group, who) {
+    await openGroup(page, group)
+    await page.selectOption(`select[aria-label="Add to ${group}"]`, { label: who })
+    await page.locator('.entity-add').getByRole('button', { name: 'Add', exact: true }).click()
+    await page.locator('.entity-people li', { hasText: who }).waitFor()
+  }
+
   /** Opens a section of Account settings (Account, Security, Preferences,
    *  Emergency access): the sidebar on a wide screen, the chips on a phone. */
   async function settings(page, section = 'Account') {
@@ -185,5 +226,5 @@ export async function start({ owner = 'owner@example.test', edition, env = {} } 
     stack.kill()
   }
 
-  return { base, person, register, unlock, codeFor, signupThenVault, menu, manage, settings, setRegistration, skipMinutes, errors, stop, log: () => log }
+  return { base, person, register, unlock, codeFor, signupThenVault, menu, manage, settings, setRegistration, skipMinutes, newCollection, newGroup, openCollection, openGroup, addToGroup, errors, stop, log: () => log }
 }

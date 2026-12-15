@@ -27,9 +27,7 @@ test('share a collection between two people, confirmed by fingerprint, then remo
     await alice.waitForSelector('.console-org .crumbs-admin li:has-text("Acme")')
     // Managed from the admin console (decisions/0031).
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.fill('input[aria-label="New collection name"]', 'Finance')
-    await alice.getByRole('button', { name: 'Add collection' }).click()
-    await alice.waitForSelector('.collection-row:has-text("Finance")')
+    await s.newCollection(alice, 'Finance')
 
     const bob = await s.person()
     await s.register(bob, 'bob@example.test')
@@ -55,10 +53,10 @@ test('share a collection between two people, confirmed by fingerprint, then remo
 
     // Alice gives Bob view access to Finance.
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.locator('.collection-row', { hasText: 'Finance' }).getByRole('button', { name: 'Access' }).click()
+    await s.openCollection(alice, 'Finance')
     await alice.selectOption('select[aria-label="Member"]', { label: 'Bob' })
-    await alice.getByRole('button', { name: 'Share', exact: true }).click()
-    await alice.waitForSelector('.access-list li:has-text("Bob")')
+    await alice.getByRole('button', { name: 'Give access' }).click()
+    await alice.waitForSelector('.entity-people li:has-text("Bob")')
 
     // Alice moves a personal login into Finance.
     await s.menu(alice, 'Vault')
@@ -89,7 +87,8 @@ test('share a collection between two people, confirmed by fingerprint, then remo
     // Removal re-keys the collection automatically: Bob's old key is retired.
     await alice.waitForSelector('text=1 of 1 collection key(s) rotated')
     await s.manage(alice, 'Acme', 'Collections')
-    assert.equal(await alice.locator('.collection-row:has-text("Key rotation due")').count(), 0)
+    await alice.getByRole('button', { name: 'Open Finance' }).waitFor()
+    assert.equal(await alice.locator('.entity-row:has-text("Key rotation due")').count(), 0)
     await s.menu(alice, 'Vault')
     await alice.getByRole('button', { name: /Finance/ }).click()
     await alice.locator('.row-item', { hasText: 'AWS root' }).click()

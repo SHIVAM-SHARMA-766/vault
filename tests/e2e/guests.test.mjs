@@ -24,9 +24,7 @@ test('a guest sees only the collection given to them, with the end date, and not
     await alice.getByRole('button', { name: 'Done' }).click()
     await s.manage(alice, 'Acme', 'Collections')
     for (const name of ['Finance', 'Ops']) {
-      await alice.fill('input[aria-label="New collection name"]', name)
-      await alice.getByRole('button', { name: 'Add collection' }).click()
-      await alice.waitForSelector(`.collection-row:has-text("${name}")`)
+      await s.newCollection(alice, name)
     }
 
     // Invited as a guest, until a date.
@@ -52,11 +50,11 @@ test('a guest sees only the collection given to them, with the end date, and not
     await alice.getByRole('button', { name: 'It matches — confirm' }).click()
     await alice.waitForSelector('text=Gus (auditor) confirmed', { state: 'attached' })
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.locator('.collection-row', { hasText: 'Finance' }).getByRole('button', { name: 'Access' }).click()
+    await s.openCollection(alice, 'Finance')
     await alice.selectOption('select[aria-label="Member"]', { label: 'Gus (auditor)' })
     await alice.selectOption('select[aria-label="Permission set"]', { label: 'Use only' })
-    await alice.getByRole('button', { name: 'Share', exact: true }).click()
-    await alice.locator('.access-list li', { hasText: 'Gus' }).waitFor()
+    await alice.getByRole('button', { name: 'Give access' }).click()
+    await alice.locator('.entity-people li', { hasText: 'Gus' }).waitFor()
 
     // The guest's view.
     await gus.reload(); await s.unlock(gus, 'gus@example.test')

@@ -21,9 +21,7 @@ test('an organization backup opens in Import & export, each collection a folder'
     await alice.waitForSelector('.console-org .crumbs-admin li:has-text("Acme")')
     // Managed from the admin console (decisions/0031).
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.fill('input[aria-label="New collection name"]', 'Finance')
-    await alice.getByRole('button', { name: 'Add collection' }).click()
-    await alice.waitForSelector('.collection-row:has-text("Finance")')
+    await s.newCollection(alice, 'Finance')
 
     await s.menu(alice, 'Vault')
     await alice.click('.topbar .btn-primary')
