@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { type Role, type StaffTicket, type TicketMessage, type TicketStatus, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
-import { IconAlert, IconArrowLeft, IconCheck, IconInbox, IconShield } from '../../ui/icons.js'
+import { IconAlert, IconArrowLeft, IconCheck, IconInbox, IconSearch, IconShield } from '../../ui/icons.js'
 import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { EmptyState, ErrorBox, Section, ago, run, useAdminData, when } from './common.js'
 
@@ -30,7 +30,13 @@ export function Desk({ selfId, canWrite, canApprove, canReset }: { selfId: strin
   const { data, error, reload } = useAdminData(loadQueue)
   const [filter, setFilter] = useState('active')
   const [openId, setOpenId] = useState<string | null>(null)
-  const visible = useMemo(() => (data?.tickets ?? []).filter(FILTERS.find((f) => f.id === filter)!.match), [data, filter])
+  const [find, setFind] = useState('')
+  // "Assigned to me" sits beside the status views; it needs to know who I am.
+  const filters = useMemo(() => [...FILTERS.slice(0, 1), { id: 'mine', label: 'Assigned to me', match: (t: StaffTicket) => t.assignee === selfId && t.status !== 'closed' && t.status !== 'resolved' }, ...FILTERS.slice(1)], [selfId])
+  const q = find.trim().toLowerCase()
+  const visible = useMemo(() => (data?.tickets ?? []).filter(filters.find((f) => f.id === filter)!.match).filter((t) => !q
+    || t.subject.toLowerCase().includes(q) || String(t.number) === q.replace(/^#/, '')
+    || (t.requester.name ?? '').toLowerCase().includes(q) || (t.requester.email ?? '').toLowerCase().includes(q)), [data, filter, filters, q])
 
   if (openId) {
     return <TicketView id={openId} selfId={selfId} canWrite={canWrite} canApprove={canApprove} canReset={canReset}
@@ -39,18 +45,22 @@ export function Desk({ selfId, canWrite, canApprove, canReset }: { selfId: strin
   return (
     <Section title="Service desk" sub="Access requests, sign-in help and support tickets. Staff can read tickets; nobody here can read a vault.">
       <ErrorBox error={error} />
-      <div className="health-chips desk-filters">
-        {FILTERS.map((f) => (
-          <button key={f.id} className={`chip ${filter === f.id ? 'chip-active' : ''}`} onClick={() => setFilter(f.id)}>
-            {f.label} {data ? (data.tickets ?? []).filter(f.match).length : ''}
+      <div className="health-chips desk-filters" role="group" aria-label="Show tickets">
+        {filters.map((f) => (
+          <button key={f.id} className={`chip ${filter === f.id ? 'chip-active' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+            {f.label}{data ? <span className="chip-count">{(data.tickets ?? []).filter(f.match).length}</span> : null}
           </button>
         ))}
       </div>
+      <label className="search-field desk-search">
+        <IconSearch size={16} />
+        <input type="search" placeholder="Search by subject, number or requester" aria-label="Search tickets" value={find} onChange={(e) => setFind(e.target.value)} />
+      </label>
       {!data ? <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>
-        : visible.length === 0 ? <EmptyState icon={<IconInbox size={26} />} title={filter === 'active' ? 'All caught up' : 'Nothing here'}>{filter === 'active' ? 'No ticket needs you right now. Requests from the sign-in page and members’ tickets arrive here.' : 'No tickets in this view.'}</EmptyState> : (
+        : visible.length === 0 ? <EmptyState icon={<IconInbox size={26} />} title={q ? 'No ticket matches' : filter === 'active' ? 'All caught up' : 'Nothing here'}>{q ? 'Try another word, a ticket number, or another view.' : filter === 'active' ? 'No ticket needs you right now. Requests from the sign-in page and members’ tickets arrive here.' : 'No tickets in this view.'}</EmptyState> : (
         <div className="table-wrap">
           <table className="data">
-            <thead><tr><th>#</th><th>Subject</th><th>Kind</th><th>From</th><th>Status</th><th>Updated</th></tr></thead>
+            <thead><tr><th>#</th><th>Subject</th><th>Kind</th><th>From</th><th>Assigned to</th><th>Status</th><th>Updated</th></tr></thead>
             <tbody>
               {visible.map((t) => (
                 <tr key={t.id} className="row-link" onClick={() => setOpenId(t.id)}>
@@ -62,6 +72,7 @@ export function Desk({ selfId, canWrite, canApprove, canReset }: { selfId: strin
                   </td>
                   <td>{KIND_LABEL[t.kind]}</td>
                   <td>{fromLabel(t)}</td>
+                  <td>{t.assignee ? (t.assignee === selfId ? <strong>You</strong> : t.assigneeName ?? 'Another staff member') : <span className="muted">Unassigned</span>}</td>
                   <td><span className={`pill status-${t.status}`}>{STATUS_LABEL[t.status]}</span></td>
                   <td title={when(t.updatedAt)}>{ago(t.updatedAt)}</td>
                 </tr>
@@ -138,7 +149,7 @@ function TicketView({ id, selfId, canWrite, canApprove, canReset, onBack }: {
                   <option value="normal">Normal</option><option value="high">High</option>
                 </select>
               </div>
-              <p className="muted small">{t.assignee ? (t.assignee === selfId ? 'Assigned to you' : 'Assigned to another staff member') : 'Unassigned'}</p>
+              <p className="muted small">{t.assignee ? (t.assignee === selfId ? 'Assigned to you' : `Assigned to ${t.assigneeName ?? 'another staff member'}`) : 'Unassigned'}</p>
               <button className="btn btn-secondary btn-sm" onClick={() => void update({ assignee: t.assignee === selfId ? null : selfId }, t.assignee === selfId ? 'Unassigned' : 'Assigned to you')}>
                 {t.assignee === selfId ? 'Unassign me' : 'Assign to me'}
               </button>

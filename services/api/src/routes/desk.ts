@@ -22,7 +22,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { App } from '../context.js'
 import { HttpError, type LambdaEvent, type LambdaResponse, badRequest, forbidden, json, notFound, parseJsonBody } from '../http.js'
-import { emailDigest } from '../identity.js'
+import { emailDigest, openEmail } from '../identity.js'
 import {
   DESK_PK, DESK_SEQ_SK, EMAIL_SK, MESSAGE_PREFIX, MESSAGE_SEQ_SK, PROFILE_SK, TICKET_PREFIX,
   emailPk, isValidId, messageSk, ticketPk, ticketSk, userPk,
@@ -116,9 +116,25 @@ const forRequester = (t: Ticket) => ({
   createdAt: t.createdAt, updatedAt: t.updatedAt, lastFrom: t.lastFrom, emailUpdates: !!t.requester.email,
 })
 
+/** Who tickets are assigned to, by name: the staff account's label, else its
+ *  address. Staff see each other's names anyway, in the Users list. */
+async function assigneeNames(app: App, tickets: Ticket[]): Promise<Map<string, string>> {
+  const ids = [...new Set(tickets.map((t) => t.assignee).filter((x): x is string => !!x))]
+  const names = new Map<string, string>()
+  await mapLimit(ids, async (id) => {
+    const reg = await getRegistry(app, id)
+    let email: string | null = null
+    try { email = reg?.emailSealed ? openEmail(app.config.pepper, reg.emailSealed) : null } catch { /* unreadable */ }
+    const name = reg?.label || email
+    if (name) names.set(id, name)
+  })
+  return names
+}
+
 /** A ticket as staff see it. */
-const forStaff = (t: Ticket) => ({
+const forStaff = (t: Ticket, names: Map<string, string> = new Map()) => ({
   ...forRequester(t), priority: t.priority, assignee: t.assignee ?? null,
+  assigneeName: t.assignee ? names.get(t.assignee) ?? null : null,
   requester: { userId: t.requester.userId ?? null, name: t.requester.name ?? null, email: t.requester.email ?? null, emailErased: !!t.requester.emailErased },
   closedAt: t.closedAt ?? null,
 })
@@ -240,12 +256,13 @@ export async function queue(app: App): Promise<LambdaResponse> {
   const tickets = (await app.store.query(DESK_PK, TICKET_PREFIX)) as Ticket[]
   tickets.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   const counts = Object.fromEntries(STATUSES.map((s) => [s, tickets.filter((t) => t.status === s).length]))
-  return json(200, { tickets: tickets.map(forStaff), counts })
+  const names = await assigneeNames(app, tickets)
+  return json(200, { tickets: tickets.map((t) => forStaff(t, names)), counts })
 }
 
 export async function getForStaff(app: App, id: string): Promise<LambdaResponse> {
   const t = await getTicket(app, id)
-  return json(200, { ticket: forStaff(t), messages: await messages(app, id, true) })
+  return json(200, { ticket: forStaff(t, await assigneeNames(app, [t])), messages: await messages(app, id, true) })
 }
 
 export async function replyAsStaff(app: App, actor: string, event: LambdaEvent, id: string): Promise<LambdaResponse> {
@@ -284,7 +301,7 @@ export async function updateTicket(app: App, actor: string, event: LambdaEvent, 
     if (patch.status === 'resolved') await tellRequester(app, t, `Resolved: ${t.subject}`, 'Your request has been marked resolved. If anything is still wrong, reply and it will reopen.')
   }
   await audit(app, actor, 'desk.update', id, JSON.stringify(patch))
-  return json(200, { ticket: forStaff(next) })
+  return json(200, { ticket: forStaff(next, await assigneeNames(app, [next])) })
 }
 
 /** Approves an access request: issues an invitation, emails it to the

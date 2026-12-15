@@ -715,6 +715,8 @@ export interface Ticket {
 }
 export interface StaffTicket extends Ticket {
   priority: 'normal' | 'high'; assignee: string | null; closedAt: string | null
+  /** The assignee's label or address, for other staff. */
+  assigneeName?: string | null
   requester: { userId: string | null; name: string | null; email: string | null; emailErased: boolean }
 }
 export interface TicketMessage { at: string; from: 'requester' | 'staff'; author: string; body: string; internal: boolean }
