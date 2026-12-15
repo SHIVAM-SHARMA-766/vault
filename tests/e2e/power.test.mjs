@@ -41,7 +41,7 @@ test('palette finds and opens an item, copies its password, and runs actions; sh
     await page.keyboard.press('Control+k')
     await page.getByRole('combobox', { name: 'Search items and actions' }).fill('health')
     await page.keyboard.press('Enter')
-    await page.waitForSelector('.list-head h2:has-text("Password health")')
+    await page.waitForSelector('.list-head h1:has-text("Password health")')
 
     // j/k walk the list; e edits; Escape backs out; n starts a new item; ? lists shortcuts.
     await page.locator('.sidebar').getByRole('button', { name: /All items/ }).click()

@@ -511,12 +511,15 @@ project can do now. One item at a time, each finished in detail before the next.
   of its own so the top bar fits beside the workspace switch, and nothing scrolls sideways.
   *Built: Service desk, Invitations, Tenants and reports stack like the Audit log; each
   permission in the Roles table is named above its ticks; account addresses wrap, not cut off.*
-- [ ] P2 One heading style: server pages use a smaller title than organization pages; New group
-  and New collection carry the list's title instead of their own; the vault page has no main heading.
+- [x] P2 One heading style: every page has one main heading, the same size across the console,
+  settings and organization pages. *Built: a group, a collection and the pages that make them are
+  titled with their own name; the vault's list title is its main heading; an organization page's
+  breadcrumbs are links, as on server pages.*
 - [ ] P3 Inviting has a page of its own, for an organization's People, server Invitations and
   Emergency access; the list comes first. New permission set sits at the top like New group.
 - [ ] P4 An organization with no passwords is scored 100 of 100; say there is nothing to check yet.
 - [ ] P5 Touch targets: search boxes, breadcrumbs and number fields are too short for a finger.
+- [ ] P6 Small words: "Favourites" beside "Favorites"; a Types heading with nothing under it in an empty vault.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
