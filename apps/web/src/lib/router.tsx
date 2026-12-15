@@ -18,7 +18,7 @@ export type Route =
   | { name: 'orgs' }
   /** The admin console (two workspaces): the server's administration, or one
    *  organization's, by scope. /app/admin/<tab> is the server scope. */
-  | { name: 'console'; scope: 'server' | 'org' | null; org?: string | null; section: string | null }
+  | { name: 'console'; scope: 'server' | 'org' | null; org?: string | null; section: string | null; item?: string | null }
 
 export function parse(pathname: string): Route {
   const parts = pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean)
@@ -29,7 +29,7 @@ export function parse(pathname: string): Route {
   if (parts[0] === 'admin') return { name: 'console', scope: 'server', section: parts[1] ?? null }
   if (parts[0] === 'console') {
     if (parts[1] === 'server') return { name: 'console', scope: 'server', section: parts[2] ?? null }
-    if (parts[1] === 'org' && parts[2]) return { name: 'console', scope: 'org', org: parts[2], section: parts[3] ?? null }
+    if (parts[1] === 'org' && parts[2]) return { name: 'console', scope: 'org', org: parts[2], section: parts[3] ?? null, item: parts[4] ?? null }
     return { name: 'console', scope: null, section: null }
   }
   return { name: 'vault' }
@@ -44,7 +44,7 @@ export function href(route: Route): string {
     case 'orgs': return '/app/orgs'
     case 'console':
       if (route.scope === 'server') return route.section ? `/app/console/server/${route.section}` : '/app/console/server'
-      if (route.scope === 'org' && route.org) return `/app/console/org/${route.org}${route.section ? `/${route.section}` : ''}`
+      if (route.scope === 'org' && route.org) return `/app/console/org/${route.org}${route.section ? `/${route.section}` : ''}${route.section && route.item ? `/${route.item}` : ''}`
       return '/app/console'
   }
 }

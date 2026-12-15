@@ -407,11 +407,43 @@ export function useTeams(vaultKey: Uint8Array) {
     })
   }
 
+  async function renameCollection(collectionId: string, name: string) {
+    const c = coll(collectionId)
+    const org = orgs.find((o) => o.id === c.orgId)
+    if (!org?.key) throw new Error('You cannot open that organization.')
+    await api.orgs.renameCollection(await session.token(), c.orgId, c.id, await sealCollectionMeta(c.orgId, c.id, { name }, org.key))
+    await load()
+  }
+
+  /** Deletes a collection and every item in it, for everyone. */
+  async function deleteCollection(collectionId: string) {
+    const c = coll(collectionId)
+    await api.orgs.deleteCollection(await session.token(), c.orgId, c.id)
+    await load()
+  }
+
+  /** Deletes a group. Collections that lose a member's access because of it
+   *  are re-keyed here, where this admin can; the rest stay marked. */
+  async function deleteGroup(orgId: string, groupId: string) {
+    const r = await api.orgs.deleteGroup(await session.token(), orgId, groupId)
+    await load()
+    for (const cid of r.rotationNeeded) { try { await rotate(cid) } catch { /* stays marked for someone who can */ } }
+  }
+
+  /** Takes a collection away from a group, re-keying it where people lost access. */
+  async function revokeGroup(collectionId: string, groupId: string) {
+    const c = coll(collectionId)
+    const r = await api.orgs.revokeGroup(await session.token(), c.orgId, c.id, groupId)
+    await load()
+    for (const cid of r.rotationNeeded) { try { await rotate(cid) } catch { /* stays marked */ } }
+  }
+
   async function createGroup(orgId: string, name: string) {
     const org = orgs.find((o) => o.id === orgId)
     if (!org?.key) throw new Error('You cannot open that organization.')
     const id = crypto.randomUUID()
     await api.orgs.createGroup(await session.token(), orgId, id, await sealGroupMeta(orgId, id, { name }, org.key))
+    return id as string
   }
 
   async function groupName(orgId: string, groupId: string, blob: string): Promise<string> {
@@ -499,7 +531,7 @@ export function useTeams(vaultKey: Uint8Array) {
     await load()
   }
 
-  return { loaded, orgs, collections, shared, invitations, identity, error, load, shareWithPerson, grantDirect, createOrg, makeRecoveryKey, recoverWithKey, createCollection, confirm, grant, rotate, saveShared, deleteShared, createGroup, groupName, grantGroup, addToGroup }
+  return { loaded, orgs, collections, shared, invitations, identity, error, load, shareWithPerson, grantDirect, createOrg, makeRecoveryKey, recoverWithKey, createCollection, confirm, grant, rotate, saveShared, deleteShared, createGroup, groupName, grantGroup, addToGroup, renameCollection, deleteCollection, deleteGroup, revokeGroup }
 }
 
 export type Teams = ReturnType<typeof useTeams>

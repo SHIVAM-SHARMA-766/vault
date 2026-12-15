@@ -36,9 +36,7 @@ test('invite, accept, ask for a collection, check it out, and a sensitive item o
     await alice.waitForSelector('.console-org .crumbs-admin li:has-text("Acme")')
     // Managed from the admin console (decisions/0031).
     await s.manage(alice, 'Acme', 'Collections')
-    await alice.fill('input[aria-label="New collection name"]', 'Finance')
-    await alice.getByRole('button', { name: 'Add collection' }).click()
-    await alice.waitForSelector('.collection-row:has-text("Finance")')
+    await s.newCollection(alice, 'Finance')
     await s.manage(alice, 'Acme', 'Members')
     await alice.fill('input[aria-label="Email to invite"]', 'bob@example.test')
     await alice.fill('input[aria-label="Name for this member"]', 'Bob')
@@ -78,8 +76,9 @@ test('invite, accept, ask for a collection, check it out, and a sensitive item o
     // Bob asks for Finance, with a reason.
     await bob.reload(); await s.unlock(bob, 'bob@example.test')
     await orgsPage(s, bob)
-    bob.once('dialog', (d) => d.accept('Month-end close'))
     await bob.locator('.collection-row', { hasText: 'Finance' }).getByRole('button', { name: 'Request access' }).click()
+    await bob.locator('.collection-row', { hasText: 'Finance' }).locator('.request-form input').fill('Month-end close')
+    await bob.getByRole('button', { name: 'Send request' }).click()
     await bob.waitForSelector('.collection-row:has-text("Finance") >> text=Access requested')
 
     // Alice approves for one hour from the request.
