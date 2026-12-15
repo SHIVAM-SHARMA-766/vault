@@ -221,8 +221,8 @@ input.mono { font-family: var(--mono); }
 }
 .auth-brand .brand { color: #fff; }
 .auth-brand .brand-mark { background: rgb(255 255 255 / .12); }
-.auth-pitch h1 { font-size: 32px; line-height: 1.2; color: #fff; max-width: 420px; letter-spacing: -.02em; }
 .auth-pitch > p { margin-top: 16px; max-width: 420px; color: #c7d2fe; font-size: 15px; line-height: 1.6; }
+.auth-pitch > .auth-pitch-title { margin-top: 0; font-size: 32px; font-weight: 700; line-height: 1.2; color: #fff; letter-spacing: -.02em; }
 .auth-points { list-style: none; padding: 0; margin: 32px 0 0; display: grid; gap: 12px; }
 .auth-points li { display: flex; gap: 10px; align-items: center; color: #e0e7ff; font-size: 14px; }
 .auth-points svg { color: #a5b4fc; flex: none; }
@@ -633,6 +633,7 @@ table.data .strong { color: var(--text); font-weight: 600; }
   .site-layout { grid-template-columns: 1fr; }
   .site-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; }
   .site-nav-heading { display: none; }
+  .site-nav .side-item.side-active::before { content: none; }
   .site-nav .side-item { height: 32px; border: 1px solid var(--line-strong); border-radius: 999px; }
 }
 @media (max-width: 760px) {
@@ -812,7 +813,13 @@ a.brand:hover .brand-mark { filter: brightness(1.1); }
 .device-rename input { max-width: 220px; }
 .activity-list li { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .activity-list li:first-child { border-top: 0; }
-@media (max-width: 640px) { .device-row { flex-direction: column; align-items: flex-start; } }
+/* On a phone the actions keep their place beside the name, and go below it
+   only when there is no room for both. */
+@media (max-width: 640px) {
+  .device-row { flex-wrap: wrap; gap: 8px 12px; }
+  .device-text { flex: 1 1 55%; }
+  .device-actions { flex: 0 1 auto; flex-wrap: wrap; margin-left: auto; }
+}
 
 /* ── Password health ───────────────────────────────────────────────── */
 .side-count-warn { background: var(--warn-soft); color: var(--warn); }
@@ -1137,7 +1144,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin: 0 1px; 
 
 /* Team password health (decisions/0032, 2c) */
 .health-summary { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }
-.health-score { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; border: 6px solid var(--line); }
+.health-score { display: grid; place-items: center; place-content: center; gap: 2px; width: 84px; height: 84px; border-radius: 50%; border: 6px solid var(--line); }
 .health-score strong { font-size: 24px; line-height: 1; }
 .health-score.is-ok { border-color: var(--ok); }
 .health-score.is-warn { border-color: var(--warn); }

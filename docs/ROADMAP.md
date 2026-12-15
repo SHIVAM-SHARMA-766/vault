@@ -540,10 +540,10 @@ project can do now. One item at a time, each finished in detail before the next.
   figure was counted; an account's own page names its items "own items".*
 - [x] R4 The console no longer says addresses never reach the server: the email address is the
   username, and staff see it.
-- [ ] R5 Phone: Remove sits beside the person it removes, Password health's score card wraps cleanly,
+- [x] R5 Phone: Remove sits beside the person it removes, Password health's score card wraps cleanly,
   the website editor's page list has no stray marker, and sign-in, sign-up, an item and its editor
   have a main heading.
-- [ ] R6 Small: an invitation's actions line up, American spelling throughout ("color").
+- [x] R6 Small: an invitation's actions line up, American spelling throughout ("color").
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

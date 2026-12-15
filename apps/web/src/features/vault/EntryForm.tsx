@@ -14,6 +14,7 @@ import { ATTACHMENT_MAX_BYTES, deleteAttachments, describeSize, uploadAttachment
 import { IconUpload } from '../../ui/icons.js'
 import type { Folder } from './model.js'
 import { t } from '../../lib/i18n.js'
+import { usePhone } from '../../ui/usePhone.js'
 import { Monogram } from '../../ui/kit.js'
 import { usePrefs } from '../../lib/prefs.js'
 
@@ -34,6 +35,7 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
   onSave: (content: EntryContent, id?: string) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState<EntryContent>(initial)
+  const phone = usePhone()
   const [saving, setSaving] = useState(false)
   const [preview, setPreview] = useState(false)
   const [tagText, setTagText] = useState(initial.tags.join(', '))
@@ -77,7 +79,7 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
   return (
     <form className="editor" onSubmit={submit}>
       <div className="detail-bar">
-        <h2>{id ? 'Edit item' : 'New item'}</h2>
+        <h2 aria-level={phone ? 1 : 2}>{id ? 'Edit item' : 'New item'}</h2>
         <button type="button" className="icon-btn" onClick={cancel} aria-label="Close"><IconX size={18} /></button>
       </div>
 

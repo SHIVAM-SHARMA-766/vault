@@ -14,7 +14,7 @@ test('the setup link creates the owner on a server with no accounts', async () =
 
     const page = await s.person()
     await page.goto(`${s.base}/app/?setup=${encodeURIComponent(code)}`)
-    await page.waitForSelector('h2:has-text("Create the owner account")')
+    await page.waitForSelector('h1:has-text("Create the owner account")')
     assert.equal(await page.locator('#r-invite').count(), 0, 'the code is not asked for again')
     await page.fill('#r-email', 'founder@example.test')
     await page.fill('#r-account', ACCOUNT_PASSWORD)

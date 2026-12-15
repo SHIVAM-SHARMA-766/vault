@@ -139,7 +139,7 @@ function AuthScreen() {
       <aside className="auth-brand">
         <a className="brand" href="/" title="Go to the Vault website"><BrandMark /></a>
         <div className="auth-pitch">
-          <h1>{t('Your passwords, readable only by you.')}</h1>
+          <p className="auth-pitch-title">{t('Your passwords, readable only by you.')}</p>
           <p>Every entry is encrypted on this device before it is sent. The server stores
              ciphertext and holds no key that opens it.</p>
           <ul className="auth-points">

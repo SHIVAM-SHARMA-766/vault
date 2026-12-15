@@ -206,13 +206,13 @@ export function LegacySignIn({ onRegister, onRecover, onRequestAccess, onSigninH
     <form onSubmit={submit} noValidate={false}>
       {forAdmin ? (
         <>
-          <h2 className="auth-title">Sign in to the admin console</h2>
+          <h1 className="auth-title">Sign in to the admin console</h1>
           <p className="auth-sub">Use your Vault account. What you can manage depends on your role: the server, or the organizations you run.</p>
         </>
       ) : (
         <>
           <button type="button" className="back-link" onClick={onBack}><IconArrowLeft size={16} />Back to sign in</button>
-          <h2 className="auth-title">First sign-in since accounts</h2>
+          <h1 className="auth-title">First sign-in since accounts</h1>
           <p className="auth-sub">Sign in once with your email and master password. Then choose an account password: from then on you sign in with it first, and unlock with the master password.</p>
         </>
       )}
