@@ -135,7 +135,7 @@ code { font-family: var(--mono); font-size: .9em; }
 .icon svg { width: 22px; height: 22px; }
 
 /* Steps */
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: step; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; counter-reset: step; }
 .step { position: relative; padding: 28px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
 .step::before {
   counter-increment: step; content: counter(step);
@@ -305,11 +305,14 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; font:
   .footer .footer-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 680px) {
+  /* Every page in reach without scrolling sideways, each a full-size tap target. */
   .nav-mobile {
-    display: flex; gap: 18px; overflow-x: auto; padding: 0 16px 12px; scrollbar-width: none;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 16px 12px;
   }
-  .nav-mobile a { flex: none; color: var(--text-2); font-size: 14px; font-weight: 500; }
-  .nav-mobile a[aria-current="page"] { color: var(--accent); font-weight: 650; }
+  .nav-mobile a { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 6px; border-radius: 10px;
+    background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text-2); font-size: 14px; font-weight: 500; text-align: center; }
+  .nav-mobile a:hover { text-decoration: none; color: var(--text); }
+  .nav-mobile a[aria-current="page"] { color: var(--accent); font-weight: 650; background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .page-hero { padding: 48px 0 40px; }
   .page-hero p { font-size: 16.5px; }
   .footer .footer-grid { grid-template-columns: 1fr; }
@@ -339,3 +342,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; font:
 .maker-text p { margin: 0 auto 14px; max-width: 640px; line-height: 1.65; }
 .maker-text .btn { margin-top: 10px; }
 .footer-base a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Footer links: a full-size tap target on a phone. */
+@media (max-width: 680px) {
+  .footer-grid nav a, .footer-grid ul a, .footer-col a { display: inline-flex; align-items: center; min-height: 36px; }
+}
