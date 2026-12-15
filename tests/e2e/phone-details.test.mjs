@@ -15,6 +15,8 @@ test('phone: one main heading on every page, and actions beside what they act on
       // aria-level counts as the level to a browser, but not to getByRole.
       const main = page.locator(':is(h1, [aria-level="1"]):visible')
       await main.filter({ hasText: name }).waitFor()
+      // After a resize the page redraws a moment later.
+      for (let i = 0; i < 20 && await main.count() !== 1; i++) await page.waitForTimeout(50)
       assert.equal(await main.count(), 1, name)
     }
     await page.goto(`${s.base}/app/`)
