@@ -503,7 +503,8 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] E5 The same in the vault. *Built: naming and deleting folders and vaults open in the detail
   pane (the whole screen on a phone), above an item being edited so nothing typed is lost; a
   share link is made under the item's own buttons.*
-- [ ] E6 The first-run setup wizard, the last dialog of the admin console, as a page.
+- [x] E6 The first-run setup wizard is a page. *Built: it takes Overview's place until it is
+  finished or left for later, says so when the settings cannot be loaded, and offers to try again.*
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

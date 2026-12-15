@@ -86,6 +86,9 @@ test('the setup wizard opens once for a new server and saves each step', async (
     await s.register(owner, 'owner@example.test')
     await s.menu(owner, 'Admin panel')
     await owner.waitForSelector('#wiz-title:has-text("What is this server called?")')
+    // A page in Overview's place, not a dialog over it.
+    assert.equal(await owner.locator('.modal-backdrop').count(), 0)
+    assert.equal(await owner.locator('.stats').count(), 0)
     await owner.fill('#wiz-name', 'Acme Vault')
     await owner.fill('#wiz-email', 'help@acme.example')
     await owner.getByRole('button', { name: 'Save and continue' }).click()
@@ -108,6 +111,15 @@ test('the setup wizard opens once for a new server and saves each step', async (
     await owner.waitForSelector('#setup-title')
     assert.equal(await owner.locator('#wiz-title').count(), 0, 'not again once done')
     await owner.getByRole('button', { name: 'Step by step…' }).click()
+    await owner.waitForSelector('#wiz-title')
+    await owner.getByRole('button', { name: /Finish later/ }).click()
+
+    // Settings that cannot be loaded: said so, with a way on.
+    await owner.route('**/api/admin/settings', (r) => r.abort())
+    await owner.getByRole('button', { name: 'Step by step…' }).click()
+    await owner.waitForSelector('text=Could not load the current settings')
+    await owner.unroute('**/api/admin/settings')
+    await owner.getByRole('button', { name: 'Try again' }).click()
     await owner.waitForSelector('#wiz-title')
   } finally {
     await s.stop()
