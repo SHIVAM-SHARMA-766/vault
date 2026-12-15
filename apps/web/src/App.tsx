@@ -2,7 +2,7 @@
 // screens once unlocked. Routing lives in lib/router.tsx; every screen draws
 // its own content inside ui/Shell.tsx.
 
-import { useEdition } from './lib/instance.js'
+import { usePageTitle, useEdition } from './lib/instance.js'
 import { Suspense, lazy, useEffect, useState } from 'react'
 
 import { api } from './lib/api.js'
@@ -88,6 +88,8 @@ function Signed({ state }: { state: session.Unlocked }) {
   const route = useRoute()
   // A link to a feature this edition does not have opens the vault (decisions/0030).
   const { features, loaded } = useEdition()
+  usePageTitle(route.name === 'settings' ? 'Settings' : route.name === 'transfer' ? 'Import & export' : route.name === 'support' ? 'Help & support'
+    : route.name === 'orgs' ? 'My organizations' : route.name === 'console' ? 'Admin console' : 'Vault')
   if ((route.name === 'support' || route.name === 'orgs') && !loaded) return <Loading />
   if (route.name === 'settings') return <Suspense fallback={<Loading />}><Settings state={state} tab={route.tab ?? null} /></Suspense>
   if (route.name === 'transfer') return <Suspense fallback={<Loading />}><Transfer state={state} /></Suspense>
@@ -128,10 +130,10 @@ function AuthScreen() {
   // /app/admin is the admin panel's address. Signing in there is the same
   // sign-in, but the page should say where it leads.
   const forAdmin = location.pathname.startsWith('/app/admin') || location.pathname.startsWith('/app/console')
-  const place = forAdmin ? 'Admin console' : 'Vault'
   const instance = useInstance()
   const step = view === 'unlock' ? 'Sign in' : view === 'register' ? 'Create account' : view === 'request-access' ? 'Request access' : view === 'signin-help' ? 'Help signing in' : view === 'account-reset' ? 'Reset account password' : 'Recover'
 
+  usePageTitle(step)
   return (
     <div className="auth">
       <aside className="auth-brand">
@@ -152,17 +154,13 @@ function AuthScreen() {
       <main className="auth-main">
         <div className="auth-card">
           <a className="brand brand-compact" href="/" title="Go to the Vault website"><BrandMark /></a>
-          <nav className="auth-nav" aria-label="Breadcrumb">
-            <a className="auth-home" href="/"><IconArrowLeft size={15} />{t('Back to website')}</a>
-            {/* On the first screen the page title says where you are; deeper ones show the way back. */}
-            {view !== 'unlock' ? (
-              <ol className="crumbs">
-                <li><a href="/">Home</a></li>
-                <li><button type="button" className="crumb-link" onClick={() => setView('unlock')}>{place}</button></li>
-                <li aria-current="page">{step}</li>
-              </ol>
-            ) : null}
-          </nav>
+          {/* One way back per screen: to the website from the first one (and a
+              reset link from an email); deeper screens carry their own "Back to sign in". */}
+          {view === 'unlock' || view === 'account-reset' ? (
+            <nav className="auth-nav" aria-label="Website">
+              <a className="auth-home" href="/"><IconArrowLeft size={15} />{t('Back to website')}</a>
+            </nav>
+          ) : null}
           {view === 'unlock' ? (
             <Unlock forAdmin={forAdmin} onRegister={() => setView('register')} onRecover={() => setView('recover')}
                     onRequestAccess={() => setView('request-access')} onSigninHelp={() => setView('signin-help')}

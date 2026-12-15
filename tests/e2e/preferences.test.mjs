@@ -141,7 +141,7 @@ test('the support contact an admin sets shows on the sign-in screen and the help
     await visitor.goto(`${s.base}/app/`)
     await visitor.waitForSelector('.auth-support a[href="mailto:help@rao.example"]')
     assert.match(await visitor.textContent('.auth-foot'), /Rao Family Vault/)
-    assert.equal(await visitor.title(), 'Rao Family Vault')
+    assert.equal(await visitor.title(), 'Sign in · Rao Family Vault')
     assert.deepEqual(s.errors, [])
   } finally {
     await s.stop()
