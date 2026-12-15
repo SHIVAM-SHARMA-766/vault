@@ -15,6 +15,8 @@
 // ./demo-accounts.json), which should be kept with the passwords, not in git.
 // Re-running skips what DEMO_OUT says is done. The server's sign-in rate limit
 // (10 per 15 minutes per address) is waited out when it is hit.
+// DEMO_SMALL=1 makes one person and one small company, to try the script
+// itself (tests/e2e/demo-seed.test.mjs does).
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -40,7 +42,8 @@ const SITES = [
   ['HDFC NetBanking', 'https://netbanking.hdfcbank.com'], ['LinkedIn', 'https://linkedin.com'], ['Spotify', 'https://spotify.com'], ['Swiggy', 'https://swiggy.com'],
 ]
 // Twenty people with their own vaults, none in an organization.
-const PERSONAL = FIRST.map((name, i) => ({
+const SMALL = process.env.DEMO_SMALL === '1'
+const PERSONAL = FIRST.slice(0, SMALL ? 1 : undefined).map((name, i) => ({
   email: `${name.toLowerCase()}@personal.example`, name,
   items: [0, 1, 2].map((k) => { const [site, url] = SITES[(i + k * 3) % SITES.length]; return [site, `${name.toLowerCase()}${k ? `.${k}` : ''}@mail.example`, url] }),
 }))
@@ -54,7 +57,7 @@ const COMPANIES = [
   { org: 'Umbrella Health', domain: 'umbrella.example', admin: 'Sameer', people: ['Tara', 'Uday', 'Vani', 'Waseem', 'Ximena', 'Yusuf', 'Zara'] },
   { org: 'Stark Logistics', domain: 'stark.example', admin: 'Aditi', people: ['Bharat', 'Chitra', 'Dhruv', 'Esha', 'Faisal'] },
 ]
-const TENANTS = COMPANIES.map((c) => {
+const TENANTS = (SMALL ? [{ ...COMPANIES[0], people: COMPANIES[0].people.slice(0, 2) }] : COMPANIES).map((c) => {
   const members = c.people.map((n) => ({ email: `${n.toLowerCase()}@${c.domain}`, name: n }))
   const team = members.map((m) => m.email)
   return {
@@ -94,7 +97,24 @@ async function newPage() {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, ...local })
   // Not the owner's first-run wizard: this script is not setting up a server.
   await ctx.addInitScript(() => { try { localStorage.setItem('vault.setup-wizard.done', '1') } catch { /* no storage */ } })
-  return ctx.newPage()
+  const page = await ctx.newPage()
+  const sent = []
+  requests.set(page, sent)
+  page.on('request', (q) => { if (new URL(q.url()).pathname.startsWith('/api/')) sent.push(Date.now()) })
+  return page
+}
+
+/** An account may make 300 requests a minute; past that a save is refused, and
+ *  the step after it waits for something that never comes. Every step starts
+ *  with menu(), which waits here while the last minute is already busy. */
+const requests = new Map()
+async function pace(page) {
+  const sent = requests.get(page) ?? []
+  for (;;) {
+    while (sent.length && sent[0] < Date.now() - 60_000) sent.shift()
+    if (sent.length < 200) return
+    await sleep(sent[sent.length - 200] + 60_000 - Date.now() + 50)
+  }
 }
 
 /** Opens a URL, retrying through a passing network or DNS failure. */
@@ -148,8 +168,9 @@ async function unlock(page, email, password) {
         throw new Error(`${email}: ${await page.textContent('.alert-error')}`)
       }
     }
-    await page.locator('button[type=submit]:not([disabled])').first().waitFor({ timeout: 30_000 }).catch(() => {})
+    // The button stays disabled until there is a password to check.
     await page.fill('#password', password)
+    await page.locator('button[type=submit]:not([disabled])').first().waitFor({ timeout: 30_000 })
     await page.click('button[type=submit]')
     const r = await Promise.race([
       page.waitForSelector('.topbar', { timeout: 90_000 }).then(() => 'ok'),
@@ -184,6 +205,7 @@ async function legacy(page, email, password, accountPassword) {
 const signIns = new Map()
 
 async function menu(page, item) {
+  await pace(page)
   if (!(await page.locator('.topbar').count()) && signIns.has(page)) {
     const { email, password } = signIns.get(page)
     log(`${email}: locked while idle; unlocking`)
@@ -330,17 +352,21 @@ async function moveTo(page, itemName, where) {
   if ((await countOf()) <= before) throw new Error(`${itemName} was not moved to ${where}`)
 }
 
-/** Sets what a grant allows: a permission set (decisions/0032) where the
- *  server has them, else the older permission and hide-passwords controls. */
-async function chooseAccess(row, perm, hide) {
-  const sets = row.locator('select[aria-label="Permission set"]')
-  if (await sets.count()) {
-    const label = perm === 'manage' ? 'Manager' : perm === 'edit' ? 'Editor' : hide ? 'Use only' : 'Viewer'
-    await sets.selectOption({ label })
-    return
-  }
-  await row.locator('select[aria-label="Permission"]').selectOption(perm)
-  if (hide) await row.getByLabel('Hide passwords').check()
+/** The permission set (decisions/0032) that says what a grant allows. */
+const setFor = (perm, hide) => (perm === 'manage' ? 'Manager' : perm === 'edit' ? 'Editor' : hide ? 'Use only' : 'Viewer')
+
+/** A group or collection has a page of its own, opened from its section's
+ *  list; one that is not there yet is made first, on the page for that. */
+async function openEntity(page, org, kind, name) {
+  const section = kind === 'group' ? 'Groups' : 'Collections'
+  await manage(page, org, section)
+  const row = page.getByRole('button', { name: `Open ${name}`, exact: true })
+  if (!(await row.waitFor({ timeout: 3_000 }).then(() => true, () => false))) {
+    await page.getByRole('button', { name: `New ${kind}` }).click()
+    await page.fill(`input[aria-label="New ${kind} name"]`, name)
+    await page.getByRole('button', { name: `Create ${kind}` }).click()
+  } else await row.click()
+  await page.locator('.entity-title h1', { hasText: name }).waitFor()
 }
 
 /** Opens Organizations afresh: by way of the vault, so the page mounts again
@@ -444,26 +470,22 @@ try {
       done.recoveryKey = (await admin.locator('.key-shown .recovery-key code').innerText()).trim()
       await admin.getByLabel('I have stored it somewhere safe').check()
       await admin.getByRole('button', { name: 'Done' }).click()
-      await admin.locator('.org-card h2', { hasText: t.org }).first().waitFor()
+      // Creating it opens its admin console.
+      await admin.locator('.console-org h1').waitFor()
       done.created = true
       state.tenants[t.org] = done; save()
       log(`${t.org}: created`)
     }
-    let card = await manage(admin, t.org, 'Collections')
-    for (const c of t.collections) {
-      if (await card.locator('.collection-row', { hasText: c.name }).count()) continue
-      await card.locator('input[aria-label="New collection name"]').fill(c.name)
-      await card.getByRole('button', { name: 'Add collection' }).click()
-      await card.locator('.collection-row', { hasText: c.name }).waitFor()
-    }
+    for (const c of t.collections) await openEntity(admin, t.org, 'collection', c.name)
 
     // Members: invited, accepted, confirmed by fingerprint.
-    card = await manage(admin, t.org, 'Members')
+    let card = await manage(admin, t.org, 'People')
     for (const m of t.members) {
       if (await card.locator('.device-row:not(.group-row)', { hasText: m.name }).count()) continue
-      await card.locator('input[aria-label="Email to invite"]').fill(m.email)
-      await card.locator('input[aria-label="Name for this member"]').fill(m.name)
-      await card.getByRole('button', { name: 'Invite', exact: true }).click()
+      await admin.getByRole('button', { name: 'Invite someone' }).click()
+      await admin.fill('input[aria-label="Email to invite"]', m.email)
+      await admin.fill('input[aria-label="Name for this member"]', m.name)
+      await admin.getByRole('button', { name: 'Invite', exact: true }).click()
       await card.locator('.device-row:not(.group-row)', { hasText: m.name }).waitFor()
     }
     for (const m of t.members) {
@@ -475,7 +497,7 @@ try {
       await appear(page, accept.or(joined), `${m.email}: the invitation to ${t.org}`)
       if (await accept.count()) { await accept.first().click(); await page.waitForSelector('text=An admin must confirm you') }
     }
-    const members = () => manage(admin, t.org, 'Members')
+    const members = () => manage(admin, t.org, 'People')
     card = await members()
     for (const m of t.members) {
       const row = card.locator('.device-row:not(.group-row)', { hasText: m.name })
@@ -489,59 +511,40 @@ try {
       await admin.waitForSelector(`text=${m.name} confirmed`, { state: 'attached' })
     }
 
-    // Groups.
-    if (t.groups.length) card = await manage(admin, t.org, 'Groups')
+    // Groups, and who is in them.
     for (const g of t.groups) {
-      if (!(await card.locator('li', { hasText: g.name }).locator(`select[aria-label="Add to ${g.name}"]`).count())) {
-        await card.locator('input[aria-label="New group name"]').fill(g.name)
-        await card.getByRole('button', { name: 'Add group' }).click()
-        await card.locator(`select[aria-label="Add to ${g.name}"]`).waitFor()
-      }
+      await openEntity(admin, t.org, 'group', g.name)
       for (const email of g.members) {
         const label = t.members.find((m) => m.email === email)?.name
-        const sel = card.locator(`select[aria-label="Add to ${g.name}"]`)
-        const already = card.locator('li', { hasText: g.name }).locator('.chip, span', { hasText: label })
-        if (!(await sel.locator('option', { hasText: label }).count())) {
-          if (await already.count()) continue
-          throw new Error(`${label} cannot be added to ${g.name}: not confirmed?`)
-        }
-        await sel.selectOption({ label })
-        await sel.locator('xpath=..').getByRole('button', { name: 'Add' }).click()
-        await admin.waitForSelector(`text=${label} added`, { state: 'attached' })
+        const inside = admin.locator('section[aria-labelledby="g-members"] .entity-people li', { hasText: label })
+        const add = admin.locator(`select[aria-label="Add to ${g.name}"]`)
+        // The page loads its members a moment after it opens.
+        await add.locator('option', { hasText: label }).or(inside).first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})
+        if (await inside.count()) continue
+        if (!(await add.locator('option', { hasText: label }).count())) throw new Error(`${label} cannot be added to ${g.name}: not confirmed?`)
+        await add.selectOption({ label })
+        await admin.locator('section[aria-labelledby="g-members"]').getByRole('button', { name: 'Add', exact: true }).click()
+        await inside.waitFor()
       }
     }
 
     // Access to collections, by group or by person.
-    const collections = () => manage(admin, t.org, 'Collections')
-    card = await collections()
     for (const c of t.collections) {
-      const row = card.locator('.collection-row', { hasText: c.name })
-      await row.getByRole('button', { name: 'Access' }).click()
-      if (c.group) {
-        const g = row.locator('select[aria-label="Group"]')
-        await appear(admin, g.locator('option', { hasText: c.group }), `group ${c.group} in the access list of ${c.name}`,
-          async () => { await collections(); await row.getByRole('button', { name: 'Access' }).click() })
-        {
-          // The permission select is shared by the person and group forms.
-          await chooseAccess(row, c.perm ?? 'view', false)
-          await g.selectOption({ label: c.group })
-          await row.getByRole('button', { name: 'Share with group' }).click()
-          await admin.waitForSelector('text=Group given access', { state: 'attached' })
-        }
-      }
-      for (const p of c.people ?? []) {
-        const label = t.members.find((m) => m.email === p.email)?.name
-        const who = row.locator('select[aria-label="Member"]')
-        // The dialog loads its members and grants a moment after it opens.
-        await who.locator('option', { hasText: label }).or(row.locator('.access-list li', { hasText: label })).first().waitFor({ timeout: 15_000 }).catch(() => {})
-        if (!(await who.locator('option', { hasText: label }).count())) {
-          if (await row.locator('.access-list li', { hasText: label }).count()) continue
-          throw new Error(`${label} cannot be given ${c.name}: not confirmed?`)
-        }
+      await openEntity(admin, t.org, 'collection', c.name)
+      const who = admin.locator('select[aria-label="Member"]')
+      const grants = [
+        ...(c.group ? [{ label: c.group, set: setFor(c.perm ?? 'view', false) }] : []),
+        ...(c.people ?? []).map((p) => ({ label: t.members.find((m) => m.email === p.email)?.name, set: setFor(p.perm, !!p.hide) })),
+      ]
+      for (const { label, set } of grants) {
+        const given = admin.locator('section[aria-labelledby="c-access"] .entity-people li', { hasText: label })
+        await who.locator('option', { hasText: label }).or(given).first().waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})
+        if (await given.count()) continue
+        if (!(await who.locator('option', { hasText: label }).count())) throw new Error(`${label} cannot be given ${c.name}: not confirmed?`)
         await who.selectOption({ label })
-        await chooseAccess(row, p.perm, !!p.hide)
-        await row.getByRole('button', { name: 'Share', exact: true }).click()
-        await row.locator('.access-list li', { hasText: label }).waitFor()
+        await admin.locator('select[aria-label="Permission set"]').selectOption({ label: set })
+        await admin.getByRole('button', { name: 'Give access' }).click()
+        await given.first().waitFor()
       }
     }
 
