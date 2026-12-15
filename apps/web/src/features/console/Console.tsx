@@ -16,8 +16,9 @@ import { type ServerTab, ServerSection, serverTabs } from '../admin/Admin.js'
 import { useTeams } from '../orgs/model.js'
 import { TeamHealth } from './TeamHealth.js'
 import { ReauthPrompt } from '../admin/Reauth.js'
-import { Activity, OrgBackup, OrgMembers, OrgRecovery, PermissionSets, PoliciesForm, useOrgPeople } from '../orgs/Orgs.js'
+import { OrgBackup, OrgMembers, OrgRecovery, PermissionSets, PoliciesForm, useOrgPeople } from '../orgs/Orgs.js'
 import { CollectionsSection, GroupsSection } from './OrgEntities.js'
+import { OrgActivity } from './OrgActivity.js'
 
 type ConsoleRoute = Extract<Route, { name: 'console' }>
 
@@ -28,7 +29,7 @@ const ORG_SECTIONS = [
   { id: 'health', label: 'Password health', Icon: IconPulse, intro: 'Weak, reused, old and breached passwords in the collections you manage, worked out in this browser.' },
   { id: 'sets', label: 'Permission sets', Icon: IconShield, intro: 'What people may do in a collection: the built-in sets, and your own.' },
   { id: 'policies', label: 'Policies', Icon: IconSliders, intro: 'Rules every member must meet before the collections open for them.' },
-  { id: 'activity', label: 'Activity', Icon: IconNote, intro: 'Who did what, for a year. Opening, copying and filling are reported by members’ apps.' },
+  { id: 'activity', label: 'Activity', Icon: IconNote, intro: 'Who did what in this organization: sharing, people, policies, and the items members open. Opening, copying and filling are reported by members’ apps.' },
   { id: 'recovery', label: 'Recovery & backup', Icon: IconShield, intro: 'The recovery key that gives the organization back if every admin is locked out, and an encrypted backup.' },
 ] as const
 type OrgSection = (typeof ORG_SECTIONS)[number]['id']
@@ -203,7 +204,7 @@ function OrgScope({ state, orgId, fallbackName, section, item = null }: { state:
           {tab === 'health' ? <TeamHealth org={org} teams={teams} /> : null}
           {tab === 'sets' ? <PermissionSets org={org} /> : null}
           {tab === 'policies' ? <section className="settings-card org-card" aria-label={org.name}><PoliciesForm org={org} teams={teams} always /></section> : null}
-          {tab === 'activity' ? <section className="settings-card org-card" aria-label={org.name}><Activity org={org} teams={teams} members={people.members} always /></section> : null}
+          {tab === 'activity' ? <OrgActivity org={org} teams={teams} members={people.members} groups={people.groups} /> : null}
           {tab === 'recovery' ? (
             <section className="settings-card org-card" aria-label={org.name}>
               <div className="settings-card-head"><IconShield size={18} /><h2>Recovery key</h2></div>

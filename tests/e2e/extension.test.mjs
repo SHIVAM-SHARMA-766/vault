@@ -253,7 +253,7 @@ test('shared collections: signed keys only, filled not copied when passwords are
     assert.equal(await login.inputValue('#pass'), SITE_PASSWORD)
     await alice.waitForTimeout(500)
     await s.manage(alice, 'Acme', 'Activity')
-    await alice.locator('.audit li', { hasText: 'Bob filled a page from Payroll' }).waitFor()
+    await alice.locator('.org-activity tr', { hasText: 'Filled a page' }).filter({ hasText: 'Bob' }).filter({ hasText: 'Payroll' }).waitFor()
 
     // A server that swaps the sealed key in Bob's grant: the collection is
     // refused and said so; his own items would still show.

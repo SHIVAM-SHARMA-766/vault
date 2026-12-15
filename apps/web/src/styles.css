@@ -1721,3 +1721,22 @@ td .inline-confirm { min-width: 300px; }
 .orgs-table .org-sub { display: block; }
 .orgs-table td { vertical-align: top; white-space: normal; }
 .desk-search { max-width: 460px; margin: 0 0 12px; }
+
+/* Organization activity: the export and refresh beside the count. */
+.activity-head { flex-wrap: wrap; }
+.activity-head .head-actions { margin-left: auto; display: flex; gap: 8px; }
+.org-activity .table-wrap td:first-child { white-space: nowrap; }
+
+/* A log table on a phone: each row a small card, each cell under its
+ * column name (data-label), so nothing scrolls sideways. */
+@media (max-width: 760px) {
+  table.data.stack thead { display: none; }
+  table.data.stack, table.data.stack tbody, table.data.stack tr, table.data.stack td { display: block; width: 100%; }
+  table.data.stack tr { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  table.data.stack tr:last-child { border-bottom: 0; }
+  table.data.stack td { display: flex; gap: 12px; padding: 3px 0; border: 0; white-space: normal; }
+  table.data.stack td::before { content: attr(data-label); flex: 0 0 84px; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .org-activity .table-wrap td:first-child { white-space: normal; }
+  .table-toolbar .date-field { flex: 1 1 140px; }
+  .table-toolbar .date-field input { flex: 1; min-width: 0; max-width: none; }
+}

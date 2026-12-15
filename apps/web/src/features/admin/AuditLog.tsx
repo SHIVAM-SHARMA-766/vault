@@ -10,17 +10,47 @@ import { IconDownload, IconNote, IconRefresh, IconSearch } from '../../ui/icons.
 import { useToast } from '../../ui/kit.js'
 import { EmptyState, ErrorBox, Section, when } from './common.js'
 
+/** Every staff action, in words. A test checks that each action the server
+ *  writes has one, so no raw id like "invite.company" reaches this page. */
 export const ACTIONS: Record<string, string> = {
   'settings.registration': 'Changed registration',
+  'settings.policy': 'Changed server policies',
+  'settings.profile': 'Changed the server profile',
+  'settings.templates': 'Changed email templates',
+  'mail.test': 'Sent a test email',
   'invite.create': 'Created invitation',
+  'invite.bulk': 'Invited people in bulk',
+  'invite.resend': 'Resent an invitation',
   'invite.delete': 'Revoked invitation',
+  'invite.company': 'Invited a company',
   'user.label': 'Relabelled account',
   'user.disable': 'Disabled account',
   'user.enable': 'Enabled account',
   'user.revoke-sessions': 'Signed account out everywhere',
   'user.delete': 'Deleted account',
+  'user.self-delete': 'Deleted their own account',
+  'user.offboard': 'Offboarded account',
   'user.role': 'Changed role',
   'user.reset-2fa': 'Reset two-factor sign-in',
+  'user.reset-account-password': 'Reset account password',
+  'org.delete': 'Deleted an organization',
+  'org.seats': 'Changed seats',
+  'org.suspend': 'Suspended a company',
+  'org.resume': 'Resumed a company',
+  'org.domain-claim': 'Claimed a domain',
+  'org.domain-verify': 'Verified a domain',
+  'org.domain-release': 'Released a domain',
+  'desk.update': 'Updated a support ticket',
+  'desk.approve-access': 'Approved an access request',
+  'desk.reset-2fa': 'Reset two-factor from the desk',
+  'vault-request.approve': 'Approved a vault request',
+  'vault-request.auto-approve': 'Vault request approved automatically',
+  'vault-request.decline': 'Declined a vault request',
+  'backup.request': 'Started a backup now',
+  'scim.create': 'Directory sync invited someone',
+  'scim.withdraw': 'Directory sync withdrew an invitation',
+  'token.create': 'Created an API token',
+  'token.revoke': 'Revoked an API token',
   'site.publish': 'Published the website',
   'site.rollback': 'Rolled the website back',
   'site.discard-draft': 'Discarded the website draft',
@@ -82,22 +112,22 @@ export function Audit() {
       {!page ? <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>
         : page.total === 0 ? <EmptyState icon={<IconNote size={26} />} title={filtered ? 'Nothing matches' : 'No admin actions yet'}>{filtered ? 'Try another search, action or date range.' : 'Every change staff make (roles, invitations, settings) is written here before it runs.'}</EmptyState> : (
         <div className="table-wrap">
-          <table className="data">
+          <table className="data stack">
             <thead><tr><th>When</th><th>Action</th><th>Detail</th><th>By</th></tr></thead>
             <tbody>
               {page.records.map((r, i) => (
                 <tr key={`${r.at}-${i}`}>
-                  <td>{when(r.at)}</td>
-                  <td className="strong">{actionName(r.action)}</td>
-                  <td>{[r.targetLabel ?? (r.target ? `${r.target.slice(0, 8)}…` : null), r.detail].filter(Boolean).join(' · ') || '—'}</td>
-                  <td>{r.actorLabel ?? <code className="acct-id">{r.actor.slice(0, 8)}…</code>}</td>
+                  <td data-label="When">{when(r.at)}</td>
+                  <td data-label="Action" className="strong">{actionName(r.action)}</td>
+                  <td data-label="Detail">{[r.targetLabel ?? (r.target ? `${r.target.slice(0, 8)}…` : null), r.detail].filter(Boolean).join(' · ') || '—'}</td>
+                  <td data-label="By">{r.actorLabel ?? <code className="acct-id">{r.actor.slice(0, 8)}…</code>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {page && page.total > 0 ? (
+      {page && page.total > page.records.length ? (
         <div className="pager">
           <span className="muted small">{from}–{to} of {page.total}</span>
           <button className="btn btn-secondary btn-sm" disabled={page.offset === 0} onClick={() => setQuery((q) => ({ ...q, offset: Math.max(0, (q.offset ?? 0) - (q.limit ?? 100)) }))}>Previous</button>

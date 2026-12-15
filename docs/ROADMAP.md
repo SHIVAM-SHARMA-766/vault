@@ -473,8 +473,10 @@ project can do now. One item at a time, each finished in detail before the next.
   page to make one. Renaming and deleting a collection, deleting a group and taking a collection
   from a group existed on the server with no way to do them in the app; they are there now. The
   member's Request access asks on the row instead of a browser prompt.*
-- [ ] O3 Activity: filters (person, action, date), search and export, readable action names
-  (no raw ids like recovery.set).
+- [x] O3 Activity: filters (person, action, date), search and export, readable action names
+  (no raw ids like recovery.set). *Built: a table with search, person, kind and date filters,
+  paging and a CSV export made in the browser from decrypted names. Every server audit action
+  and organization event has words, and a test fails if a new one ships without.*
 
 **Server pages**
 - [x] S1 Organizations: plain column names, members shown as joined / invited, a detail view,
