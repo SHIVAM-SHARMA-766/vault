@@ -23,7 +23,7 @@ test('hosted: the operator invites a company, its admin creates it, a personal u
     const anita = await s.person()
     await s.register(anita, 'anita@acme.example', code)
     await s.menu(anita, 'Organizations')
-    await anita.waitForSelector('#o-new')
+    await anita.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await anita.fill('#o-name', 'Acme Corp')
     await anita.getByRole('button', { name: 'Create', exact: true }).click()
     await anita.waitForSelector('#ork-title')
@@ -37,7 +37,7 @@ test('hosted: the operator invites a company, its admin creates it, a personal u
     await s.register(priya, 'priya@personal.example')
     await s.menu(priya, 'Organizations')
     await priya.waitForSelector('#o-invited')
-    assert.equal(await priya.locator('#o-new').count(), 0)
+    assert.equal(await priya.getByRole('button', { name: 'New organization' }).count(), 0)
 
     // The tenant shows in the operator's list.
     await s.menu(op, 'Admin console')

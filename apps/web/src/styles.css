@@ -1743,3 +1743,10 @@ td .inline-confirm { min-width: 300px; }
 
 /* Why an account's panel offers no actions to this role. */
 .panel-readonly { margin: 18px 0 0; }
+
+/* A page's main action sits beside its title. */
+.title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+/* An empty list inside a card needs no second frame. */
+.settings-card .admin-empty { padding: 20px 16px 12px; border: 0; background: none; }
+.settings-card .admin-empty p { max-width: 420px; }
+.ticket-row.row-active { background: none; box-shadow: none; }

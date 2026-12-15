@@ -431,9 +431,11 @@ try {
     // The company, its recovery key, collections and groups.
     await orgsPage(admin)
     if (!done.created) {
-      if (!(await admin.locator('#o-name').waitFor({ timeout: 20_000 }).then(() => true, () => false))) {
+      const make = admin.getByRole('button', { name: 'New organization' })
+      if (!(await make.waitFor({ timeout: 20_000 }).then(() => true, () => false))) {
         throw new Error(`${t.admin.email} cannot create ${t.org}: the account was made without a company invitation. Delete it in the console and run again.`)
       }
+      await make.click()
       await admin.fill('#o-name', t.org)
       await admin.getByRole('button', { name: 'Create', exact: true }).click()
       await admin.waitForSelector('#ork-title')

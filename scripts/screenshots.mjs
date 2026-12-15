@@ -134,6 +134,7 @@ try {
 
   // Organizations: create one with a collection, and share an item into it.
   await s.menu(page, 'Organizations')
+  await page.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
   await page.fill('#o-name', 'Rao Family')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.waitForSelector('#ork-title')

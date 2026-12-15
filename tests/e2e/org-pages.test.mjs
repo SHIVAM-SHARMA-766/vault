@@ -13,6 +13,7 @@ test('collections and groups have their own pages: rename, give and take back, d
     const a = await s.person()
     await s.register(a, 'owner@example.test')
     await s.menu(a, 'Organizations')
+    await a.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await a.fill('#o-name', 'Acme')
     await a.getByRole('button', { name: 'Create', exact: true }).click()
     await a.waitForSelector('#ork-title')

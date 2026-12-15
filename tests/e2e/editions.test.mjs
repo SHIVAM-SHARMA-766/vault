@@ -77,7 +77,7 @@ test('a business Vault: one company, People, a sign-up code for a newcomer, Add 
     // No company yet: the console says to create it.
     await s.menu(it, 'Admin console')
     await it.getByRole('link', { name: 'Create the company' }).click()
-    await it.waitForSelector('#o-new:has-text("Create your company")')
+    await it.waitForSelector('h1:has-text("Create your company")')
     await it.fill('#o-name', 'Acme')
     await it.getByRole('button', { name: 'Create', exact: true }).click()
     await it.waitForSelector('#ork-title')
@@ -129,7 +129,7 @@ test('a business Vault: one company, People, a sign-up code for a newcomer, Add 
     // One company: it is not offered again.
     await s.menu(it, 'Organizations')
     await it.locator('.org-card', { hasText: 'Acme' }).waitFor()
-    assert.equal(await it.locator('#o-new').count(), 0)
+    assert.equal(await it.getByRole('button', { name: 'Create your company' }).count(), 0)
     assert.deepEqual(s.errors, [])
   } finally {
     await s.stop()

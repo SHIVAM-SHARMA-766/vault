@@ -492,8 +492,10 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] E3 No browser pop-ups: every confirmation happens where the button was (a question,
   Cancel, and the action in words), and the one prompt (a reason for access) is a field on the
   row. 16 confirm() calls and one prompt() replaced; none is left.
-- [ ] E2 My organizations and Help & support: the page's main action where it belongs, forms
-  that open from a button rather than sitting open at the bottom.
+- [x] E2 My organizations and Help & support: the page's main action where it belongs, forms
+  that open from a button rather than sitting open at the bottom. *Built: New request and New organization each
+  have a page of their own, opened from a button beside the title; an empty list says what it is
+  for and carries the button. Nobody is offered an organization they may not create.*
 - [ ] E4 No dialogs over the page: deleting an account and sending an invitation again still open
   one; they become steps on the page like every other confirmation.
 

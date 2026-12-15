@@ -11,15 +11,16 @@ import { useEdition } from '../../lib/instance.js'
 import { Link, href, navigate } from '../../lib/router.js'
 import { refreshScopes } from '../../lib/workspace.js'
 import * as session from '../../lib/session.js'
-import { IconAlert, IconCheck, IconFolder, IconPlus, IconShield, IconUser, IconX } from '../../ui/icons.js'
+import { IconAlert, IconCheck, IconFolder, IconPlus, IconShield, IconUser, IconUsers, IconX } from '../../ui/icons.js'
 import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { type CollectionView, type OrgView, type Teams, useTeams } from './model.js'
 import { when } from '../../lib/format.js'
+import { EmptyState } from '../admin/common.js'
 
 export const PERMISSION_LABEL: Record<SharePermission, string> = { view: 'Can view', edit: 'Can edit', manage: 'Can manage' }
 
-export function Orgs({ state }: { state: session.Unlocked }) {
+export function Orgs({ state, page = null }: { state: session.Unlocked; page?: 'new' | null }) {
   const toast = useToast()
   const teams = useTeams(state.vaultKey)
   const [name, setName] = useState('')
@@ -29,6 +30,17 @@ export function Orgs({ state }: { state: session.Unlocked }) {
   const { edition } = useEdition()
   const business = edition === 'business'
   const hasCompany = teams.orgs.some((o) => o.kind !== 'direct')
+  // A hosted server's companies are invited by its operator (decisions/0033).
+  const mayCreate = state.canCreateCompany !== false && !(business && hasCompany)
+  const list = href({ name: 'orgs' })
+  const createLabel = business ? 'Create your company' : 'New organization'
+  const create = <button className="btn btn-primary" onClick={() => navigate(href({ name: 'orgs', page: 'new' }))}><IconPlus size={16} />{createLabel}</button>
+  // An address kept from before, or typed: without the right to create one, the list.
+  useEffect(() => { if (page === 'new' && teams.loaded && !mayCreate && !showKey) navigate(list, { replace: true }) }, [page, teams.loaded, mayCreate, showKey])
+  const answer = async (fn: (t: string) => Promise<unknown>, done: string) => {
+    try { await fn(await session.token()); toast(done); await teams.load() }
+    catch (err) { toast(err instanceof Error ? err.message : 'Could not answer the invitation.', 'error') }
+  }
   const fingerprint = (
         <section className="settings-card" aria-labelledby="o-fp">
           <div className="settings-card-head"><IconShield size={18} /><h2 id="o-fp">Your fingerprint</h2></div>
@@ -43,7 +55,7 @@ export function Orgs({ state }: { state: session.Unlocked }) {
         </section>
   )
   const newOrg = (
-        <form className="settings-card" aria-labelledby="o-new" onSubmit={async (e) => {
+        <form className="settings-card" aria-label={createLabel} onSubmit={async (e) => {
           e.preventDefault()
           try {
             const made = await teams.createOrg(name.trim(), state.email.split('@')[0]!)
@@ -54,13 +66,33 @@ export function Orgs({ state }: { state: session.Unlocked }) {
             setShowKey({ org: name.trim(), key: made.recoveryKey, id: made.id }); setName(''); toast('Organization created')
           } catch (err) { toast(err instanceof Error ? err.message : 'Could not create it.', 'error') }
         }}>
-          <div className="settings-card-head"><IconPlus size={18} /><h2 id="o-new">{business ? 'Create your company' : 'New organization'}</h2></div>
-          <div className="field"><label htmlFor="o-name">Name</label><input id="o-name" required maxLength={80} placeholder="e.g. Acme Finance" value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="field"><label htmlFor="o-name">Name</label><input id="o-name" autoFocus required maxLength={80} placeholder="e.g. Acme Finance" value={name} onChange={(e) => setName(e.target.value)} /></div>
           <p className="hint">You become its owner and manage it from the <strong>Admin console</strong>. The name is encrypted for members; people you invite see it in their invitation.</p>
-          <div className="settings-actions"><button className="btn btn-primary" type="submit" disabled={!name.trim()}>Create</button></div>
+          <div className="settings-actions"><button type="button" className="btn btn-secondary" onClick={() => navigate(list)}>Cancel</button><button className="btn btn-primary" type="submit" disabled={!name.trim()}>Create</button></div>
         </form>
   )
 
+  const keyShown = showKey ? <RecoveryKeyShown org={showKey.org} recoveryKey={showKey.key} onDone={() => { const id = showKey.id; setShowKey(null); navigate(href({ name: 'console', scope: 'org', org: id, section: 'members' })) }} /> : null
+
+  if (page === 'new') {
+    return (
+      <Shell state={state}>
+        <main className="settings">
+          <div className="settings-head">
+            <ol className="crumbs crumbs-admin" aria-label="Breadcrumb">
+              <li><Link to="/app/">Vault</Link></li>
+              <li><Link to={list}>My organizations</Link></li>
+              <li aria-current="page">{createLabel}</li>
+            </ol>
+            <h1>{createLabel}</h1>
+            <p className="muted">A shared space for a team, a company or a family: people you invite, and collections of items you share with them.</p>
+          </div>
+          {newOrg}
+        </main>
+        {keyShown}
+      </Shell>
+    )
+  }
   return (
     <Shell state={state}>
       <main className="settings">
@@ -69,7 +101,7 @@ export function Orgs({ state }: { state: session.Unlocked }) {
             <li><Link to="/app/">Vault</Link></li>
             <li aria-current="page">My organizations</li>
           </ol>
-          <h1>My organizations</h1>
+          <div className="title-row"><h1>My organizations</h1>{teams.loaded && mayCreate && !newcomer ? create : null}</div>
           <p className="muted">The teams you belong to and what they share with you. Shared items are used from your vault, under <strong>Shared</strong>; everything is encrypted to your own key.</p>
         </div>
 
@@ -83,8 +115,8 @@ export function Orgs({ state }: { state: session.Unlocked }) {
                 <li key={i.orgId} className="device-row">
                   <div className="device-text"><span className="device-name">{i.hint || 'An organization'}</span><span className="muted small">as {i.role}</span></div>
                   <div className="device-actions">
-                    <button className="btn btn-secondary btn-sm" onClick={async () => { await api.orgs.decline(await session.token(), i.orgId); await teams.load() }}>Decline</button>
-                    <button className="btn btn-primary btn-sm" onClick={async () => { await api.orgs.accept(await session.token(), i.orgId); toast('Joined. An admin will confirm you.'); await teams.load() }}>Accept</button>
+                    <button className="btn btn-secondary btn-sm" onClick={() => void answer((t) => api.orgs.decline(t, i.orgId), 'Invitation declined')}>Decline</button>
+                    <button className="btn btn-primary btn-sm" onClick={() => void answer((t) => api.orgs.accept(t, i.orgId), 'Joined. An admin will confirm you.')}>Accept</button>
                   </div>
                 </li>
               ))}
@@ -94,15 +126,15 @@ export function Orgs({ state }: { state: session.Unlocked }) {
 
         {teams.orgs.map((o) => <MemberCard key={o.id} org={o} teams={teams} />)}
 
-        {/* Someone in no organization yet sees how to start one first; someone in
-            one needs their fingerprint first, for the admins who confirm them. */}
-        {!teams.loaded ? fingerprint
-          : business && hasCompany ? fingerprint
-          // A hosted server's companies are invited by its operator (decisions/0033).
-          : state.canCreateCompany === false ? <>{fingerprint}{invitedOnly}</>
-          : newcomer ? <>{newOrg}{fingerprint}</> : <>{fingerprint}{newOrg}</>}
+        {/* In no organization yet: what one is for, and how to have one. */}
+        {teams.loaded && newcomer ? (mayCreate ? (
+          <section className="settings-card" aria-label="No organizations yet">
+            <EmptyState icon={<IconUsers size={26} />} title="No organizations yet" action={create}>An organization shares items with a team or a family. Make one, or ask an admin to invite you: the invitation shows up here.</EmptyState>
+          </section>
+        ) : invitedOnly) : null}
+        {fingerprint}
       </main>
-      {showKey ? <RecoveryKeyShown org={showKey.org} recoveryKey={showKey.key} onDone={() => { const id = showKey.id; setShowKey(null); navigate(href({ name: 'console', scope: 'org', org: id, section: 'members' })) }} /> : null}
+      {keyShown}
     </Shell>
   )
 }

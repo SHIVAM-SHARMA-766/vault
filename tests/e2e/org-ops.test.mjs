@@ -12,6 +12,7 @@ test('an organization backup opens in Import & export, each collection a folder'
     const alice = await s.person()
     await s.register(alice, 'alice@example.test')
     await s.menu(alice, 'Organizations')
+    await alice.getByRole('button', { name: /^(New organization|Create your company)$/ }).click()
     await alice.fill('#o-name', 'Acme')
     await alice.getByRole('button', { name: 'Create', exact: true }).click()
     // The organization's recovery key is shown once (decisions/0026).
