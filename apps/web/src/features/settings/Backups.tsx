@@ -13,7 +13,7 @@ import {
 } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconCheck, IconClock, IconDownload, IconTrash, IconUpload } from '../../ui/icons.js'
-import { Check, PasswordInput, useToast } from '../../ui/kit.js'
+import { Check, ConfirmButton, PasswordInput, useToast } from '../../ui/kit.js'
 import { download, openPersonalBackup } from '../transfer/transfer.js'
 import { when } from '../../lib/format.js'
 import * as prefs from '../../lib/prefs.js'
@@ -247,10 +247,9 @@ export function Backups() {
                 <button className="btn btn-secondary btn-sm" onClick={async () => {
                   try { const f = await api.backups.copy(await session.token(), c.id); download(f.name, f.body, 'application/json') } catch { toast('Could not download that copy', 'error') }
                 }}><IconDownload size={15} />Download</button>
-                <button className="icon-btn" aria-label={`Delete the copy from ${when(c.at)}`} title="Delete" onClick={async () => {
-                  if (!window.confirm('Delete this copy? It cannot be undone.')) return
-                  try { await api.backups.deleteCopy(await session.token(), c.id); await load() } catch { toast('Could not delete that copy', 'error') }
-                }}><IconTrash size={15} /></button>
+                <ConfirmButton className="icon-btn" ariaLabel={`Delete the copy from ${when(c.at)}`} label={<IconTrash size={15} />}
+                               message="Delete this copy? It cannot be undone." confirm="Yes, delete"
+                               onConfirm={async () => { try { await api.backups.deleteCopy(await session.token(), c.id); await load() } catch { toast('Could not delete that copy', 'error') } }} />
               </li>
             ))}
           </ul>

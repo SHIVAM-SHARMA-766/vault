@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { type ItemTemplate, type Prefs, TEMPLATES_MAX, TEMPLATE_FIELDS_MAX, typesByGroup } from '@vault/core'
 
 import { IconNote, IconPlus, IconTrash, IconX } from '../../ui/icons.js'
-import { Check } from '../../ui/kit.js'
+import { Check, ConfirmButton } from '../../ui/kit.js'
 
 const newId = () => (crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`).slice(0, 36)
 const blank = (): ItemTemplate => ({ id: newId(), name: '', base: 'note', fields: [{ label: '', hidden: false }] })
@@ -44,10 +44,9 @@ export function Templates({ p, saving, change }: { p: Prefs; saving: boolean; ch
               <span className="template-name">{t.name}</span>
               <span className="muted small">{t.fields.length} field{t.fields.length === 1 ? '' : 's'} · from {labelOf(t.base)}</span>
               <button type="button" className="btn btn-secondary btn-sm" disabled={saving || !!editing} onClick={() => { setEditing(t); setError('') }}>Edit</button>
-              <button type="button" className="icon-btn icon-danger" aria-label={`Delete template ${t.name}`} disabled={saving || !!editing}
-                      onClick={() => { if (confirm(`Delete the template “${t.name}”? Items made from it keep their fields.`)) void change({ templates: p.templates.filter((x) => x.id !== t.id) }) }}>
-                <IconTrash size={15} />
-              </button>
+              <ConfirmButton className="icon-btn icon-danger" ariaLabel={`Delete template ${t.name}`} disabled={saving || !!editing} label={<IconTrash size={15} />}
+                             message={`Delete the template “${t.name}”? Items made from it keep their fields.`} confirm="Yes, delete"
+                             onConfirm={() => change({ templates: p.templates.filter((x) => x.id !== t.id) })} />
             </li>
           ))}
         </ul>

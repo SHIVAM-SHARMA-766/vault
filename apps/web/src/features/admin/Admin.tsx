@@ -38,7 +38,7 @@ import {
   IconAlert, IconCheck, IconGlobe, IconInbox, IconGrid, IconKey, IconNote,
   IconPlus, IconPulse, IconRefresh, IconShield, IconSliders, IconTrash, IconUser, IconUsers,
 } from '../../ui/icons.js'
-import { CopyButton, useToast } from '../../ui/kit.js'
+import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { Link, href } from '../../lib/router.js'
 
 type Tab = 'overview' | 'desk' | 'website' | 'users' | 'roles' | 'orgs' | 'invites' | 'audit' | 'reports' | 'system'
@@ -812,10 +812,9 @@ function AdminOrgs({ canWrite, canInvite }: { canWrite: boolean; canInvite: bool
                   <td className="num">{o.items}</td>
                   <td>{[o.policies.requireTwoFactor && '2FA', o.policies.minPasswordScore > 0 && 'password', o.policies.maxIdleMinutes && `${o.policies.maxIdleMinutes} min lock`].filter(Boolean).join(' · ') || <span className="muted">none</span>}</td>
                   <td>{when(o.createdAt)}</td>
-                  {canWrite || hosted ? <td><div className="row-actions">{hosted ? <button className="btn btn-secondary btn-sm" aria-label={`Manage ${o.hint || 'company'}`} onClick={() => setManaging(o.id)}>Manage</button> : null}{canWrite ? <button className="icon-btn icon-danger" aria-label={`Delete ${o.hint}`} title="Delete organization" onClick={async () => {
-                    if (!window.confirm(`Delete "${o.hint}" and everything in it — its collections and their items — for all its members? This cannot be undone and is recorded in the audit log.`)) return
-                    if (await run(toast, (t) => api.admin.deleteOrg(t, o.id), 'Organization deleted')) await reload()
-                  }}><IconTrash size={15} /></button> : null}</div></td> : null}
+                  {canWrite || hosted ? <td><div className="row-actions">{hosted ? <button className="btn btn-secondary btn-sm" aria-label={`Manage ${o.hint || 'company'}`} onClick={() => setManaging(o.id)}>Manage</button> : null}{canWrite ? <ConfirmButton className="icon-btn icon-danger" ariaLabel={`Delete ${o.hint}`} label={<IconTrash size={15} />} confirm="Yes, delete it"
+                    message={`Delete "${o.hint}" and everything in it — its collections and their items — for all its members? This cannot be undone and is recorded in the audit log.`}
+                    onConfirm={async () => { if (await run(toast, (t) => api.admin.deleteOrg(t, o.id), 'Organization deleted')) await reload() }} /> : null}</div></td> : null}
                 </tr>
               ))}
             </tbody>

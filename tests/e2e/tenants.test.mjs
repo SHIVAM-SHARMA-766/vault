@@ -39,8 +39,10 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
     await op.waitForSelector('.drawer .pill:has-text("Waiting for DNS")')
     assert.match(await op.locator('.dns-record code').innerText(), /_vault-verify\.acme\.example\s+TXT\s+"vault-verify=[0-9a-f]{32}"/)
 
-    op.once('dialog', (d) => d.accept())
     await op.getByRole('button', { name: 'Suspend company' }).click()
+
+
+    await op.getByRole('button', { name: 'Yes, suspend' }).click()
     await op.waitForSelector('text=Company suspended', { state: 'attached' })
     await op.keyboard.press('Escape')
     await op.waitForSelector('tr:has-text("Acme Corp") .pill:has-text("Suspended")')

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Role, type StaffTicket, type TicketMessage, type TicketStatus, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconArrowLeft, IconCheck, IconInbox, IconShield } from '../../ui/icons.js'
-import { CopyButton, useToast } from '../../ui/kit.js'
+import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { EmptyState, ErrorBox, Section, ago, run, useAdminData, when } from './common.js'
 
 const KIND_LABEL = { access: 'Access request', signin: 'Sign-in help', support: 'Support' } as const
@@ -173,11 +173,12 @@ function TicketView({ id, selfId, canWrite, canApprove, canReset, onBack }: {
               <h2 className="small-head"><IconShield size={15} /> Reset two-factor sign-in</h2>
               <p className="muted small"><IconAlert size={13} /> First confirm it is really them — call them, or ask in person. Anyone can type an address into this form.</p>
               {canReset ? (
-                <button className="btn btn-danger btn-sm" onClick={async () => {
-                  if (!window.confirm('Turn off two-factor sign-in for the account with this address? Do this only after confirming the person.')) return
-                  try { const r = await api.admin.resetTicket2fa(await session.token(), id); toast(r.hadTwoFactor ? 'Two-factor sign-in reset' : 'That account did not have two-factor sign-in on'); await load() }
-                  catch (err) { toast(err instanceof Error ? err.message : 'Could not reset.', 'error') }
-                }}>Reset for this account</button>
+                <ConfirmButton className="btn btn-danger btn-sm" label="Reset for this account" confirm="Yes, turn it off"
+                  message="Turn off two-factor sign-in for the account with this address? Do this only after confirming the person."
+                  onConfirm={async () => {
+                    try { const r = await api.admin.resetTicket2fa(await session.token(), id); toast(r.hadTwoFactor ? 'Two-factor sign-in reset' : 'That account did not have two-factor sign-in on'); await load() }
+                    catch (err) { toast(err instanceof Error ? err.message : 'Could not reset.', 'error') }
+                  }} />
               ) : <p className="muted small">Needs an admin. Add an internal note and assign it to one.</p>}
             </div>
           ) : null}

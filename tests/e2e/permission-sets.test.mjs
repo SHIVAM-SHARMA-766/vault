@@ -81,8 +81,9 @@ test('a custom permission set: made, given, kept by the member\'s app, and kept 
 
     // In use: it stays.
     await s.manage(alice, 'Acme', 'Permission sets')
-    alice.once('dialog', (d) => d.accept())
     await alice.getByRole('button', { name: 'Remove Auditor' }).click()
+
+    await alice.getByRole('button', { name: 'Yes, remove' }).click()
     await alice.waitForSelector('text=This set is given in 1 place', { state: 'attached' })
     assert.equal(await alice.locator('.set-row', { hasText: 'Auditor' }).count(), 1)
     assert.deepEqual(s.errors, [])

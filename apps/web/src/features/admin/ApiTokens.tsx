@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { IconKey, IconTrash } from '../../ui/icons.js'
-import { CopyButton, useToast } from '../../ui/kit.js'
+import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { ago, run, useAdminData, when } from './common.js'
 
 const SCOPE_HELP: Record<string, string> = {
@@ -87,9 +87,9 @@ export function ApiTokensCard() {
                 <td>{t.scopes.join(', ')}</td>
                 <td>{t.expiresAt ? when(t.expiresAt) : 'never'}</td>
                 <td>{t.lastUsedAt ? ago(t.lastUsedAt) : 'never'}</td>
-                <td><button className="icon-btn icon-danger" aria-label={`Revoke ${t.name}`} title="Revoke" onClick={() => {
-                  if (window.confirm(`Revoke "${t.name}"? Anything using it stops working at once.`)) void run(toast, (tok) => api.admin.revokeToken(tok, t.id), 'Token revoked').then(() => reload())
-                }}><IconTrash size={15} /></button></td>
+                <td><ConfirmButton className="icon-btn icon-danger" ariaLabel={`Revoke ${t.name}`} label={<IconTrash size={15} />}
+                                   message={`Revoke "${t.name}"? Anything using it stops working at once.`} confirm="Yes, revoke"
+                                   onConfirm={() => run(toast, (tok) => api.admin.revokeToken(tok, t.id), 'Token revoked').then(() => reload())} /></td>
               </tr>
             ))}</tbody>
           </table>

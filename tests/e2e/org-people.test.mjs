@@ -74,8 +74,9 @@ test('group on invite, then removal lists the passwords to change until they are
 
     // Remove Bob: the password he could see is listed to change.
     await s.manage(alice, 'Acme', 'Members')
-    alice.once('dialog', (d) => d.accept())
     await alice.getByRole('button', { name: 'Remove Bob' }).click()
+
+    await alice.getByRole('button', { name: 'Yes, remove Bob' }).click()
     await alice.waitForSelector('text=1 password they could see is listed in Password health', { state: 'attached' })
     await s.menu(alice, 'Vault')
     await alice.getByRole('button', { name: /^Password health/ }).click()
@@ -109,8 +110,9 @@ test('admin panel: offboard an account, send an invitation again, brand the serv
     await owner.locator('.sidebar .side-item', { hasText: 'Users' }).click()
     // Each account opens in a side panel that holds its actions.
     await owner.getByRole('button', { name: 'Open dee@example.test' }).click()
-    owner.once('dialog', (d) => d.accept())
     await owner.getByRole('button', { name: /^Offboard/ }).click()
+
+    await owner.getByRole('button', { name: 'Yes, offboard' }).click()
     await owner.waitForSelector('text=Offboarded: disabled, signed out', { state: 'attached' })
     await owner.waitForSelector('.drawer button:has-text("Enable")')
     await owner.keyboard.press('Escape')

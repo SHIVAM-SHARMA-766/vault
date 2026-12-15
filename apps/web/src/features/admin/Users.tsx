@@ -8,7 +8,7 @@ import { type AdminUser, type AdminUserDetail, type AdminUserPage, type AdminUse
 import { download } from '../../lib/download.js'
 import * as session from '../../lib/session.js'
 import { IconDownload, IconRefresh, IconSearch, IconUser, IconX } from '../../ui/icons.js'
-import { useToast } from '../../ui/kit.js'
+import { ConfirmButton, useToast } from '../../ui/kit.js'
 import { day } from '../../lib/format.js'
 import { Link, href } from '../../lib/router.js'
 import { EmptyState, ErrorBox, ROLE_HELP, ROLE_LABELS, Section, ago, run, when } from './common.js'
@@ -66,7 +66,6 @@ export function Users({ selfId, canWrite, canRoles }: { selfId: string; canWrite
 
   async function bulk(action: 'disable' | 'enable' | 'signout' | 'reset-2fa', verb: string) {
     const ids = [...selected]
-    if ((action === 'disable' || action === 'reset-2fa') && !window.confirm(`${verb} ${ids.length} account(s)? It is recorded in the audit log.`)) return
     try {
       const res = await api.admin.bulkUsers(await session.token(), action, ids)
       const failed = res.results.filter((r) => !r.ok)
@@ -133,10 +132,10 @@ export function Users({ selfId, canWrite, canRoles }: { selfId: string; canWrite
       {canWrite && selected.size > 0 ? (
         <div className="bulk-bar" role="region" aria-label="Selected accounts">
           <strong>{selected.size} selected</strong>
-          <button className="btn btn-secondary btn-sm" onClick={() => void bulk('disable', 'Disable')}>Disable</button>
+          <ConfirmButton label="Disable" message={`Disable ${selected.size} account(s)? It is recorded in the audit log.`} confirm="Yes, disable" onConfirm={() => bulk('disable', 'Disable')} />
           <button className="btn btn-secondary btn-sm" onClick={() => void bulk('enable', 'Enable')}>Enable</button>
           <button className="btn btn-secondary btn-sm" onClick={() => void bulk('signout', 'Sign out everywhere')}>Sign out everywhere</button>
-          <button className="btn btn-secondary btn-sm" onClick={() => void bulk('reset-2fa', 'Reset two-factor for')}>Reset two-factor</button>
+          <ConfirmButton label="Reset two-factor" message={`Reset two-factor for ${selected.size} account(s)? It is recorded in the audit log.`} confirm="Yes, reset" onConfirm={() => bulk('reset-2fa', 'Reset two-factor for')} />
           <button className="link" onClick={() => setSelected(new Set())}>Clear</button>
         </div>
       ) : null}
@@ -300,20 +299,20 @@ function UserPanel({ id, selfId, canWrite, canRoles, onClose, onChanged }: {
               <h3>Actions</h3>
               <div className="action-list">
                 <button className="btn btn-secondary btn-sm" disabled={d.sessions.length === 0} onClick={() => void act((t) => api.admin.revokeSessions(t, id), 'Sessions revoked')}>Sign out everywhere</button>
-                {touchable && u.twoFactor ? <button className="btn btn-secondary btn-sm" onClick={() => {
-                  if (window.confirm(`Turn off two-factor sign-in for ${name}? Use this only for someone who has lost both their phone and their recovery codes. It is recorded in the audit log.`)) void act((t) => api.admin.resetTwoFactor(t, id), 'Two-factor sign-in reset')
-                }}>Reset two-factor sign-in</button> : null}
-                {touchable ? <button className="btn btn-secondary btn-sm" onClick={() => {
-                  if (window.confirm(`Clear the account password of ${name}? They then sign in once with their master password and choose a new one. Use this when they forgot it and this server sends no email. It is recorded in the audit log.`)) void act((t) => api.admin.resetAccountPassword(t, id), 'Account password cleared')
-                }}>Reset account password</button> : null}
+                {touchable && u.twoFactor ? <ConfirmButton label="Reset two-factor sign-in" confirm="Yes, turn it off"
+                  message={`Turn off two-factor sign-in for ${name}? Use this only for someone who has lost both their phone and their recovery codes. It is recorded in the audit log.`}
+                  onConfirm={() => act((t) => api.admin.resetTwoFactor(t, id), 'Two-factor sign-in reset')} /> : null}
+                {touchable ? <ConfirmButton label="Reset account password" confirm="Yes, clear it"
+                  message={`Clear the account password of ${name}? They then sign in once with their master password and choose a new one. Use this when they forgot it and this server sends no email. It is recorded in the audit log.`}
+                  onConfirm={() => act((t) => api.admin.resetAccountPassword(t, id), 'Account password cleared')} /> : null}
               </div>
               {touchable ? <>
                 <h3 className="danger-title">Danger zone</h3>
                 <div className="action-list">
                   <button className="btn btn-secondary btn-sm" onClick={() => void act((t) => api.admin.setDisabled(t, id, !u.disabled), u.disabled ? 'Account enabled' : 'Account disabled')}>{u.disabled ? 'Enable' : 'Disable'}</button>
-                  {!u.disabled ? <button className="btn btn-secondary btn-sm" aria-label={`Offboard ${name}`} onClick={() => {
-                    if (window.confirm(`Offboard ${name}? They are disabled, signed out everywhere, and removed from every organization. Shared passwords they could see are listed for their colleagues to change.`)) void act((t) => api.admin.offboard(t, id), 'Offboarded: disabled, signed out, removed from organizations')
-                  }}>Offboard</button> : null}
+                  {!u.disabled ? <ConfirmButton label="Offboard" ariaLabel={`Offboard ${name}`} confirm="Yes, offboard"
+                    message={`Offboard ${name}? They are disabled, signed out everywhere, and removed from every organization. Shared passwords they could see are listed for their colleagues to change.`}
+                    onConfirm={() => act((t) => api.admin.offboard(t, id), 'Offboarded: disabled, signed out, removed from organizations')} /> : null}
                   <button className="btn btn-danger btn-sm" onClick={() => { setDeleting(true); setConfirmText('') }}>Delete account</button>
                 </div>
               </> : null}

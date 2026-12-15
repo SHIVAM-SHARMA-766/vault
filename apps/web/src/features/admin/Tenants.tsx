@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { type AdminTenant, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { IconX } from '../../ui/icons.js'
-import { CopyButton, useToast } from '../../ui/kit.js'
+import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { ErrorBox, run, when } from './common.js'
 
 export function TenantPanel({ id, canWrite, onClose, onChanged }: { id: string; canWrite: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
@@ -75,7 +75,8 @@ export function TenantPanel({ id, canWrite, onClose, onChanged }: { id: string; 
                     {canWrite ? (
                       <div className="action-list">
                         {!d.verifiedAt ? <button className="btn btn-secondary btn-sm" onClick={() => void act((tok) => api.admin.verifyDomain(tok, id, d.domain), `${d.domain} is verified`)}>Verify</button> : null}
-                        <button className="btn btn-secondary btn-sm" onClick={() => { if (window.confirm(`Let ${d.domain} go? Sign-ups at it will need approval again.`)) void act((tok) => api.admin.releaseDomain(tok, id, d.domain), `${d.domain} released`) }}>Remove</button>
+                        <ConfirmButton label="Remove" message={`Let ${d.domain} go? Sign-ups at it will need approval again.`} confirm={`Yes, remove ${d.domain}`}
+                                       onConfirm={() => act((tok) => api.admin.releaseDomain(tok, id, d.domain), `${d.domain} released`)} />
                       </div>
                     ) : null}
                   </li>
@@ -98,11 +99,11 @@ export function TenantPanel({ id, canWrite, onClose, onChanged }: { id: string; 
             {canWrite ? <>
               <h3 className="danger-title">Danger zone</h3>
               <div className="action-list">
-                <button className={`btn btn-sm ${t.suspended ? 'btn-secondary' : 'btn-danger'}`} onClick={() => {
-                  if (t.suspended || window.confirm(`Suspend ${t.hint || 'this company'}? Its members keep their own vaults but cannot open the company's collections, and it takes no one new, until you resume it. The other owners and admins are told.`)) {
-                    void act((tok) => api.admin.updateTenant(tok, id, { suspended: !t.suspended }), t.suspended ? 'Company resumed' : 'Company suspended')
-                  }
-                }}>{t.suspended ? 'Resume company' : 'Suspend company'}</button>
+                {t.suspended
+                  ? <button className="btn btn-sm btn-secondary" onClick={() => void act((tok) => api.admin.updateTenant(tok, id, { suspended: false }), 'Company resumed')}>Resume company</button>
+                  : <ConfirmButton className="btn btn-sm btn-danger" label="Suspend company" confirm="Yes, suspend"
+                                   message={`Suspend ${t.hint || 'this company'}? Its members keep their own vaults but cannot open the company's collections, and it takes no one new, until you resume it. The other owners and admins are told.`}
+                                   onConfirm={() => act((tok) => api.admin.updateTenant(tok, id, { suspended: true }), 'Company suspended')} />}
               </div>
             </> : null}
           </div>

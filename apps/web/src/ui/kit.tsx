@@ -304,3 +304,34 @@ export function Monogram({ name, url, size = 'md' }: { name: string; url?: strin
     </span>
   )
 }
+
+/** A button whose action is confirmed where it stands, not in a browser
+ *  pop-up: pressed once, it is replaced by the question, Cancel and the
+ *  action in words ("Yes, remove"). Escape or Cancel puts the button back. */
+export function ConfirmButton({ label, message, confirm, onConfirm, className = 'btn btn-secondary btn-sm', danger = true, disabled = false, ariaLabel }: {
+  label: ReactNode
+  message: string
+  /** The words on the confirming button, e.g. "Yes, remove Bob". */
+  confirm: string
+  onConfirm: () => void | Promise<unknown>
+  className?: string
+  danger?: boolean
+  disabled?: boolean
+  ariaLabel?: string
+}) {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  if (!asking) return <button type="button" className={className} disabled={disabled} aria-label={ariaLabel} onClick={() => setAsking(true)}>{label}</button>
+  return (
+    <span className="inline-confirm" role="group" aria-label={message} onKeyDown={(e) => { if (e.key === 'Escape') setAsking(false) }}>
+      <span className="inline-confirm-text">{message}</span>
+      <span className="inline-confirm-actions">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAsking(false)}>Cancel</button>
+        <button type="button" autoFocus className={`btn btn-sm ${danger ? 'btn-danger' : 'btn-primary'}`} disabled={busy}
+                onClick={async () => { setBusy(true); try { await onConfirm() } finally { setBusy(false); setAsking(false) } }}>
+          {busy ? <span className="spinner" /> : null}{confirm}
+        </button>
+      </span>
+    </span>
+  )
+}

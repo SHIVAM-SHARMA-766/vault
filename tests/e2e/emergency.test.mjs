@@ -38,8 +38,9 @@ test('a trusted contact requests access, is approved, and reads the vault read-o
     await asha.waitForSelector('text=Ravi can now request access')
 
     await ravi.reload(); await s.unlock(ravi, 'ravi@example.test'); await s.settings(ravi, 'Emergency access')
-    ravi.once('dialog', (d) => d.accept())
     await ravi.getByRole('button', { name: 'Request access' }).click()
+
+    await ravi.getByRole('button', { name: 'Yes, request it' }).click()
     await ravi.waitForSelector('text=unless they reject it')
 
     await asha.reload(); await s.unlock(asha, 'asha@example.test'); await s.settings(asha, 'Emergency access')
