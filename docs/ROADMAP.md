@@ -506,6 +506,18 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] E6 The first-run setup wizard is a page. *Built: it takes Overview's place until it is
   finished or left for later, says so when the settings cannot be loaded, and offers to try again.*
 
+**Second pass** (98 screens: server owner, company owner and member, desktop and phone)
+- [x] P1 Phone: the section strip brings the open page into view, the vault's search has a row
+  of its own so the top bar fits beside the workspace switch, and nothing scrolls sideways.
+  *Built: Service desk, Invitations, Tenants and reports stack like the Audit log; each
+  permission in the Roles table is named above its ticks; account addresses wrap, not cut off.*
+- [ ] P2 One heading style: server pages use a smaller title than organization pages; New group
+  and New collection carry the list's title instead of their own; the vault page has no main heading.
+- [ ] P3 Inviting has a page of its own, for an organization's People, server Invitations and
+  Emergency access; the list comes first. New permission set sits at the top like New group.
+- [ ] P4 An organization with no passwords is scored 100 of 100; say there is nothing to check yet.
+- [ ] P5 Touch targets: search boxes, breadcrumbs and number fields are too short for a finger.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its
