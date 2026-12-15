@@ -233,16 +233,17 @@ export function Website({ canWrite, canPublish }: { canWrite: boolean; canPublis
             const bad = Object.keys(errors).some((p) => p.startsWith(`${s.id}.`))
             return (
               <button key={s.id} className={`side-item ${view.kind === 'section' && view.id === s.id ? 'side-active' : ''}`}
+                      aria-current={view.kind === 'section' && view.id === s.id ? 'page' : undefined}
                       onClick={() => setView({ kind: 'section', id: s.id })}>
                 <span>{s.label}</span>{bad ? <span className="dot dot-warn" /> : null}
               </button>
             )
           })}
           <span className="site-nav-heading">Library</span>
-          <button className={`side-item ${view.kind === 'images' ? 'side-active' : ''}`} onClick={() => setView({ kind: 'images' })}>
+          <button className={`side-item ${view.kind === 'images' ? 'side-active' : ''}`} aria-current={view.kind === 'images' ? 'page' : undefined} onClick={() => setView({ kind: 'images' })}>
             <IconImage size={15} /><span>Images</span><span className="side-count">{state.media.length}</span>
           </button>
-          <button className={`side-item ${view.kind === 'history' ? 'side-active' : ''}`} onClick={() => setView({ kind: 'history' })}>
+          <button className={`side-item ${view.kind === 'history' ? 'side-active' : ''}`} aria-current={view.kind === 'history' ? 'page' : undefined} onClick={() => setView({ kind: 'history' })}>
             <IconNote size={15} /><span>History</span><span className="side-count">{state.versions.length}</span>
           </button>
         </nav>

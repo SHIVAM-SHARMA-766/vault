@@ -51,8 +51,7 @@ export function TeamHealth({ org, teams }: { org: OrgView; teams: Teams }) {
 
   return (
     <section className="settings-card org-card team-health" aria-label={org.name}>
-      <div className="settings-card-head"><IconPulse size={18} /><h2>{org.name}</h2>
-        <span className="muted small">{report.checked} password{report.checked === 1 ? '' : 's'} in {managed.length} collection{managed.length === 1 ? '' : 's'} you manage</span></div>
+      <div className="settings-card-head"><IconPulse size={18} /><h2>{managed.length === 0 ? 'No collections to check' : <>{report.checked} password{report.checked === 1 ? '' : 's'} in {managed.length} collection{managed.length === 1 ? '' : 's'} you manage</>}</h2></div>
 
       {managed.length === 0 ? <p className="muted small">You manage no collections here, so there is nothing to check.</p> : (
         <>
@@ -96,7 +95,7 @@ export function TeamHealth({ org, teams }: { org: OrgView; teams: Teams }) {
 
           {flagged.length ? (
             <>
-              <h3 className="small-head">{filter === 'all' ? 'Items to fix' : ISSUES.find((x) => x.issue === filter)!.label}</h3>
+              <h3 className="small-head">{filter === 'all' ? (report.failing ? 'Items to fix' : 'Suggestions') : ISSUES.find((x) => x.issue === filter)!.label}</h3>
               <ul className="device-list">
                 {flagged.map((e) => (
                   <li key={e.id} className="device-row health-item">

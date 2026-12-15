@@ -15,6 +15,7 @@ import { describeSize, saveAttachment } from '../../lib/attachments.js'
 import type { Decrypted, Folder, Version } from './model.js'
 import { day, when } from '../../lib/format.js'
 import { t } from '../../lib/i18n.js'
+import { usePhone } from '../../ui/usePhone.js'
 
 export interface SharedInfo { where: string; permission: 'view' | 'edit' | 'manage'; hidePasswords: boolean; canExport?: boolean; sensitive?: boolean; onSensitive?: (v: boolean) => Promise<void> }
 
@@ -56,6 +57,7 @@ export function EntryDetail({ entry, folders, related = [], onOpenItem, vaultNam
   async function quickCopy(value: string, label: string) {
     try { await copySecret(value); toast(`${label} copied`); if (shared) onAudit?.('copy') } catch { toast('Could not copy.', 'error') }
   }
+  const phone = usePhone()
   const [confirming, setConfirming] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -109,7 +111,7 @@ export function EntryDetail({ entry, folders, related = [], onOpenItem, vaultNam
       <header className="detail-head">
         <Monogram name={entry.name} url={entry.url} size="lg" />
         <div>
-          <h2>{entry.name || 'Untitled'}</h2>
+          <h2 aria-level={phone ? 1 : 2}>{entry.name || 'Untitled'}</h2>
           {siteHost(entry.url) ? <p className="detail-host">{siteHost(entry.url)}</p> : null}
           <div className="detail-meta">
             <span className="badge"><info.Icon size={13} />{t(info.label)}</span>

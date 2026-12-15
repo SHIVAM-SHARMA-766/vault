@@ -147,7 +147,7 @@ export function AccountSignIn({ forAdmin, sso, ssoError, onSsoCancel, onForgot, 
   return (
     <form onSubmit={(e) => void submit(e)}>
       <span className="step">{t('Step 1 of 2')}</span>
-      <h2 className="auth-title">{forAdmin ? 'Sign in to the admin console' : t('Sign in to your account')}</h2>
+      <h1 className="auth-title">{forAdmin ? 'Sign in to the admin console' : t('Sign in to your account')}</h1>
       <p className="auth-sub">{t('Your email and account password, then your master password opens the vault in this browser.')}</p>
 
       {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
@@ -274,7 +274,7 @@ export function MasterUnlock({ account, forAdmin, onRecover }: { account: Accoun
   return (
     <form onSubmit={(e) => void submit(e)}>
       <span className="step">{t('Step 2 of 2')}</span>
-      <h2 className="auth-title">{forAdmin ? 'Unlock to manage' : t('Unlock your vault')}</h2>
+      <h1 className="auth-title">{forAdmin ? 'Unlock to manage' : t('Unlock your vault')}</h1>
       <p className="auth-sub account-line">{t('Signed in as')} <strong>{account.email}</strong> · <button type="button" className="link" onClick={() => void signOutAccount()}>{t('Not you? Sign out')}</button></p>
       <div className="field">
         <label htmlFor="password">{t('Master password')}</label>
@@ -324,7 +324,7 @@ export function SetAccountPassword({ state, masterPassword, onDone }: { state: s
   }
   return (
     <form onSubmit={(e) => void submit(e)}>
-      <h2 className="auth-title">{t('Choose an account password')}</h2>
+      <h1 className="auth-title">{t('Choose an account password')}</h1>
       <p className="auth-sub">From now on you sign in with your email and this password (and two-factor, if it is on), then unlock with your master password. It must be different from the master password. If you forget it, it can be reset by email; your master password cannot.</p>
       <div className="field"><label htmlFor="new-account">{t('Account password')}</label><PasswordInput id="new-account" autoComplete="new-password" required autoFocus value={pw} onChange={setPw} /></div>
       <div className="field"><label htmlFor="new-account-confirm">{t('Confirm account password')}</label><PasswordInput id="new-account-confirm" autoComplete="new-password" required value={confirm} onChange={setConfirm} /></div>
@@ -344,7 +344,7 @@ export function ForgotAccountPassword({ onBack }: { onBack: () => void }) {
   if (done) {
     return (
       <div>
-        <h2 className="auth-title">{t('Check your email')}</h2>
+        <h1 className="auth-title">{t('Check your email')}</h1>
         <p className="auth-sub">{done.mail ? `If ${email} has an account here, a link to reset its account password is on its way. It works once, for 30 minutes.`
           : 'This server does not send email. Ask the person who runs it to reset your account password; you then sign in once with your master password and choose a new one.'}</p>
         <button type="button" className="btn btn-secondary btn-block" onClick={onBack}>{t('Back to sign in')}</button>
@@ -354,7 +354,7 @@ export function ForgotAccountPassword({ onBack }: { onBack: () => void }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); setBusy(true); setError(''); void api.account.forgot(email).then((r) => setDone({ mail: r.mail })).catch((err: unknown) => setError(rateLimited(err) ?? (err instanceof Error ? err.message : 'Something went wrong.'))).finally(() => setBusy(false)) }}>
       <button type="button" className="back-link" onClick={onBack}><IconArrowLeft size={16} />{t('Back to sign in')}</button>
-      <h2 className="auth-title">{t('Reset your account password')}</h2>
+      <h1 className="auth-title">{t('Reset your account password')}</h1>
       <p className="auth-sub">We will email a link. This resets only the account password; your vault still needs your master password, which nobody can reset.</p>
       <div className="field"><label htmlFor="forgot-email">{t('Email')}</label><input id="forgot-email" type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></div>
       {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
@@ -386,7 +386,7 @@ export function ResetAccountPassword({ email, code, onDone }: { email: string; c
   if (done) {
     return (
       <div>
-        <h2 className="auth-title">{t('Account password changed')}</h2>
+        <h1 className="auth-title">{t('Account password changed')}</h1>
         <p className="auth-sub">Every device was signed out. Sign in with the new account password, then your master password.</p>
         <button type="button" className="btn btn-primary btn-block" onClick={onDone}>{t('Sign in')}</button>
       </div>
@@ -394,7 +394,7 @@ export function ResetAccountPassword({ email, code, onDone }: { email: string; c
   }
   return (
     <form onSubmit={(e) => void submit(e)}>
-      <h2 className="auth-title">{t('New account password')}</h2>
+      <h1 className="auth-title">{t('New account password')}</h1>
       <p className="auth-sub">For <strong>{email}</strong>. Different from your master password.</p>
       <div className="field"><label htmlFor="reset-account">{t('Account password')}</label><PasswordInput id="reset-account" autoComplete="new-password" required autoFocus value={pw} onChange={setPw} /></div>
       <div className="field"><label htmlFor="reset-account-confirm">{t('Confirm account password')}</label><PasswordInput id="reset-account-confirm" autoComplete="new-password" required value={confirm} onChange={setConfirm} /></div>

@@ -92,7 +92,7 @@ function OtherWays({ onBack, onLegacy, onRecover, onInvite, onHelp, onRequestAcc
   return (
     <div>
       <button type="button" className="back-link" onClick={onBack}><IconArrowLeft size={16} />{t('Back to sign in')}</button>
-      <h2 className="auth-title">{t('Other ways to sign in')}</h2>
+      <h1 className="auth-title">{t('Other ways to sign in')}</h1>
       <p className="auth-sub">{t('Choose how you want to get in.')}</p>
       {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
       <div className="auth-options">

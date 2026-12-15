@@ -124,7 +124,7 @@ export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: 
     return (
       <form onSubmit={setPassword}>
         <span className="step">Step 2 of 2</span>
-        <h2 className="auth-title">Choose a new master password</h2>
+        <h1 className="auth-title">Choose a new master password</h1>
         <p className="auth-sub">Your vault is open in this browser. Set the password you will use from now on — every other device has been signed out.</p>
         <div className="field">
           <label htmlFor="rc-new">New master password</label>
@@ -148,7 +148,7 @@ export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: 
     <form onSubmit={useKey}>
       <button type="button" className="back-link" onClick={onCancel}><IconArrowLeft size={16} />Back to sign in</button>
       <span className="step">Step 1 of 2</span>
-      <h2 className="auth-title">Use your recovery key</h2>
+      <h1 className="auth-title">Use your recovery key</h1>
       <p className="auth-sub">The key you saved when you created your vault. It opens the vault here, then you choose a new master password.</p>
       <div className="field">
         <label htmlFor="rc-email">Email</label>

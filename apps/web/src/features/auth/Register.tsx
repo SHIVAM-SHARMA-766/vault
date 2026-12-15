@@ -130,7 +130,7 @@ export function Register({ onDone, onCancel, setupCode = '', inviteCode: invited
     return (
       <div>
         <span className="step">Step 2 of 2</span>
-        <h2 className="auth-title">Save your recovery key</h2>
+        <h1 className="auth-title">Save your recovery key</h1>
         <p className="auth-sub">
           This is the only way back into your vault if you forget the master password. It is
           shown once, it was never sent to the server, and nobody can reissue it.
@@ -158,7 +158,7 @@ export function Register({ onDone, onCancel, setupCode = '', inviteCode: invited
     <form onSubmit={submit}>
       <button type="button" className="back-link" onClick={onCancel}><IconArrowLeft size={16} />Back to sign in</button>
       <span className="step">Step 1 of 2</span>
-      <h2 className="auth-title">{owner ? 'Create the owner account' : 'Create your vault'}</h2>
+      <h1 className="auth-title">{owner ? 'Create the owner account' : 'Create your vault'}</h1>
       <p className="auth-sub">
         {owner ? 'This is a new Vault server. The account you create now owns it: you can invite people and manage the server from the admin panel. ' : ''}
         There is no password reset. The server cannot read your vault, so it cannot help you

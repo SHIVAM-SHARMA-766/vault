@@ -59,7 +59,7 @@ export function AccountSignup() {
   if (!sent) {
     return (
       <form onSubmit={(e) => void send(e)}>
-        <h2 className="auth-title">{t('Create your account')}</h2>
+        <h1 className="auth-title">{t('Create your account')}</h1>
         <p className="auth-sub">{t('Your email is your username. We send a code to it to check it is yours; your vault comes next.')}</p>
         <SocialSignup />
         <div className="field"><label htmlFor="su-email">{t('Email')}</label><input id="su-email" type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></div>
@@ -71,7 +71,7 @@ export function AccountSignup() {
   return (
     <form onSubmit={(e) => void create(e)}>
       <button type="button" className="back-link" onClick={() => { setSent(false); setCode('') }}><IconArrowLeft size={16} />{t('Use another address')}</button>
-      <h2 className="auth-title">{t('Check your email')}</h2>
+      <h1 className="auth-title">{t('Check your email')}</h1>
       <p className="auth-sub">We sent a 6-digit code to <strong>{email}</strong>. It works for 10 minutes. (Already have an account with this address? The email says so instead.)</p>
       <div className="field"><label htmlFor="su-code">{t('Code')}</label><input id="su-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></div>
       <div className="field"><label htmlFor="su-pw">{t('Account password')}</label><PasswordInput id="su-pw" autoComplete="new-password" required value={pw} onChange={setPw} />
@@ -149,7 +149,7 @@ export function VaultGate({ account }: { account: AccountSession }) {
   return (
     <div>
       <span className="step">{t('Your account is ready')}</span>
-      <h2 className="auth-title">{t('Ask for a vault')}</h2>
+      <h1 className="auth-title">{t('Ask for a vault')}</h1>
       {head}
       {status.requested ? (
         <p className="alert alert-ok"><IconCheck size={16} /><span>Your request was sent. When it is approved you get an email, and signing in here lets you create your vault.</span></p>
@@ -210,7 +210,7 @@ function CreateVault({ account, withCode, onBack, head, approved }: { account: A
   if (done) {
     return (
       <div>
-        <h2 className="auth-title">{t('Save your recovery key')}</h2>
+        <h1 className="auth-title">{t('Save your recovery key')}</h1>
         <p className="auth-sub">The only way back into your vault if you forget the master password. It is shown once, it was never sent to the server, and nobody can reissue it.</p>
         <div className="recovery-key"><code>{done.recoveryKey}</code><CopyButton value={done.recoveryKey} label="Recovery key" /></div>
         <Check checked={ack} onChange={setAck}>I have stored the recovery key somewhere safe, off this device.</Check>
@@ -222,7 +222,7 @@ function CreateVault({ account, withCode, onBack, head, approved }: { account: A
     <form onSubmit={(e) => void submit(e)}>
       {onBack ? <button type="button" className="back-link" onClick={onBack}><IconArrowLeft size={16} />{t('Back')}</button> : null}
       <span className="step">{t('Step 2 of 2')}</span>
-      <h2 className="auth-title">{t('Create your vault')}</h2>
+      <h1 className="auth-title">{t('Create your vault')}</h1>
       {head}
       {approved ? <p className="alert alert-ok"><IconCheck size={16} /><span>Your request was approved.</span></p> : null}
       <p className="auth-sub">Choose a master password. It opens your vault in this browser, it is different from your account password, and nobody can reset it.</p>

@@ -310,11 +310,11 @@ function ProfileCard({ canWrite }: { canWrite: boolean }) {
       </div>
       <div className="grid-2">
         <div className="field">
-          <span className="field-label" id="pf-accent">Accent colour</span>
+          <span className="field-label" id="pf-accent">Accent color</span>
           <div className="accent-swatches" role="radiogroup" aria-labelledby="pf-accent">
-            {ACCENT_CHOICES.map(([key, colour, name]) => (
+            {ACCENT_CHOICES.map(([key, color, name]) => (
               <button key={key || 'default'} type="button" role="radio" aria-checked={form.accent === key} aria-label={name} title={name} disabled={!canWrite}
-                      className="accent-swatch" style={{ background: colour }}
+                      className="accent-swatch" style={{ background: color }}
                       onClick={() => { setForm({ ...form, accent: key }); applyBranding({ accent: key }) }} />
             ))}
           </div>
@@ -594,17 +594,15 @@ function Invites({ canWrite, canRoles, item, go }: { canWrite: boolean; canRoles
                   <td data-label="Created">{when(i.createdAt)}</td>
                   <td data-label="Expires">{i.status === 'used' ? `Used ${when(i.usedAt)}` : when(i.expiresAt)}</td>
                   <td data-label="Status"><span className={`pill ${i.status === 'active' ? 'pill-ok' : i.status === 'used' ? 'pill-accent' : ''}`}>{i.status}</span></td>
-                  <td className="stack-actions">
-                    {i.status !== 'used' && canWrite && (canRoles || (i.role ?? 'user') === 'user') ? (
+                  <td className="stack-actions">{i.status !== 'used' && canWrite ? <div className="row-actions">
+                    {canRoles || (i.role ?? 'user') === 'user' ? (
                       <button className="btn btn-ghost btn-sm" aria-label={`Send the invitation for ${i.label} again`} onClick={() => setResending({ invite: i, email: '' })}>Send again</button>
                     ) : null}
-                    {i.status !== 'used' && canWrite ? (
-                      <button className="icon-btn icon-danger" title="Revoke" aria-label="Revoke invitation"
-                              onClick={async () => { if (await run(toast, (t) => api.admin.deleteInvite(t, i.id), 'Invitation revoked')) await reload() }}>
-                        <IconTrash size={15} />
-                      </button>
-                    ) : null}
-                  </td>
+                    <button className="icon-btn icon-danger" title="Revoke" aria-label="Revoke invitation"
+                            onClick={async () => { if (await run(toast, (t) => api.admin.deleteInvite(t, i.id), 'Invitation revoked')) await reload() }}>
+                      <IconTrash size={15} />
+                    </button>
+                  </div> : null}</td>
                 </tr>
                 {resending?.invite.id === i.id ? (
                   <tr className="row-form"><td colSpan={6}>
