@@ -496,8 +496,12 @@ project can do now. One item at a time, each finished in detail before the next.
   that open from a button rather than sitting open at the bottom. *Built: New request and New organization each
   have a page of their own, opened from a button beside the title; an empty list says what it is
   for and carries the button. Nobody is offered an organization they may not create.*
-- [ ] E4 No dialogs over the page: deleting an account and sending an invitation again still open
-  one; they become steps on the page like every other confirmation.
+- [x] E4 Admin console actions happen on the page, not in a dialog over it. *Built: deleting an account, sending an invitation
+  again, publishing the website and an organization's recovery key are steps on the page. The
+  master password asked before a sensitive change stays in front on purpose: it can interrupt any
+  page, and nothing else should happen until it is answered.*
+- [ ] E5 The same in the vault: naming and deleting folders and vaults, and
+  sharing by link. Then the first-run setup wizard, the last dialog of the admin console.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

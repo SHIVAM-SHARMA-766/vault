@@ -201,11 +201,26 @@ export function Website({ canWrite, canPublish }: { canWrite: boolean; canPublis
             </>
           ) : null}
           {canPublish ? (
-            <button className="btn btn-primary btn-sm" onClick={() => setPublishing(true)} disabled={!hasDraft || errorCount > 0 || busy !== ''}>Publish</button>
+            <button className="btn btn-primary btn-sm" onClick={() => setPublishing(true)} disabled={publishing || !hasDraft || errorCount > 0 || busy !== ''}>Publish</button>
           ) : null}
         </div>
       </div>
 
+      {publishing ? (
+        <form className="step-form step-accent" aria-labelledby="pub-title" onSubmit={(e) => { e.preventDefault(); void publish() }}
+              onKeyDown={(e) => { if (e.key === 'Escape') setPublishing(false) }}>
+          <h2 id="pub-title">Publish to the live site?</h2>
+          <p className="muted small">Visitors see the change immediately. The current version stays in History and can be put back in one click.</p>
+          <label htmlFor="pub-note" className="field-label">What changed (optional)</label>
+          <input id="pub-note" autoFocus maxLength={140} placeholder="e.g. New homepage headline" value={note} onChange={(e) => setNote(e.target.value)} />
+          <div className="confirm-actions">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPublishing(false)}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== '' || !hasDraft || errorCount > 0}>
+              {busy === 'publish' ? <><span className="spinner" />Publishing…</> : 'Publish now'}
+            </button>
+          </div>
+        </form>
+      ) : null}
       {!canWrite ? <p className="alert alert-warn"><IconAlert size={16} /><span>You can look, but not change anything. Your role is read-only.</span></p> : null}
       {errorCount > 0 ? (
         <p className="alert alert-error"><IconAlert size={16} /><span>{errorCount} field(s) need attention before this can be saved or published. They are marked below.</span></p>
@@ -257,23 +272,6 @@ export function Website({ canWrite, canPublish }: { canWrite: boolean; canPublis
           )}
         </div>
       </div>
-
-      {publishing ? (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pub-title">
-          <div className="modal">
-            <h2 id="pub-title">Publish to the live site?</h2>
-            <p className="muted">Visitors see the change immediately. The current version stays in History and can be put back in one click.</p>
-            <label htmlFor="pub-note" className="field-label">What changed (optional)</label>
-            <input id="pub-note" maxLength={140} placeholder="e.g. New homepage headline" value={note} onChange={(e) => setNote(e.target.value)} />
-            <div className="modal-actions">
-              <button className="btn btn-secondary" onClick={() => setPublishing(false)}>Cancel</button>
-              <button className="btn btn-primary" onClick={() => void publish()} disabled={busy !== ''}>
-                {busy === 'publish' ? <><span className="spinner" />Publishing…</> : 'Publish now'}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </section>
   )
 }
