@@ -80,9 +80,9 @@ export function ServerSection({ state, tab, onGo }: { state: session.Unlocked; t
   return (
     <>
       {tab === 'overview' && perms.has('overview.read') ? <Overview onGo={onGo} canWrite={perms.has('settings.write')} /> : null}
-      {tab === 'desk' && perms.has('desk.read') ? <Desk selfId={state.userId} canWrite={perms.has('desk.write')} canApprove={perms.has('invites.write')} canReset={perms.has('users.write')} /> : null}
+      {tab === 'desk' && perms.has('desk.read') ? <Desk selfId={state.userId} canWrite={perms.has('desk.write')} canApprove={perms.has('invites.write')} canReset={perms.has('users.write')} canRoles={perms.has('roles.write')} /> : null}
       {tab === 'website' && perms.has('site.read') ? <Website canWrite={perms.has('site.write')} canPublish={perms.has('site.publish')} /> : null}
-      {tab === 'users' && perms.has('users.read') ? <Users selfId={state.userId} canWrite={perms.has('users.write')} canRoles={perms.has('roles.write')} /> : null}
+      {tab === 'users' && perms.has('users.read') ? <Users selfId={state.userId} selfRole={state.role ?? 'user'} canWrite={perms.has('users.write')} canRoles={perms.has('roles.write')} /> : null}
       {tab === 'roles' && perms.has('users.read') ? <Roles onGo={() => onGo('users')} /> : null}
       {tab === 'orgs' && perms.has('users.read') ? <AdminOrgs canWrite={perms.has('users.write')} canInvite={perms.has('invites.write')} /> : null}
       {tab === 'invites' && perms.has('invites.read') ? <Invites canWrite={perms.has('invites.write')} canRoles={perms.has('roles.write')} /> : null}
@@ -129,7 +129,7 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
             {features.invitations ? <Stat label="Open invitations" value={data.activeInvites} note="unused and unexpired" onClick={() => onGo('invites')} /> : null}
             {features.serviceDesk ? <Stat label="Open tickets" value={data.openTickets} note="in the service desk" onClick={() => onGo('desk')} /> : null}
           </div>
-          <SetupChecklist data={data} onGo={onGo} onWizard={canWrite ? () => setWizard(true) : undefined} />
+          {canWrite ? <SetupChecklist data={data} onGo={onGo} onWizard={() => setWizard(true)} /> : null}
           {features.invitations ? <NeedsAttention onGo={onGo} /> : null}
           {wizard ? <SetupWizard data={data} onClose={() => { setWizard(false); setEpoch((n) => n + 1); void reload() }} onInvite={() => onGo('invites')} /> : null}
 
@@ -193,7 +193,7 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
 
 /** What a new server still needs, from what the server can see. Gone once
  *  everything is done. */
-function SetupChecklist({ data, onGo, onWizard }: { data: AdminOverview; onGo: (t: Tab) => void; onWizard?: (() => void) | undefined }) {
+function SetupChecklist({ data, onGo, onWizard }: { data: AdminOverview; onGo: (t: Tab) => void; onWizard: () => void }) {
   const [extra, setExtra] = useState<{ profile: boolean; twoFactor: boolean } | null>(null)
   const { features } = useEdition()
   useEffect(() => {
@@ -223,7 +223,7 @@ function SetupChecklist({ data, onGo, onWizard }: { data: AdminOverview; onGo: (
   return (
     <section className="admin-card admin-checklist" aria-labelledby="setup-title">
       <div className="admin-card-head"><span className="dot dot-warn" /><h2 id="setup-title">Finish setting up</h2><span className="muted small">{left} of {steps.length} left</span>
-        {onWizard ? <button className="btn btn-ghost btn-sm" onClick={onWizard}>Step by step…</button> : null}</div>
+        <button className="btn btn-ghost btn-sm" onClick={onWizard}>Step by step…</button></div>
       <ul>
         {steps.map((x) => (
           <li key={x.text} className={x.done ? 'gs-done' : ''}>
@@ -713,7 +713,7 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
                   <td>{i.status === 'used' ? `Used ${when(i.usedAt)}` : when(i.expiresAt)}</td>
                   <td><span className={`pill ${i.status === 'active' ? 'pill-ok' : i.status === 'used' ? 'pill-accent' : ''}`}>{i.status}</span></td>
                   <td>
-                    {i.status !== 'used' && canWrite ? (
+                    {i.status !== 'used' && canWrite && (canRoles || (i.role ?? 'user') === 'user') ? (
                       <button className="btn btn-ghost btn-sm" aria-label={`Send the invitation for ${i.label} again`} onClick={() => setResending({ invite: i, email: '' })}>Send again</button>
                     ) : null}
                     {i.status !== 'used' && canWrite ? (

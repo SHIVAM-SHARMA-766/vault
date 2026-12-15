@@ -462,7 +462,11 @@ project can do now. One item at a time, each finished in detail before the next.
   role select in the user panel sent the old role (it read the choice after the select had
   redrawn), so a role change said "Role set to Support" and saved User. Fixed, and the test now
   checks the saved role, not the message.*
-- [ ] R2 Staff see only what their role allows, everywhere: no button that ends in "forbidden".
+- [x] R2 Staff see only what their role allows, everywhere: no button that ends in "forbidden". *Built: checked by opening
+  every console page as admin, support, marketing and viewer. An admin no longer gets actions on
+  another admin or an owner, only an owner is offered a starting role or may send a staff
+  invitation again, support sees the vault requests it could already approve, a viewer is not
+  asked to finish setup, and a spent company invitation takes its form away.*
 
 **Organization pages (admin console, organization scope)**
 - [x] O1 One layout with the server pages: no inner card repeating the organization's name on
@@ -490,6 +494,8 @@ project can do now. One item at a time, each finished in detail before the next.
   row. 16 confirm() calls and one prompt() replaced; none is left.
 - [ ] E2 My organizations and Help & support: the page's main action where it belongs, forms
   that open from a button rather than sitting open at the bottom.
+- [ ] E4 No dialogs over the page: deleting an account and sending an invitation again still open
+  one; they become steps on the page like every other confirmation.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

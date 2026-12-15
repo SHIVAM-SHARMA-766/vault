@@ -26,7 +26,7 @@ const FILTERS: { id: string; label: string; match: (t: StaffTicket) => boolean }
 
 const loadQueue = (t: string) => api.admin.desk(t)
 
-export function Desk({ selfId, canWrite, canApprove, canReset }: { selfId: string; canWrite: boolean; canApprove: boolean; canReset: boolean }) {
+export function Desk({ selfId, canWrite, canApprove, canReset, canRoles }: { selfId: string; canWrite: boolean; canApprove: boolean; canReset: boolean; canRoles: boolean }) {
   const { data, error, reload } = useAdminData(loadQueue)
   const [filter, setFilter] = useState('active')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -39,7 +39,7 @@ export function Desk({ selfId, canWrite, canApprove, canReset }: { selfId: strin
     || (t.requester.name ?? '').toLowerCase().includes(q) || (t.requester.email ?? '').toLowerCase().includes(q)), [data, filter, filters, q])
 
   if (openId) {
-    return <TicketView id={openId} selfId={selfId} canWrite={canWrite} canApprove={canApprove} canReset={canReset}
+    return <TicketView id={openId} selfId={selfId} canWrite={canWrite} canApprove={canApprove} canReset={canReset} canRoles={canRoles}
                        onBack={() => { setOpenId(null); void reload() }} />
   }
   return (
@@ -85,8 +85,8 @@ export function Desk({ selfId, canWrite, canApprove, canReset }: { selfId: strin
   )
 }
 
-function TicketView({ id, selfId, canWrite, canApprove, canReset, onBack }: {
-  id: string; selfId: string; canWrite: boolean; canApprove: boolean; canReset: boolean; onBack: () => void
+function TicketView({ id, selfId, canWrite, canApprove, canReset, canRoles, onBack }: {
+  id: string; selfId: string; canWrite: boolean; canApprove: boolean; canReset: boolean; canRoles: boolean; onBack: () => void
 }) {
   const toast = useToast()
   const [data, setData] = useState<{ ticket: StaffTicket; messages: TicketMessage[] } | null>(null)
@@ -160,11 +160,11 @@ function TicketView({ id, selfId, canWrite, canApprove, canReset, onBack }: {
             <div className="admin-card">
               <h2 className="small-head">Approve access</h2>
               <p className="muted small">Issues a single-use invitation{t.requester.email ? ' and emails it' : ''}, and resolves the ticket.</p>
-              <div className="field"><label htmlFor="d-role">Starts as</label>
+              {canRoles ? <div className="field"><label htmlFor="d-role">Starts as</label>
                 <select id="d-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
                   {(['user', 'viewer', 'support', 'marketing', 'admin'] as Role[]).map((r) => <option key={r} value={r}>{r[0]!.toUpperCase() + r.slice(1)}</option>)}
                 </select>
-              </div>
+              </div> : null}
               <button className="btn btn-primary btn-sm" onClick={async () => {
                 try { const r = await api.admin.approveAccess(await session.token(), id, role); setIssued({ code: r.code, emailed: r.emailed }); toast(r.emailed ? 'Invitation emailed' : 'Invitation issued'); await load() }
                 catch (err) { toast(err instanceof Error ? err.message : 'Could not approve.', 'error') }
@@ -190,7 +190,7 @@ function TicketView({ id, selfId, canWrite, canApprove, canReset, onBack }: {
                     try { const r = await api.admin.resetTicket2fa(await session.token(), id); toast(r.hadTwoFactor ? 'Two-factor sign-in reset' : 'That account did not have two-factor sign-in on'); await load() }
                     catch (err) { toast(err instanceof Error ? err.message : 'Could not reset.', 'error') }
                   }} />
-              ) : <p className="muted small">Needs an admin. Add an internal note and assign it to one.</p>}
+              ) : <p className="muted small">Only an admin can do this. Leave an internal note with how you confirmed them, and set the priority to High.</p>}
             </div>
           ) : null}
         </aside>

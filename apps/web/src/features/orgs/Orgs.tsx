@@ -48,6 +48,9 @@ export function Orgs({ state }: { state: session.Unlocked }) {
           try {
             const made = await teams.createOrg(name.trim(), state.email.split('@')[0]!)
             refreshScopes()
+            // A company invitation is good for one company (decisions/0033): ask
+            // again, so a spent one does not leave a form the server refuses.
+            void session.token().then((t) => api.me(t)).then((me) => session.patch({ canCreateCompany: me.canCreateCompany !== false })).catch(() => {})
             setShowKey({ org: name.trim(), key: made.recoveryKey, id: made.id }); setName(''); toast('Organization created')
           } catch (err) { toast(err instanceof Error ? err.message : 'Could not create it.', 'error') }
         }}>
