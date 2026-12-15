@@ -545,6 +545,16 @@ project can do now. One item at a time, each finished in detail before the next.
   have a main heading.
 - [x] R6 Small: an invitation's actions line up, American spelling throughout ("color").
 
+**Fourth pass** (member, support, viewer, visitor and share-link screens, and the keyboard)
+- [x] S1 Where the left column does not fit (phone, tablet), **Browse** opens it in place of the list:
+  vaults, folders, shared collections and Password health could not be reached there.
+- [x] S2 Notifications fit a phone; the panel ran off the left edge.
+- [x] S3 *Skip to content* is the first stop for a keyboard on every signed-in page.
+- [x] S4 A share link that is used up, expired or revoked says to ask for a new one, with no button
+  that cannot work.
+- [x] S5 Someone with nothing to administer who opens the console is shown the way back.
+- [x] S6 One way back per sign-in screen; small links are easier to tap; American spelling.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

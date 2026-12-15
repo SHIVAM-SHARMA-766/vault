@@ -150,7 +150,7 @@ button { font: inherit; color: inherit; }
   font-size: 13px; font-weight: 550; color: var(--text-2);
 }
 .label-row { display: flex; justify-content: space-between; align-items: baseline; }
-.label-row .link { font-size: 13px; }
+.label-row .link { font-size: 13px; padding: 3px 0; }
 
 /* :where() keeps this at element specificity, so .search input and
    .input-wrap input can adjust padding without fighting it. */
@@ -1800,3 +1800,31 @@ table.data tr.row-form > td { padding: 12px 14px 16px; white-space: normal; }
 .share-step .grid-2 { margin: 0; }
 .share-step .share-link input { flex: 1; min-width: 0; }
 @media (max-width: 760px) { .pane-step { margin: 16px; } }
+
+/* Fourth pass (S1–S6). */
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 60; padding: 10px 16px; border: 0; border-radius: var(--radius-sm); background: var(--text); color: var(--bg); font-weight: 600; cursor: pointer; }
+.skip-link:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.app main:focus, .layout .list:focus { outline: none; }
+.share-card .brand { margin-bottom: 20px; }
+/* One way back per screen: a step with its own hides the one to the website. */
+.auth-card:has(.back-link) .auth-nav { display: none; }
+
+/* Where the left column does not fit, Browse opens it in place of the list:
+   folders, vaults, shared collections and Password health are all there. */
+.browse-head { display: none; }
+@media (max-width: 1180px) {
+  .layout.browse-open .sidebar { display: flex; border-right: 0; }
+  .layout.browse-open .list { display: none; }
+  .browse-head { display: block; margin-bottom: 12px; }
+  .browse-head h1 { font-size: 20px; }
+  .layout.browse-open .side-item { min-height: 44px; }
+  .layout.browse-open .folder-actions, .layout.browse-open .vault-actions { display: inline-flex; opacity: 1; }
+  .chip-browse { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+}
+@media (max-width: 760px) {
+  .layout.pane-open .sidebar { display: none; }
+  /* As wide as the screen, under the bar: hung from the bell it ran off the left edge. */
+  .bell-menu { position: static; }
+  .notes-pop { left: 12px; right: 12px; top: 58px; width: auto; max-width: none; }
+  .auth-home, .notes-head .link { display: inline-flex; align-items: center; min-height: 44px; }
+}

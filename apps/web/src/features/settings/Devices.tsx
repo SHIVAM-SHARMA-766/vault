@@ -41,7 +41,7 @@ export function Devices() {
   return (
     <section className="settings-card" aria-labelledby="s-sessions">
       <div className="settings-card-head"><IconLock size={18} /><h2 id="s-sessions">Signed-in devices</h2></div>
-      <p className="muted small">Every browser signed in to this account. Sign out any you do not recognise, then change your master password.</p>
+      <p className="muted small">Every browser signed in to this account. Sign out any you do not recognize, then change your master password.</p>
       {error ? <p className="muted small">{error}</p> : rows === null ? <p className="muted small">Loading…</p> : (
         <ul className="device-list">
           {rows.map((r) => (

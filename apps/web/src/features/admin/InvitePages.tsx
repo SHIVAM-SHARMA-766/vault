@@ -155,7 +155,7 @@ export function InviteMany({ parent, canRoles, onDone, onClose }: { parent: Crum
     <Section title="Invite many people" parent={parent} sub="Everyone gets a code of their own, emailed with a link where this server sends mail.">
     <form className="settings-card entity-form bulk-invite" onSubmit={send} aria-label="Invite many people">
       <div className="field">
-        <label htmlFor="bulk-people">One person per line: email, then a name you will recognise (optional)</label>
+        <label htmlFor="bulk-people">One person per line: email, then a name you will recognize (optional)</label>
         <textarea id="bulk-people" rows={8} autoFocus spellCheck={false} placeholder={'asha@example.com, Asha (finance)\nravi@example.com, Ravi'} value={text} onChange={(e) => setText(e.target.value)} />
         <p className="hint">{parsed.people.length} {parsed.people.length === 1 ? 'person' : 'people'}{parsed.problems.length ? ` · ${parsed.problems.length} line${parsed.problems.length === 1 ? '' : 's'} to fix` : ''}. Pasting a column from a spreadsheet works.</p>
         {parsed.problems.slice(0, 5).map((p) => <p key={p} className="hint hint-error">{p}</p>)}

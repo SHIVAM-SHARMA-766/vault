@@ -25,6 +25,12 @@ export function Shell({ state, tag, center, actions, children }: {
 }) {
   return (
     <div className="app">
+      {/* First for a keyboard: past the bar and the sections, to the page itself.
+          Moves focus rather than following a fragment, so the address stays. */}
+      <button type="button" className="skip-link" onClick={() => {
+        const page = document.querySelector<HTMLElement>('.app main, .app .layout .list')
+        if (page) { page.tabIndex = -1; page.focus() }
+      }}>{t('Skip to content')}</button>
       <header className="topbar">
         <Link to="/app/" className="brand" title="Your vault">
           <BrandMark size={18} />

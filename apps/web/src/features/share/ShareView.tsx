@@ -19,6 +19,8 @@ export function ShareView() {
   const link = parseLink(location.pathname, location.hash)
   const [state, setState] = useState<{ item: SharedItem; sharedAt: string; viewsLeft: number | null; expiresAt: string } | null>(null)
   const [error, setError] = useState(link ? '' : 'This link is incomplete. Ask for it to be sent again, whole — including the part after #.')
+  // Expired, used up or revoked: trying again cannot help.
+  const [gone, setGone] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function open() {
@@ -31,6 +33,7 @@ export function ShareView() {
       // The key has done its job; keep it out of history and screenshots of the address bar.
       history.replaceState(null, '', location.pathname)
     } catch (err) {
+      setGone(err instanceof ApiError && err.status === 404)
       setError(err instanceof ApiError && err.status === 404 ? 'This link has expired, was used up, or was revoked.'
         : err instanceof ApiError ? err.message : 'This link could not be opened. It may have been changed or cut short.')
     } finally {
@@ -45,10 +48,11 @@ export function ShareView() {
         <a className="brand" href="/" title="Go to the Vault website"><BrandMark /></a>
         {state ? <Shared {...state} /> : (
           <>
-            <h1 className="auth-title">Someone shared an item with you</h1>
-            <p className="auth-sub">It is encrypted, and opens only in this browser with the key in your link. Opening it may use up the link.</p>
+            <h1 className="auth-title">{gone || !link ? 'This link cannot be opened' : 'Someone shared an item with you'}</h1>
+            {gone ? <p className="auth-sub">Ask the person who sent it for a new one.</p>
+              : link ? <p className="auth-sub">It is encrypted, and opens only in this browser with the key in your link. Opening it may use up the link.</p> : null}
             {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
-            {link ? <button className="btn btn-primary btn-block" onClick={() => void open()} disabled={busy}>{busy ? <span className="spinner" /> : <IconLock size={16} />}Open it</button> : null}
+            {link && !gone ? <button className="btn btn-primary btn-block" onClick={() => void open()} disabled={busy}>{busy ? <span className="spinner" /> : <IconLock size={16} />}Open it</button> : null}
           </>
         )}
       </div>

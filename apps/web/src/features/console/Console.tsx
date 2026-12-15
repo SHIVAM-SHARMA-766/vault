@@ -63,7 +63,8 @@ export function Console({ state, route }: { state: session.Unlocked; route: Cons
     return (
       <Shell state={state}>
         <main className="settings"><div className="settings-head"><h1>Admin console</h1>
-          <p className="alert alert-info"><IconAlert size={16} /><span>There is nothing for you to administer here. Organizations you join are under <strong>My organizations</strong>.</span></p></div></main>
+          <p className="alert alert-info"><IconAlert size={16} /><span>There is nothing for you to administer here. Organizations you join are under <Link to="/app/orgs" className="link">My organizations</Link>.</span></p></div>
+          <Link to="/app/" className="btn btn-secondary">Back to your vault</Link></main>
       </Shell>
     )
   }
