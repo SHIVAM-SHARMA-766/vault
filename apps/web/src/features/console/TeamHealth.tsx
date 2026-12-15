@@ -56,7 +56,13 @@ export function TeamHealth({ org, teams }: { org: OrgView; teams: Teams }) {
 
       {managed.length === 0 ? <p className="muted small">You manage no collections here, so there is nothing to check.</p> : (
         <>
-          <div className="health-summary">
+          {report.checked === 0 ? (
+            // Nothing to score is not a perfect score.
+            <div className="health-summary">
+              <div className="health-score" aria-label="No score yet"><strong aria-hidden="true">–</strong></div>
+              <p className="small muted">Nothing to check yet. Passwords are checked here as they are added to the collections you manage.</p>
+            </div>
+          ) : <div className="health-summary">
             <div className={`health-score ${report.score >= 80 ? 'is-ok' : report.score >= 50 ? 'is-warn' : 'is-bad'}`} aria-label={`Score ${report.score} out of 100`}>
               <strong>{report.score}</strong><span className="muted small">of 100</span>
             </div>
@@ -68,7 +74,7 @@ export function TeamHealth({ org, teams }: { org: OrgView; teams: Teams }) {
               ))}
               {report.failing === 0 ? <p className="small health-ok"><IconCheck size={14} /> No password needs attention.</p> : null}
             </div>
-          </div>
+          </div>}
 
           {instance?.breachCheck && report.checked ? (
             <p className="small breach-line">
@@ -83,7 +89,7 @@ export function TeamHealth({ org, teams }: { org: OrgView; teams: Teams }) {
             {perCollection.map(({ c, total, failing }) => (
               <li key={c.id} className="device-row health-collection">
                 <span className="device-name">{c.name}</span>
-                <span className={`small ${failing ? 'fact-warn' : 'fact-ok'}`}>{failing ? `${failing} of ${total} need attention` : `${total} item${total === 1 ? '' : 's'}, all fine`}</span>
+                <span className={`small ${failing ? 'fact-warn' : total ? 'fact-ok' : 'muted'}`}>{!total ? 'No items yet' : failing ? `${failing} of ${total} need attention` : `${total} item${total === 1 ? '' : 's'}, all fine`}</span>
               </li>
             ))}
           </ul>

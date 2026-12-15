@@ -83,13 +83,13 @@ export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew,
 
         <section className="home-card stat-tiles" aria-label="Your vault at a glance">
           <div><strong>{entries.length}</strong><span>Items</span></div>
-          <div><strong>{entries.filter((e) => e.favorite).length}</strong><span>Favourites</span></div>
+          <div><strong>{entries.filter((e) => e.favorite).length}</strong><span>Favorites</span></div>
           <div><strong>{sharedCount}</strong><span>Shared with you</span></div>
         </section>
       </div>
 
       {lately.length ? <ItemStrip title="Opened lately" items={lately} onOpen={onOpen} /> : null}
-      {favorites.length ? <ItemStrip title="Favourites" icon={<IconStar size={14} filled />} items={favorites} onOpen={onOpen} /> : null}
+      {favorites.length ? <ItemStrip title="Favorites" icon={<IconStar size={14} filled />} items={favorites} onOpen={onOpen} /> : null}
 
       <GettingStarted userId={userId} hasItems={entries.length > 0} onNew={onNew} compact />
     </div>

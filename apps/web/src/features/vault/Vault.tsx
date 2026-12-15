@@ -512,9 +512,11 @@ export function Vault({ state }: { state: session.Unlocked }) {
           ) : null}
           {filter.kind === 'health' ? (
             <div className="health-summary">
-              <div className={`health-score ${health.score >= 80 ? 'is-good' : health.score >= 50 ? 'is-fair' : 'is-poor'}`}>
-                <strong>{health.score}</strong><span>/ 100</span>
-              </div>
+              {health.checked ? (
+                <div className={`health-score ${health.score >= 80 ? 'is-good' : health.score >= 50 ? 'is-fair' : 'is-poor'}`}>
+                  <strong>{health.score}</strong><span>/ 100</span>
+                </div>
+              ) : <div className="health-score" aria-label="No score yet"><strong aria-hidden="true">–</strong></div>}
               <div className="health-text">
                 <span className="small">{health.checked ? `${health.checked - health.failing} of ${health.checked} passwords have no issues` : 'No passwords to check yet'}</span>
                 <div className="health-chips">

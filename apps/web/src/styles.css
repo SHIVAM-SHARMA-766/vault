@@ -1140,6 +1140,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin: 0 1px; 
 .health-score.is-ok { border-color: var(--ok); }
 .health-score.is-warn { border-color: var(--warn); }
 .health-score.is-bad { border-color: var(--danger); }
+.health-score:not([class*='is-']) strong { color: var(--muted); }
 .health-counts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .health-counts .count { font-weight: 700; margin-left: 4px; }
 .health-ok { color: var(--ok-text, var(--ok)); display: inline-flex; gap: 6px; align-items: center; margin: 0; }
@@ -1738,6 +1739,17 @@ td .inline-confirm { min-width: 300px; }
   .topbar:has(> .search) { flex-wrap: wrap; height: auto; padding-top: 11px; padding-bottom: 10px; row-gap: 10px; }
   .topbar > .search { order: 1; flex: 1 0 100%; max-width: none; }
   .topbar > .search input { height: 42px; }
+}
+
+/* Fingers need about 44px: search boxes, breadcrumbs and the length slider. */
+@media (max-width: 760px) {
+  .search-field { height: 44px; }
+  .search-field input, .search-field input:focus { height: 100%; }
+  .crumbs { row-gap: 0; }
+  .crumbs a, .crumb-link { display: inline-flex; align-items: center; min-height: 44px; margin: -8px 0; }
+  .back-link { min-height: 44px; }
+  .generator-opts .range { flex: 1 0 100%; gap: 0; }
+  .range input[type=range] { height: 44px; }
 }
 
 /* Why an account's panel offers no actions to this role. */

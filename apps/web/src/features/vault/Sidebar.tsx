@@ -38,6 +38,8 @@ export function Sidebar({ filter, setFilter, counts, folders, folderCounts, coll
 }) {
   const { templates } = usePrefs() // also redraws when the idle lock changes
   const tree = folderTree(folders)
+  const shownTemplates = templates.filter((tp) => counts[`tpl:${tp.id}`] || (filter.kind === 'template' && filter.id === tp.id))
+  const shownTypes = TYPES.filter(({ type }) => counts[type] || (filter.kind === 'type' && filter.type === type))
   return (
     <nav className="sidebar" aria-label="Filter">
       {setScope ? (
@@ -87,14 +89,14 @@ export function Sidebar({ filter, setFilter, counts, folders, folderCounts, coll
         ))}
       </> : null}
 
-      <div className="sidebar-heading">{t('Types')}</div>
       {/* Only the types this vault holds (and the one being viewed), so
           fifteen types do not push folders off the screen. */}
-      {templates.filter((tp) => counts[`tpl:${tp.id}`] || (filter.kind === 'template' && filter.id === tp.id)).map((tp) => (
+      {shownTemplates.length || shownTypes.length ? <div className="sidebar-heading">{t('Types')}</div> : null}
+      {shownTemplates.map((tp) => (
         <SideItem key={tp.id} active={filter.kind === 'template' && filter.id === tp.id} onClick={() => setFilter({ kind: 'template', id: tp.id })}
                   icon={<IconNote size={16} />} label={tp.name} count={counts[`tpl:${tp.id}`]} />
       ))}
-      {TYPES.filter(({ type }) => counts[type] || (filter.kind === 'type' && filter.type === type)).map(({ type, plural, Icon }) => (
+      {shownTypes.map(({ type, plural, Icon }) => (
         <SideItem key={type} active={filter.kind === 'type' && filter.type === type} onClick={() => setFilter({ kind: 'type', type })}
                   icon={<Icon size={16} />} label={t(plural)} count={counts[type]} />
       ))}

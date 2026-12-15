@@ -519,10 +519,13 @@ project can do now. One item at a time, each finished in detail before the next.
   a page of their own, opened from a button at the top; the list comes first.
 - [x] P3b The same for the server: inviting one person, many, or a company, and adding a trusted
   contact. *Built: the code a new invitation shows once appears above the list on return.*
-- [ ] P4 An organization with no passwords is scored 100 of 100; say there is nothing to check yet.
-- [ ] P5 Touch targets: search boxes, breadcrumbs and number fields are too short for a finger.
-- [ ] P6 Small words: "Favourites" beside "Favorites"; a Types heading with nothing under it in an empty vault.
+- [x] P4 Nothing checked is not 100 of 100: Password health, your own and an organization's, shows
+  no score until there is a password to check, and an empty collection says it has no items.
+- [x] P5 Touch targets: search boxes, breadcrumbs, back links and the length slider are 44 px tall
+  on a phone.
+- [x] P6 One spelling of "Favorites", and no Types heading in a vault with nothing in it.
 - [ ] P7 `scripts/demo-seed.mjs` still looks for the old Collections and Members forms; bring it up to date.
+- [ ] P8 The vault's list header cuts "Password health" short beside the sort menu.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
