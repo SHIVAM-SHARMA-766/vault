@@ -446,6 +446,18 @@ export async function purgeOrg(app: App, orgId: string): Promise<void> {
   await app.store.delete(SYSTEM_PK, systemOrgSk(orgId))
 }
 
+/** How many items all shared collections hold, for the operator's overview. */
+export async function countSharedItems(app: App): Promise<number> {
+  let n = 0
+  for (const ix of await app.store.query(SYSTEM_PK, SYSTEM_ORG_PREFIX)) {
+    const orgId = String(ix['orgId'])
+    for (const c of await app.store.query(orgPk(orgId), COLLECTION_PREFIX) as Collection[]) {
+      n += (await app.store.query(collectionItemsPk(orgId, c.id), ITEM_PREFIX)).length
+    }
+  }
+  return n
+}
+
 /** For the server operator: every organization, by counts and the display
  *  name its creator typed — never its contents, which they cannot open. */
 export async function adminList(app: App): Promise<LambdaResponse> {

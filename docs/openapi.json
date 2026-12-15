@@ -5905,7 +5905,7 @@
     },
     "/api/admin/overview": {
       "get": {
-        "summary": "Instance counts and health",
+        "summary": "Instance counts and health; ?fresh=1 counts items and sessions again",
         "operationId": "getAdminOverview",
         "tags": [
           "admin"

@@ -535,9 +535,10 @@ project can do now. One item at a time, each finished in detail before the next.
   (they stayed violet); a test measures every text on 30 screens, in both themes and each accent.*
 - [x] R2 An account and a tenant open as pages with an address of their own, not a drawer over the
   list. *Built: one card per subject; the list keeps its search and filters for the way back.*
-- [ ] R3 The overview's counts are true: items in shared collections are counted, Refresh counts
-  again instead of showing a figure up to five minutes old.
-- [ ] R4 The console no longer says addresses never reach the server: the email address is the
+- [x] R3 The overview's counts are true: items in shared collections are counted, Refresh counts
+  again instead of showing a figure up to five minutes old. *Built: the page says when an older
+  figure was counted; an account's own page names its items "own items".*
+- [x] R4 The console no longer says addresses never reach the server: the email address is the
   username, and staff see it.
 - [ ] R5 Phone: Remove sits beside the person it removes, Password health's score card wraps cleanly,
   the website editor's page list has no stray marker, and sign-in, sign-up, an item and its editor
