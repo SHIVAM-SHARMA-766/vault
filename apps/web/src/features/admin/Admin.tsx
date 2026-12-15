@@ -344,7 +344,7 @@ function ProfileCard({ canWrite }: { canWrite: boolean }) {
 }
 
 const ACCENT_CHOICES: [string, string, string][] = [
-  ['', '#4f46e5', 'Indigo (default)'], ['blue', '#1d4ed8', 'Blue'], ['teal', '#0f766e', 'Teal'], ['green', '#15803d', 'Green'],
+  ['', '#4f46e5', 'Indigo (default)'], ['blue', '#1d4ed8', 'Blue'], ['teal', '#0f766e', 'Teal'], ['green', '#14793a', 'Green'],
   ['orange', '#c2410c', 'Orange'], ['rose', '#be123c', 'Rose'], ['slate', '#334155', 'Slate'],
 ]
 const IDLE_CHOICES: (number | null)[] = [null, 1, 5, 15, 30, 60, 240]
