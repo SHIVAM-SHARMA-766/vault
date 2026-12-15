@@ -206,9 +206,9 @@ export function Reports() {
           <div className="admin-card-head"><h2>{report?.title ?? 'Loading…'}</h2>{report ? <span className="muted small">{report.rows.length} row(s)</span> : null}</div>
           {loading || !report ? <div className="skeleton" /> : report.rows.length === 0 ? <p className="muted">Nothing to report.</p> : (
             <div className="table-wrap">
-              <table className="data">
+              <table className="data stack">
                 <thead><tr>{report.columns.map((c) => <th key={c}>{c.replace(/_/g, ' ')}</th>)}</tr></thead>
-                <tbody>{report.rows.slice(0, 500).map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v === true ? 'yes' : v === false ? 'no' : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? when(v) : v ?? '—'}</td>)}</tr>)}</tbody>
+                <tbody>{report.rows.slice(0, 500).map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j} data-label={report.columns[j]?.replace(/_/g, ' ')}>{v === true ? 'yes' : v === false ? 'no' : typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? when(v) : v ?? '—'}</td>)}</tr>)}</tbody>
               </table>
               {report.rows.length > 500 ? <p className="muted small">The first 500 rows; the CSV has all {report.rows.length}.</p> : null}
             </div>

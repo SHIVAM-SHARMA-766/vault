@@ -720,17 +720,17 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
           ))}
         </div>
         <div className="table-wrap">
-          <table className="data">
+          <table className="data stack">
             <thead><tr><th>For</th><th>Role</th><th>Created</th><th>Expires</th><th>Status</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {data.invites.filter((i) => show === 'all' || i.status === show).map((i: AdminInvite) => <Fragment key={i.id}>
                 <tr>
-                  <td className="strong">{i.label}</td>
-                  <td>{ROLE_LABELS[i.role] ?? 'User'}</td>
-                  <td>{when(i.createdAt)}</td>
-                  <td>{i.status === 'used' ? `Used ${when(i.usedAt)}` : when(i.expiresAt)}</td>
-                  <td><span className={`pill ${i.status === 'active' ? 'pill-ok' : i.status === 'used' ? 'pill-accent' : ''}`}>{i.status}</span></td>
-                  <td>
+                  <td className="strong" data-label="For">{i.label}</td>
+                  <td data-label="Role">{ROLE_LABELS[i.role] ?? 'User'}</td>
+                  <td data-label="Created">{when(i.createdAt)}</td>
+                  <td data-label="Expires">{i.status === 'used' ? `Used ${when(i.usedAt)}` : when(i.expiresAt)}</td>
+                  <td data-label="Status"><span className={`pill ${i.status === 'active' ? 'pill-ok' : i.status === 'used' ? 'pill-accent' : ''}`}>{i.status}</span></td>
+                  <td className="stack-actions">
                     {i.status !== 'used' && canWrite && (canRoles || (i.role ?? 'user') === 'user') ? (
                       <button className="btn btn-ghost btn-sm" aria-label={`Send the invitation for ${i.label} again`} onClick={() => setResending({ invite: i, email: '' })}>Send again</button>
                     ) : null}
@@ -819,12 +819,12 @@ function AdminOrgs({ canWrite, canInvite }: { canWrite: boolean; canInvite: bool
           </label>
         ) : null}
         <div className="table-wrap">
-          <table className="data orgs-table">
+          <table className="data stack orgs-table">
             <thead><tr><th>Name</th><th>Members</th>{hosted ? <th>Seats</th> : null}<th className="num">Collections</th><th className="num">Items</th><th>Policies</th><th>Created</th>{canWrite || hosted ? <th aria-label="Actions" /> : null}</tr></thead>
             <tbody>
               {orgs.filter((o) => !find.trim() || (o.hint ?? '').toLowerCase().includes(find.trim().toLowerCase())).sort((a, b) => (a.hint ?? '').localeCompare(b.hint ?? '')).map((o) => (
                 <tr key={o.id}>
-                  <td>
+                  <td data-label="Name">
                     <span className="org-name">{o.hint || <span className="muted">Unnamed</span>}</span>
                     {o.suspended || o.domains?.some((d) => d.verifiedAt) || o.rotationDue ? (
                       <span className="org-flags">
@@ -834,22 +834,22 @@ function AdminOrgs({ canWrite, canInvite }: { canWrite: boolean; canInvite: bool
                       </span>
                     ) : null}
                   </td>
-                  <td>
+                  <td data-label="Members">
                     <span className="org-count">{o.members} member{o.members === 1 ? '' : 's'}</span>
                     {o.pending || o.awaiting ? <span className="muted small org-sub">{[o.pending && `${o.pending} invited`, o.awaiting && `${o.awaiting} awaiting confirmation`].filter(Boolean).join(' · ')}</span> : null}
                   </td>
-                  {hosted ? <td>{o.seatLimit === null || o.seatLimit === undefined ? <span className="muted">no limit</span> : `${o.members + o.awaiting + o.pending} / ${o.seatLimit}`}</td> : null}
-                  <td className="num">{o.collections}</td>
-                  <td className="num">{o.items}</td>
-                  <td>{o.policies.requireTwoFactor || o.policies.minPasswordScore > 0 || o.policies.maxIdleMinutes ? (
+                  {hosted ? <td data-label="Seats">{o.seatLimit === null || o.seatLimit === undefined ? <span className="muted">no limit</span> : `${o.members + o.awaiting + o.pending} / ${o.seatLimit}`}</td> : null}
+                  <td className="num" data-label="Collections">{o.collections}</td>
+                  <td className="num" data-label="Items">{o.items}</td>
+                  <td data-label="Policies">{o.policies.requireTwoFactor || o.policies.minPasswordScore > 0 || o.policies.maxIdleMinutes ? (
                     <span className="org-flags">
                       {o.policies.requireTwoFactor ? <span className="pill" title="Members must use two-factor sign-in">Two-factor</span> : null}
                       {o.policies.minPasswordScore > 0 ? <span className="pill" title="A minimum master password strength">Password strength</span> : null}
                       {o.policies.maxIdleMinutes ? <span className="pill" title="Locks after this long idle">{o.policies.maxIdleMinutes} min lock</span> : null}
                     </span>
                   ) : <span className="muted">None</span>}</td>
-                  <td title={when(o.createdAt)}>{day(o.createdAt)}</td>
-                  {canWrite || hosted ? <td><div className="row-actions">{hosted ? <button className="btn btn-secondary btn-sm" aria-label={`Manage ${o.hint || 'company'}`} onClick={() => setManaging(o.id)}>Manage</button> : null}{canWrite ? <ConfirmButton className="btn btn-danger-ghost btn-sm" ariaLabel={`Delete ${o.hint}`} label="Delete" confirm="Yes, delete it"
+                  <td data-label="Created" title={when(o.createdAt)}>{day(o.createdAt)}</td>
+                  {canWrite || hosted ? <td className="stack-actions"><div className="row-actions">{hosted ? <button className="btn btn-secondary btn-sm" aria-label={`Manage ${o.hint || 'company'}`} onClick={() => setManaging(o.id)}>Manage</button> : null}{canWrite ? <ConfirmButton className="btn btn-danger-ghost btn-sm" ariaLabel={`Delete ${o.hint}`} label="Delete" confirm="Yes, delete it"
                     message={`Delete "${o.hint}" and everything in it — its collections and their items — for all its members? This cannot be undone and is recorded in the audit log.`}
                     onConfirm={async () => { if (await run(toast, (t) => api.admin.deleteOrg(t, o.id), 'Organization deleted')) await reload() }} /> : null}</div></td> : null}
                 </tr>

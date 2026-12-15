@@ -17,6 +17,7 @@ import * as session from '../../lib/session.js'
 import { href, navigate } from '../../lib/router.js'
 import { IconAlert, IconCheck, IconDownload, IconKey, IconLock, IconShield, IconSliders, IconUser, IconUsers } from '../../ui/icons.js'
 import { Check, CopyButton, PasswordInput, StrengthMeter, useToast } from '../../ui/kit.js'
+import { SectionChips } from '../../ui/SectionChips.js'
 import { Shell } from '../../ui/Shell.js'
 import { proveCurrent } from './prove.js'
 import { secretKeyFor } from '../../lib/secretkey.js'
@@ -85,11 +86,7 @@ export function Settings({ state, tab: requested }: { state: session.Unlocked; t
           </div>
         </nav>
 
-        <div className="filter-chips admin-chips">
-          {tabs.map(({ id, label }) => (
-            <button key={id} className={`chip ${tab === id ? 'chip-active' : ''}`} onClick={() => go(id)}>{t(label)}</button>
-          ))}
-        </div>
+        <SectionChips className="admin-chips" label={t('Settings')} items={tabs.map(({ id, label }) => ({ id, label: t(label) }))} active={tab} onGo={(id) => go(id as typeof tab)} />
 
         <main className="settings">
           <div className="settings-head">

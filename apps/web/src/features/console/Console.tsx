@@ -11,6 +11,7 @@ import { Link, type Route, href, navigate } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { type Scope, useScopes } from '../../lib/workspace.js'
 import { IconAlert, IconPulse, IconFolder, IconGrid, IconNote, IconShield, IconSliders, IconUser, IconUsers } from '../../ui/icons.js'
+import { SectionChips } from '../../ui/SectionChips.js'
 import { Shell } from '../../ui/Shell.js'
 import { type ServerTab, ServerSection, serverTabs } from '../admin/Admin.js'
 import { useTeams } from '../orgs/model.js'
@@ -91,8 +92,8 @@ export function Console({ state, route }: { state: session.Unlocked; route: Cons
         <div className="console-mobile">
           <ScopePicker id="scope-m" scopes={scopes} current={current} serverName={serverName} onChoose={choose} />
           {current.kind === 'server'
-            ? <Chips items={serverTabs(state, features, edition, instance?.companiesInvited === true)} active={serverTabs(state, features, edition, instance?.companiesInvited === true).find((t) => t.id === route.section)?.id ?? serverTabs(state, features, edition, instance?.companiesInvited === true)[0]?.id ?? 'overview'} onGo={(id) => navigate(href({ name: 'console', scope: 'server', section: id }))} />
-            : <Chips items={[...ORG_SECTIONS]} active={ORG_SECTIONS.find((t) => t.id === route.section)?.id ?? 'members'} onGo={(id) => navigate(href({ name: 'console', scope: 'org', org: current.id, section: id }))} />}
+            ? <SectionChips className="console-chips" label="Sections" items={serverTabs(state, features, edition, instance?.companiesInvited === true)} active={serverTabs(state, features, edition, instance?.companiesInvited === true).find((t) => t.id === route.section)?.id ?? serverTabs(state, features, edition, instance?.companiesInvited === true)[0]?.id ?? 'overview'} onGo={(id) => navigate(href({ name: 'console', scope: 'server', section: id }))} />
+            : <SectionChips className="console-chips" label="Sections" items={[...ORG_SECTIONS]} active={ORG_SECTIONS.find((t) => t.id === route.section)?.id ?? 'members'} onGo={(id) => navigate(href({ name: 'console', scope: 'org', org: current.id, section: id }))} />}
         </div>
         <main className="admin-main">
           {current.kind === 'server'
@@ -157,15 +158,6 @@ function OrgNav({ orgId, section }: { orgId: string; section: string | null }) {
   const active = ORG_SECTIONS.find((t) => t.id === section)?.id ?? 'members'
   const go = (id: string) => navigate(href({ name: 'console', scope: 'org', org: orgId, section: id }))
   return <NavList items={[...ORG_SECTIONS]} active={active} onGo={go} />
-}
-
-/** The sections as chips, for a phone, where the sidebar is hidden. */
-function Chips({ items, active, onGo }: { items: { id: string; label: string }[]; active: string; onGo: (id: string) => void }) {
-  return (
-    <div className="filter-chips console-chips">
-      {items.map(({ id, label }) => <button key={id} className={`chip ${active === id ? 'chip-active' : ''}`} onClick={() => onGo(id)}>{label}</button>)}
-    </div>
-  )
 }
 
 function OrgScope({ state, orgId, fallbackName, section, item = null }: { state: session.Unlocked; orgId: string; fallbackName: string; section: string | null; item?: string | null }) {

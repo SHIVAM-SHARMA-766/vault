@@ -59,22 +59,22 @@ export function Desk({ selfId, canWrite, canApprove, canReset, canRoles }: { sel
       {!data ? <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>
         : visible.length === 0 ? <EmptyState icon={<IconInbox size={26} />} title={q ? 'No ticket matches' : filter === 'active' ? 'All caught up' : 'Nothing here'}>{q ? 'Try another word, a ticket number, or another view.' : filter === 'active' ? 'No ticket needs you right now. Requests from the sign-in page and members’ tickets arrive here.' : 'No tickets in this view.'}</EmptyState> : (
         <div className="table-wrap">
-          <table className="data">
+          <table className="data stack">
             <thead><tr><th>#</th><th>Subject</th><th>Kind</th><th>From</th><th>Assigned to</th><th>Status</th><th>Updated</th></tr></thead>
             <tbody>
               {visible.map((t) => (
                 <tr key={t.id} className="row-link" onClick={() => setOpenId(t.id)}>
-                  <td className="num">{t.number}</td>
-                  <td>
+                  <td className="num" data-label="Number">{t.number}</td>
+                  <td data-label="Subject">
                     <button className="link-strong" onClick={() => setOpenId(t.id)}>{t.subject}</button>
                     {t.priority === 'high' ? <span className="pill pill-danger">High</span> : null}
                     {t.lastFrom === 'requester' && t.status !== 'closed' ? <span className="pill pill-accent">Awaiting reply</span> : null}
                   </td>
-                  <td>{KIND_LABEL[t.kind]}</td>
-                  <td>{fromLabel(t)}</td>
-                  <td>{t.assignee ? (t.assignee === selfId ? <strong>You</strong> : t.assigneeName ?? 'Another staff member') : <span className="muted">Unassigned</span>}</td>
-                  <td><span className={`pill status-${t.status}`}>{STATUS_LABEL[t.status]}</span></td>
-                  <td title={when(t.updatedAt)}>{ago(t.updatedAt)}</td>
+                  <td data-label="Kind">{KIND_LABEL[t.kind]}</td>
+                  <td data-label="From">{fromLabel(t)}</td>
+                  <td data-label="Assigned to">{t.assignee ? (t.assignee === selfId ? <strong>You</strong> : t.assigneeName ?? 'Another staff member') : <span className="muted">Unassigned</span>}</td>
+                  <td data-label="Status"><span className={`pill status-${t.status}`}>{STATUS_LABEL[t.status]}</span></td>
+                  <td data-label="Updated" title={when(t.updatedAt)}>{ago(t.updatedAt)}</td>
                 </tr>
               ))}
             </tbody>
