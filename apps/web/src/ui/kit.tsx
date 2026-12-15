@@ -287,16 +287,20 @@ export function Monogram({ name, url, size = 'md' }: { name: string; url?: strin
   const { siteIcons } = usePrefs()
   const host = siteIcons ? iconHost(url) : null
   const [broken, setBroken] = useState(() => host !== null && failedIcons.has(host))
+  const [loaded, setLoaded] = useState(false)
   const letter = (name.trim()[0] ?? '?').toUpperCase()
   let h = 0
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  if (host && !broken) {
-    return (
-      <span className={`monogram monogram-${size} monogram-icon`} aria-hidden="true">
+  // The initial shows at once; the site's icon covers it once it has loaded,
+  // so a slow or missing icon never leaves an empty tile.
+  return (
+    <span className={`monogram monogram-${size} av-${h % 8} ${host && !broken && loaded ? 'monogram-icon' : ''}`} aria-hidden="true">
+      {host && !broken && loaded ? null : letter}
+      {host && !broken ? (
         <img src={`/api/icons/${host}`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-             onError={() => { failedIcons.add(host); setBroken(true) }} />
-      </span>
-    )
-  }
-  return <span className={`monogram monogram-${size} av-${h % 8}`} aria-hidden="true">{letter}</span>
+             className={loaded ? '' : 'monogram-pending'}
+             onLoad={() => setLoaded(true)} onError={() => { failedIcons.add(host); setBroken(true) }} />
+      ) : null}
+    </span>
+  )
 }
