@@ -442,7 +442,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
 
         <section className="list" aria-label={title}>
           <div className="list-head">
-            <h2 className="truncate">{title}</h2>
+            <h1 className="truncate">{title}</h1>
             <span className="muted">{visible.length}</span>
             <div className="list-tools">
               <select aria-label={t('Sort by')} className="select-sm" value={view.listSort} onChange={(e) => void prefs.save(state.vaultKey, { listSort: e.target.value as ListSort })}>

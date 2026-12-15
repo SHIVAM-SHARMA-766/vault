@@ -30,13 +30,13 @@ function NewEntity({ kind, placeholder, hint, go, create }: { kind: string; plac
   return (
     <>
       <BackLink label={`All ${kind}s`} go={go} />
+      <header className="entity-title"><h1 id="new-entity">New {kind}</h1></header>
       <form className="settings-card entity-form" aria-labelledby="new-entity" onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)
         try { const id = await create(name.trim()); toast(`${kind[0]!.toUpperCase()}${kind.slice(1)} created`); go(id) }
         catch (err) { toast(err instanceof Error ? err.message : 'Could not create it.', 'error'); setBusy(false) }
       }}>
-        <h2 id="new-entity" className="entity-form-title">New {kind}</h2>
         <div className="field">
           <label htmlFor="entity-name">Name</label>
           <input id="entity-name" required autoFocus maxLength={80} placeholder={placeholder} aria-label={`New ${kind} name`} value={name} onChange={(e) => setName(e.target.value)} />
@@ -133,7 +133,7 @@ function GroupPage({ org, teams, people, id, go }: { org: OrgView; teams: Teams;
     <>
       <BackLink label="All groups" go={go} />
       <header className="entity-title"><span className="entity-icon entity-icon-lg" aria-hidden="true"><IconUsers size={20} /></span>
-        <div><h2>{g.name}</h2><p className="muted small">{plural(g.members.length, 'member')} · {plural(g.collections.length, 'collection')}</p></div></header>
+        <div><h1>{g.name}</h1><p className="muted small">{plural(g.members.length, 'member')} · {plural(g.collections.length, 'collection')}</p></div></header>
 
       <section className="settings-card" aria-labelledby="g-members">
         <div className="settings-card-head"><IconUser size={18} /><h2 id="g-members">Members</h2></div>
@@ -288,7 +288,7 @@ function CollectionPage({ org, teams, people, id, go }: { org: OrgView; teams: T
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRenaming(null)}>Cancel</button>
               <button type="submit" className="btn btn-primary btn-sm" disabled={!renaming.trim()}>Save</button>
             </form>
-          ) : <h2>{c.name}{manage ? <button type="button" className="link entity-rename-link" onClick={() => setRenaming(c.name)}>Rename</button> : null}</h2>}
+          ) : <h1>{c.name}{manage ? <button type="button" className="link entity-rename-link" onClick={() => setRenaming(c.name)}>Rename</button> : null}</h1>}
           <p className="muted small">{c.permission ? `You: ${PERMISSION_LABEL[c.permission]}` : 'You have no access'}{access && manage ? ` · ${plural(access.length, 'person', 'people')} can open it` : ''}</p>
         </div></header>
 

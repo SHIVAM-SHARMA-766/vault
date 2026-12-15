@@ -31,7 +31,7 @@ test('collections and groups have their own pages: rename, give and take back, d
     await a.getByRole('button', { name: 'Rename' }).click()
     await a.fill('input[aria-label="Collection name"]', 'Finance & payroll')
     await a.getByRole('button', { name: 'Save', exact: true }).click()
-    await a.locator('.entity-title h2', { hasText: 'Finance & payroll' }).waitFor()
+    await a.locator('.entity-title h1', { hasText: 'Finance & payroll' }).waitFor()
     await a.locator('.crumbs-admin li[aria-current="page"]', { hasText: 'Finance & payroll' }).waitFor()
 
     // Given to the group from the collection, seen from the group, taken back there.

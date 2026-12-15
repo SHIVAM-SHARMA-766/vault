@@ -177,15 +177,15 @@ function OrgScope({ state, orgId, fallbackName, section, item = null }: { state:
     <div className="admin-section console-org">
       <div className="settings-head">
         <ol className="crumbs crumbs-admin" aria-label="Breadcrumb">
-          <li>Admin console</li>
-          <li>{org?.name ?? fallbackName}</li>
+          <li><Link to="/app/console">Admin console</Link></li>
+          <li><Link to={href({ name: 'console', scope: 'org', org: orgId, section: null })}>{org?.name ?? fallbackName}</Link></li>
           {itemLabel ? <>
             <li><button type="button" className="crumb-link" onClick={() => goItem(null)}>{info.label}</button></li>
             <li aria-current="page">{itemLabel}</li>
           </> : <li aria-current="page">{info.label}</li>}
         </ol>
-        <h1>{info.label}</h1>
-        <p className="muted">{info.intro}</p>
+        {/* A group, a collection and the page that makes one carry their own title. */}
+        {itemLabel ? null : <><h1>{info.label}</h1><p className="muted">{info.intro}</p></>}
       </div>
       {teams.error ? <p className="alert alert-error"><IconAlert size={16} />{teams.error}</p> : null}
       {!org ? <div className="skeletons"><div className="skeleton" /></div> : (

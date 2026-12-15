@@ -179,7 +179,7 @@ export async function start({ owner = 'owner@example.test', edition, env = {} } 
     await page.getByRole('button', { name: 'New collection' }).click()
     await page.fill('input[aria-label="New collection name"]', name)
     await page.getByRole('button', { name: 'Create collection' }).click()
-    await page.locator('.entity-title h2', { hasText: name }).waitFor()
+    await page.locator('.entity-title h1', { hasText: name }).waitFor()
     await backToList(page, 'collections')
     await page.getByRole('button', { name: `Open ${name}` }).waitFor()
   }
@@ -188,19 +188,19 @@ export async function start({ owner = 'owner@example.test', edition, env = {} } 
     await page.getByRole('button', { name: 'New group' }).click()
     await page.fill('input[aria-label="New group name"]', name)
     await page.getByRole('button', { name: 'Create group' }).click()
-    await page.locator('.entity-title h2', { hasText: name }).waitFor()
+    await page.locator('.entity-title h1', { hasText: name }).waitFor()
     await backToList(page, 'groups')
     await page.getByRole('button', { name: `Open ${name}` }).waitFor()
   }
   async function openCollection(page, name) {
     await backToList(page, 'collections')
     await page.getByRole('button', { name: `Open ${name}` }).click()
-    await page.locator('.entity-title h2', { hasText: name }).waitFor()
+    await page.locator('.entity-title h1', { hasText: name }).waitFor()
   }
   async function openGroup(page, name) {
     await backToList(page, 'groups')
     await page.getByRole('button', { name: `Open ${name}` }).click()
-    await page.locator('.entity-title h2', { hasText: name }).waitFor()
+    await page.locator('.entity-title h1', { hasText: name }).waitFor()
   }
   async function addToGroup(page, group, who) {
     await openGroup(page, group)
