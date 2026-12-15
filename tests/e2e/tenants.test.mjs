@@ -30,6 +30,10 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
     await anita.waitForSelector('#ork-title')
     await anita.getByLabel('I have stored it somewhere safe').check()
     await anita.getByRole('button', { name: 'Done' }).click()
+    // Her invitation was for one company: the form does not stay to be refused.
+    await s.menu(anita, 'Organizations')
+    await anita.waitForSelector('#o-invited')
+    assert.equal(await anita.locator('#o-name').count(), 0)
 
     await op.reload(); await s.unlock(op, 'op@example.test')
     await op.getByRole('button', { name: 'Manage Acme Corp' }).click()

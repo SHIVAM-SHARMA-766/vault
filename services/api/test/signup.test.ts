@@ -112,3 +112,23 @@ test('a declined request is gone and approves nothing', async () => {
   assert.deepEqual([st['approved'], st['requested']], [false, false])
   assert.equal((await h.request('POST', '/api/auth/register', { body: registration({ email: EMAIL, accountToken: acct['accountToken'] }) })).status, 403)
 })
+
+test('support lists vault requests as well as answering them; marketing sees neither', async () => {
+  const { h, owner } = await withOwner('open')
+  const staff = async (role: string) => {
+    const r = await h.request('POST', '/api/auth/register', { ip: ip(), body: registration({ email: `${role}@example.com`, authKey: fixtureB64(role) }) })
+    assert.equal(r.status, 201, JSON.stringify(r.body))
+    assert.equal((await h.request('PUT', `/api/admin/users/${r.body['userId']}/role`, { token: owner, body: { role } })).status, 200)
+    return String(r.body['accessToken'])
+  }
+  const support = await staff('support')
+  const marketing = await staff('marketing')
+  await h.request('PUT', '/api/admin/settings', { token: owner, body: { registration: 'invite' } })
+  const acct = await signUp(h)
+  await h.request('POST', '/api/auth/vault/request', { body: { accountToken: acct['accountToken'] } })
+  const list = await h.request('GET', '/api/admin/vault-requests', { token: support })
+  assert.equal(list.status, 200)
+  const [first] = list.body['requests'] as { userId: string }[]
+  assert.equal((await h.request('POST', `/api/admin/vault-requests/${first!.userId}/approve`, { token: support })).status, 200)
+  assert.equal((await h.request('GET', '/api/admin/vault-requests', { token: marketing })).status, 403)
+})

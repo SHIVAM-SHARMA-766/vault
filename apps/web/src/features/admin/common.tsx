@@ -98,3 +98,9 @@ export const ROLE_HELP: Record<Role, string> = {
   user: 'No admin access.',
 }
 
+
+/** Whether this role may act on an account holding that one. The server's own
+ *  rule (services/api roles.ts, outranks), repeated here only so the console
+ *  does not offer what the server would refuse. */
+const RANK: Record<Role, number> = { owner: 5, admin: 4, support: 3, marketing: 2, viewer: 1, user: 0 }
+export const outranks = (actor: Role, target: Role): boolean => actor === 'owner' ? target !== 'owner' : RANK[actor] > RANK[target]

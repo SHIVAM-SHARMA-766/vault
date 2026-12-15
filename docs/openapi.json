@@ -6275,7 +6275,7 @@
             "bearer": []
           }
         ],
-        "x-permission": "users.read",
+        "x-permission": "invites.read",
         "responses": {
           "2XX": {
             "description": "Success. JSON."

@@ -11,7 +11,8 @@ import { IconDownload, IconRefresh, IconSearch, IconUser, IconX } from '../../ui
 import { ConfirmButton, useToast } from '../../ui/kit.js'
 import { day } from '../../lib/format.js'
 import { Link, href } from '../../lib/router.js'
-import { EmptyState, ErrorBox, ROLE_HELP, ROLE_LABELS, Section, ago, run, when } from './common.js'
+import { actionName } from './AuditLog.js'
+import { EmptyState, ErrorBox, ROLE_HELP, ROLE_LABELS, Section, ago, outranks, run, when } from './common.js'
 
 const PAGE_SIZES = [25, 50, 100, 200]
 type Status = NonNullable<AdminUserQuery['status']>
@@ -31,7 +32,7 @@ export function presetUsersFilter(q: Partial<AdminUserQuery>): void { preset = q
 
 export const nameOf = (u: Pick<AdminUser, 'email' | 'label'>) => u.email || u.label || 'Unnamed account'
 
-export function Users({ selfId, canWrite, canRoles }: { selfId: string; canWrite: boolean; canRoles: boolean }) {
+export function Users({ selfId, selfRole, canWrite, canRoles }: { selfId: string; selfRole: Role; canWrite: boolean; canRoles: boolean }) {
   const toast = useToast()
   const [query, setQuery] = useState<AdminUserQuery>(() => { const q = { sort: 'created' as const, dir: 'desc' as const, limit: 50, offset: 0, ...preset }; preset = null; return q })
   const [text, setText] = useState('')
@@ -60,7 +61,7 @@ export function Users({ selfId, canWrite, canRoles }: { selfId: string; canWrite
   const reload = () => load(query)
 
   const users = page?.users ?? []
-  const selectable = users.filter((u) => u.userId !== selfId && u.role !== 'owner')
+  const selectable = users.filter((u) => u.userId !== selfId && outranks(selfRole, u.role))
   const allChecked = selectable.length > 0 && selectable.every((u) => selected.has(u.userId))
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
@@ -158,7 +159,7 @@ export function Users({ selfId, canWrite, canRoles }: { selfId: string; canWrite
                 return (
                   <tr key={u.userId} className={`row-link ${u.disabled ? 'row-disabled' : ''}`} onClick={() => setOpen(u.userId)}>
                     {canWrite ? <td className="check-col" onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" aria-label={`Select ${nameOf(u)}`} checked={selected.has(u.userId)} disabled={self || u.role === 'owner'} onChange={() => toggle(u.userId)} />
+                      <input type="checkbox" aria-label={`Select ${nameOf(u)}`} checked={selected.has(u.userId)} disabled={self || !outranks(selfRole, u.role)} onChange={() => toggle(u.userId)} />
                     </td> : null}
                     <td>
                       <button type="button" className="acct-button acct-with-avatar" onClick={(e) => { e.stopPropagation(); setOpen(u.userId) }} aria-label={`Open ${nameOf(u)}`}>
@@ -194,15 +195,15 @@ export function Users({ selfId, canWrite, canRoles }: { selfId: string; canWrite
         </div>
       ) : null}
 
-      {open ? <UserPanel id={open} selfId={selfId} canWrite={canWrite} canRoles={canRoles} onClose={() => setOpen(null)} onChanged={reload} /> : null}
+      {open ? <UserPanel id={open} selfId={selfId} selfRole={selfRole} canWrite={canWrite} canRoles={canRoles} onClose={() => setOpen(null)} onChanged={reload} /> : null}
     </Section>
   )
 }
 
 /** One account in full: what it is, its devices and organizations, what staff
  *  did to it, and every action, the dangerous ones last. */
-function UserPanel({ id, selfId, canWrite, canRoles, onClose, onChanged }: {
-  id: string; selfId: string; canWrite: boolean; canRoles: boolean; onClose: () => void; onChanged: () => Promise<void>
+function UserPanel({ id, selfId, selfRole, canWrite, canRoles, onClose, onChanged }: {
+  id: string; selfId: string; selfRole: Role; canWrite: boolean; canRoles: boolean; onClose: () => void; onChanged: () => Promise<void>
 }) {
   const toast = useToast()
   const [d, setD] = useState<AdminUserDetail | null>(null)
@@ -223,7 +224,9 @@ function UserPanel({ id, selfId, canWrite, canRoles, onClose, onChanged }: {
 
   const u = d?.user
   const self = id === selfId
-  const touchable = canWrite && !self && u?.role !== 'owner'
+  // The server refuses an account of equal or higher rank; so does this panel.
+  const touchable = canWrite && !self && !!u && outranks(selfRole, u.role)
+  const mine = canWrite && self
   const name = u ? nameOf(u) : ''
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -264,7 +267,7 @@ function UserPanel({ id, selfId, canWrite, canRoles, onClose, onChanged }: {
                   <button className="btn btn-primary btn-sm" type="submit">Save</button>
                   <button className="link" type="button" onClick={() => setLabel(null)}>Cancel</button>
                 </form>
-              ) : <>{u.label || <span className="muted">None</span>}{canWrite ? <> · <button className="link" onClick={() => setLabel(u.label ?? '')}>Edit label</button></> : null}</>}</dd>
+              ) : <>{u.label || <span className="muted">None</span>}{touchable || mine ? <> · <button className="link" onClick={() => setLabel(u.label ?? '')}>Edit label</button></> : null}</>}</dd>
               <dt>Role</dt>
               <dd>{canRoles && u.role !== 'owner' && !self ? (
                 <select className="role-select" value={u.role} aria-label="Role" title={ROLE_HELP[u.role]}
@@ -292,10 +295,11 @@ function UserPanel({ id, selfId, canWrite, canRoles, onClose, onChanged }: {
 
             <h3>Staff activity</h3>
             {d.activity.length === 0 ? <p className="muted small">No admin action has touched this account.</p> : (
-              <ul className="plain-list">{d.activity.map((a, i) => <li key={i}><span>{a.action}</span> <span className="muted small">{a.actorLabel ? `by ${a.actorLabel} · ` : ''}{when(a.at)}{a.detail ? ` · ${a.detail}` : ''}</span></li>)}</ul>
+              <ul className="plain-list">{d.activity.map((a, i) => <li key={i}><span>{actionName(a.action)}</span> <span className="muted small">{a.actorLabel ? `by ${a.actorLabel} · ` : ''}{when(a.at)}{a.detail ? ` · ${a.detail}` : ''}</span></li>)}</ul>
             )}
 
-            {canWrite ? <>
+            {canWrite && !touchable && !mine ? <p className="muted small panel-readonly">{u.role === 'owner' ? 'An owner’s account cannot be changed from the console.' : 'Only an owner can change an admin’s account.'}</p> : null}
+            {touchable || mine ? <>
               <h3>Actions</h3>
               <div className="action-list">
                 <button className="btn btn-secondary btn-sm" disabled={d.sessions.length === 0} onClick={() => void act((t) => api.admin.revokeSessions(t, id), 'Sessions revoked')}>Sign out everywhere</button>

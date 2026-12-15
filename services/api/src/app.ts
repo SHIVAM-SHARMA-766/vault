@@ -305,7 +305,7 @@ export function buildRouter(app: App): Router {
   router.put('/api/admin/users/:id/disabled', admined('users.write', (u, e, id, r) => admin.setDisabled(app, u, r, e, id)), 'Disable or enable an account')
   router.post('/api/admin/users/:id/offboard', sensitive('users.write', (u, _e, id, r) => admin.offboard(app, u, r, id)), 'Offboard an account: disable, sign out, remove from organizations')
   router.post('/api/admin/users/:id/revoke-sessions', admined('users.write', (u, _e, id, r) => admin.revokeSessions(app, u, r, id)), 'Sign an account out everywhere')
-  router.get('/api/admin/vault-requests', admined('users.read', () => signup.listRequests(app)), 'Requests for a vault from accounts without one')
+  router.get('/api/admin/vault-requests', admined('invites.read', () => signup.listRequests(app)), 'Requests for a vault from accounts without one')
   router.post('/api/admin/vault-requests/:id/approve', admined('invites.write', (u, _e, id) => signup.decide(app, u, id, true)), 'Approve a request for a vault; the person is emailed')
   router.post('/api/admin/vault-requests/:id/decline', admined('invites.write', (u, _e, id) => signup.decide(app, u, id, false)), 'Decline a request for a vault')
   router.post('/api/admin/users/:id/reset-account-password', sensitive('users.write', (u, _e, id, r) => admin.resetAccountPassword(app, u, r, id)), 'Clear an account\'s account password, so they set a new one after signing in with the master password')
