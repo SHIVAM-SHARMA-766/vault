@@ -116,6 +116,8 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
     if (await run(toast, (t) => api.admin.setRegistration(t, mode), `Registration is now ${mode}`)) await reload()
   }
 
+  if (wizard && data) return <SetupWizard data={data} onClose={() => { setWizard(false); setEpoch((n) => n + 1); void reload() }} onInvite={() => onGo('invites')} />
+
   return (
     <Section title="Overview" sub="The state of the service at a glance."
              actions={<button className="btn btn-secondary btn-sm" onClick={() => void reload()}><IconRefresh size={15} />Refresh</button>}>
@@ -131,7 +133,6 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
           </div>
           {canWrite ? <SetupChecklist data={data} onGo={onGo} onWizard={() => setWizard(true)} /> : null}
           {features.invitations ? <NeedsAttention onGo={onGo} /> : null}
-          {wizard ? <SetupWizard data={data} onClose={() => { setWizard(false); setEpoch((n) => n + 1); void reload() }} onInvite={() => onGo('invites')} /> : null}
 
           <div className="admin-cards">
             <div className={`admin-card ${backupStale ? 'card-warn' : ''}`}>
