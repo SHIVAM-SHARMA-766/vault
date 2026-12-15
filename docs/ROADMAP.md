@@ -483,6 +483,9 @@ project can do now. One item at a time, each finished in detail before the next.
 
 **Everywhere**
 - [x] E1 Status pills in sentence case ("Waiting for you", "Built in"), one style for all.
+- [x] E3 No browser pop-ups: every confirmation happens where the button was (a question,
+  Cancel, and the action in words), and the one prompt (a reason for access) is a field on the
+  row. 16 confirm() calls and one prompt() replaced; none is left.
 - [ ] E2 My organizations and Help & support: the page's main action where it belongs, forms
   that open from a button rather than sitting open at the bottom.
 

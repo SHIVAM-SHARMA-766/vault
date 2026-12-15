@@ -11,7 +11,7 @@ import { type EmergencyGrant, type EmergencyTrust, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { fingerprintOf } from '../orgs/trust.js'
 import { IconAlert, IconCheck, IconShield, IconX } from '../../ui/icons.js'
-import { CopyButton, useToast } from '../../ui/kit.js'
+import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { myIdentity } from '../orgs/model.js'
 import { SecretRow, TextRow } from '../vault/fields.js'
 import { when as fmtWhen } from '../../lib/format.js'
@@ -129,7 +129,9 @@ export function Emergency({ state }: { state: session.Unlocked }) {
           <li key={g.id} className="device-row">
             <div className="device-text"><span className="device-name">{g.fromName}</span>
               <span className="muted small">{g.status === 'accepted' ? 'Waiting for them to confirm you' : g.status === 'requested' ? `Requested · opens ${when(g.opensAt)} unless they reject it` : g.status === 'approved' ? 'Access open' : g.status === 'rejected' ? 'Your last request was rejected' : 'You can request access'}</span></div>
-            {g.status === 'confirmed' || g.status === 'rejected' ? <button className="btn btn-secondary btn-sm" onClick={() => { if (window.confirm(`Request access to ${g.fromName}'s vault? They will see the request.`)) void act((t) => api.emergency.request(t, g.id), 'Requested') }}>Request access</button> : null}
+            {g.status === 'confirmed' || g.status === 'rejected' ? <ConfirmButton label="Request access" danger={false} confirm="Yes, request it"
+                message={`Request access to ${g.fromName}'s vault? They will see the request.`}
+                onConfirm={() => act((t) => api.emergency.request(t, g.id), 'Requested')} /> : null}
             {g.status === 'approved' ? <button className="btn btn-primary btn-sm" onClick={() => void open(g)}>Open (read only)</button> : null}
           </li>
         ))}

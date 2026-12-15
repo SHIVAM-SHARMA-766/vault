@@ -82,8 +82,9 @@ test('share a collection between two people, confirmed by fingerprint, then remo
     await s.manage(alice, 'Acme', 'Activity')
     await alice.waitForSelector('.audit li:has-text("Bob opened AWS root in Finance")')
     await s.manage(alice, 'Acme', 'Members')
-    alice.once('dialog', (d) => d.accept())
     await alice.getByRole('button', { name: 'Remove Bob' }).click()
+
+    await alice.getByRole('button', { name: 'Yes, remove Bob' }).click()
     // Removal re-keys the collection automatically: Bob's old key is retired.
     await alice.waitForSelector('text=1 of 1 collection key(s) rotated')
     await s.manage(alice, 'Acme', 'Collections')

@@ -30,8 +30,9 @@ test('an owner makes an API token, a script uses it, and revoking stops it', asy
 
     await owner.getByRole('button', { name: 'Done' }).click()
     await owner.waitForSelector('td:has-text("Directory sync")')
-    owner.once('dialog', (d) => d.accept())
     await owner.getByRole('button', { name: 'Revoke Directory sync' }).click()
+
+    await owner.getByRole('button', { name: 'Yes, revoke' }).click()
     await owner.waitForSelector('text=Token revoked', { state: 'attached' })
     assert.equal((await fetch(`${s.base}/api/scim/v2/Users`, { headers: { authorization: `Bearer ${token}` } })).status, 401)
     assert.deepEqual(s.errors, [])

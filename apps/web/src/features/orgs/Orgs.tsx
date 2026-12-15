@@ -12,7 +12,7 @@ import { Link, href, navigate } from '../../lib/router.js'
 import { refreshScopes } from '../../lib/workspace.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconCheck, IconFolder, IconPlus, IconShield, IconUser, IconX } from '../../ui/icons.js'
-import { CopyButton, useToast } from '../../ui/kit.js'
+import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { type CollectionView, type OrgView, type Teams, useTeams } from './model.js'
 import { when } from '../../lib/format.js'
@@ -273,8 +273,12 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
                   <summary className="btn btn-ghost btn-sm" aria-label={`Account actions for ${m.label}`}>Account</summary>
                   <div className="account-menu-pop">
                     <button className="btn btn-ghost btn-sm" onClick={() => void accountAction('change it', (t) => api.admin.setDisabled(t, m.userId, !accountOf(m.userId)!.disabled), accountOf(m.userId)!.disabled ? `${m.label} can sign in again` : `${m.label} is disabled`)}>{accountOf(m.userId)!.disabled ? 'Enable sign-in' : 'Disable sign-in'}</button>
-                    {accountOf(m.userId)!.twoFactor ? <button className="btn btn-ghost btn-sm" onClick={() => { if (window.confirm(`Turn off two-factor sign-in for ${m.label}? Do this only after confirming who is asking.`)) void accountAction('reset it', (t) => api.admin.resetTwoFactor(t, m.userId), 'Two-factor sign-in turned off') }}>Reset two-factor</button> : null}
-                    <button className="btn btn-ghost btn-sm" onClick={() => { if (window.confirm(`Offboard ${m.label}? Their sign-in is disabled and every device signed out.`)) void accountAction('offboard', (t) => api.admin.offboard(t, m.userId), `${m.label} offboarded`) }}>Offboard…</button>
+                    {accountOf(m.userId)!.twoFactor ? <ConfirmButton className="btn btn-ghost btn-sm" label="Reset two-factor" confirm="Yes, turn it off"
+                      message={`Turn off two-factor sign-in for ${m.label}? Do this only after confirming who is asking.`}
+                      onConfirm={() => accountAction('reset it', (t) => api.admin.resetTwoFactor(t, m.userId), 'Two-factor sign-in turned off')} /> : null}
+                    <ConfirmButton className="btn btn-ghost btn-sm" label="Offboard…" confirm="Yes, offboard"
+                      message={`Offboard ${m.label}? Their sign-in is disabled and every device signed out.`}
+                      onConfirm={() => accountAction('offboard', (t) => api.admin.offboard(t, m.userId), `${m.label} offboarded`)} />
                   </div>
                 </details>
               ) : null}
@@ -285,8 +289,9 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
                 <button className="btn btn-secondary btn-sm" title="Their fingerprint changed: a signing key was added" onClick={async () => setReconfirming({ m, fp: await fingerprintOf(m.publicKey, m.currentSigningKey ?? null) })}>Re-confirm…</button>
               ) : null}
               {m.role !== 'owner' && m.userId !== selfId ? (
-                <button className="icon-btn icon-danger" aria-label={`Remove ${m.label}`} title="Remove" onClick={async () => {
-                  if (!window.confirm(`Remove ${m.label}? They lose access at once.`)) return
+                <ConfirmButton className="icon-btn icon-danger" ariaLabel={`Remove ${m.label}`} label={<IconX size={15} />}
+                  message={`Remove ${m.label}? They lose access at once.`} confirm={`Yes, remove ${m.label}`}
+                  onConfirm={async () => {
                   const r = await api.orgs.removeMember(await session.token(), org.id, m.userId)
                   await people.reload(); await teams.load()
                   // Re-key what they could open, where this admin can.
@@ -298,7 +303,7 @@ export function OrgMembers({ org, teams, selfId, people, direct = false }: { org
                   const keys = r.rotationNeeded.length ? ` ${rotated} of ${r.rotationNeeded.length} collection key(s) rotated.` : ''
                   const pw = r.passwordsToChange ? ` ${r.passwordsToChange} password${r.passwordsToChange === 1 ? '' : 's'} they could see ${r.passwordsToChange === 1 ? 'is' : 'are'} listed in Password health to change.` : ''
                   toast(`Removed.${keys}${pw}`)
-                }}><IconX size={15} /></button>
+                }} />
               ) : null}
             </div>
           </li>
@@ -466,11 +471,12 @@ export function PermissionSets({ org }: { org: OrgView }) {
             {x.builtin ? null : (
               <div className="device-actions">
                 <button className="btn btn-secondary btn-sm" onClick={() => setDraft({ id: x.id, name: x.name, level: x.level, reveal: x.reveal, fill: x.fill, export: x.export })}>Edit</button>
-                <button className="icon-btn icon-danger" aria-label={`Remove ${x.name}`} onClick={async () => {
-                  if (!window.confirm(`Remove the permission set ${x.name}?`)) return
-                  try { await api.orgs.deletePermissionSet(await session.token(), org.id, x.id); toast(`${x.name} removed`); await reload() }
-                  catch (err) { toast(err instanceof Error ? err.message : 'Could not remove it.', 'error') }
-                }}><IconX size={15} /></button>
+                <ConfirmButton className="icon-btn icon-danger" ariaLabel={`Remove ${x.name}`} label={<IconX size={15} />}
+                  message={`Remove the permission set ${x.name}?`} confirm="Yes, remove"
+                  onConfirm={async () => {
+                    try { await api.orgs.deletePermissionSet(await session.token(), org.id, x.id); toast(`${x.name} removed`); await reload() }
+                    catch (err) { toast(err instanceof Error ? err.message : 'Could not remove it.', 'error') }
+                  }} />
               </div>
             )}
           </li>
@@ -818,18 +824,21 @@ export function OrgRecovery({ org, teams }: { org: OrgView; teams: Teams }) {
   if (org.kind === 'direct') return null
   const colls = teams.collections.filter((c) => c.orgId === org.id)
   const covered = colls.filter((c) => c.recoveryCovered).length
+  async function makeKey() {
+            setBusy(true)
+            try { const r = await teams.makeRecoveryKey(org.id); setShown(r.recoveryKey); if (r.covered < r.total) toast(`${r.total - r.covered} collection(s) you cannot open are covered once someone who manages them opens the organization.`) }
+            catch (err) { toast(err instanceof Error ? err.message : 'Could not create it.', 'error') }
+            finally { setBusy(false) }
+  }
   return (
     <div className="org-recovery">
       {org.role === 'owner' && org.status === 'confirmed' ? (
         <p className="muted small">
           {org.recovery ? `Recovery key created ${when(org.recovery.createdAt)} · covers ${covered} of ${colls.length} collection${colls.length === 1 ? '' : 's'}. ` : 'No recovery key yet: if every owner and admin loses access, nobody can get this organization back. '}
-          <button className="link small" disabled={busy} onClick={async () => {
-            if (org.recovery && !window.confirm('Replace the recovery key? The old one stops working.')) return
-            setBusy(true)
-            try { const r = await teams.makeRecoveryKey(org.id); setShown(r.recoveryKey); if (r.covered < r.total) toast(`${r.total - r.covered} collection(s) you cannot open are covered once someone who manages them opens the organization.`) }
-            catch (err) { toast(err instanceof Error ? err.message : 'Could not create it.', 'error') }
-            finally { setBusy(false) }
-          }}>{org.recovery ? 'Replace the recovery key' : 'Create a recovery key'}</button>
+          {org.recovery
+            ? <ConfirmButton className="link small" disabled={busy} label="Replace the recovery key" danger={false}
+                             message="Replace the recovery key? The old one stops working." confirm="Yes, replace it" onConfirm={makeKey} />
+            : <button className="link small" disabled={busy} onClick={() => void makeKey()}>Create a recovery key</button>}
         </p>
       ) : org.recovery ? (
         recovering ? (
