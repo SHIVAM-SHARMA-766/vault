@@ -21,7 +21,7 @@ import { CommandPalette, type PaletteAction, ShortcutsDialog } from './CommandPa
 import { Shell } from '../../ui/Shell.js'
 import { EntryDetail } from './EntryDetail.js'
 import { EntryForm } from './EntryForm.js'
-import { FolderDialog } from './FolderDialog.js'
+import { DeleteStep, NameStep } from './PaneStep.js'
 import { VaultHome, rememberOpened } from './Home.js'
 import { type Decrypted, PERSONAL, type Folder, emptyEntry, stripMeta, useVault } from './model.js'
 import { type SharedEntry, canEdit, useTeams } from '../orgs/model.js'
@@ -75,6 +75,8 @@ export function Vault({ state }: { state: session.Unlocked }) {
   useEffect(() => { if (selectedId && state.userId) rememberOpened(state.userId, selectedId) }, [selectedId, state.userId])
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<Dialog>(null)
+  // Going somewhere else leaves a half-done folder or vault step behind.
+  useEffect(() => setDialog(null), [selectedId, filter, scope])
   const [palette, setPalette] = useState(false)
   const [shortcuts, setShortcuts] = useState(false)
   // Several items picked for one action (E5); null when not selecting.
@@ -358,7 +360,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
     : filter.kind === 'unfiled' ? t('No folder') : filter.kind === 'type' ? t(typeInfo(filter.type as EntryType).plural)
     : filter.kind === 'template' ? (view.templates.find((x) => x.id === filter.id)?.name ?? 'Template')
     : folderPath(folders, filter.id) || 'Folder'
-  const paneOpen = mode.kind === 'edit' || selected !== null
+  const paneOpen = mode.kind === 'edit' || selected !== null || dialog !== null
   const chips: { f: Filter; label: string }[] = [
     { f: { kind: 'all' }, label: t('All') }, { f: { kind: 'favorites' }, label: t('Favorites') },
     ...folders.filter((x) => !x.parentId).map((x) => ({ f: { kind: 'folder', id: x.id } as Filter, label: x.name })),
@@ -366,6 +368,53 @@ export function Vault({ state }: { state: session.Unlocked }) {
       .map((ty) => ({ f: { kind: 'type', type: ty.type } as Filter, label: t(ty.plural) })),
     { f: { kind: 'archive' }, label: t('Archive') },
   ]
+
+  const close = () => setDialog(null)
+  // Naming or deleting a folder or a vault: a step in the detail pane.
+  const step = !dialog ? null
+    : dialog.kind === 'new' ? (
+      <NameStep key={`new-${dialog.parentId ?? ''}`} title={dialog.parentId ? 'New folder inside' : 'New folder'}
+                {...(dialog.parentId ? { parentPath: folderPath(folders, dialog.parentId) } : {})} onCancel={close}
+                onSave={async (name) => {
+                  const id = await vault.saveFolder({ name, ...(dialog.parentId ? { parentId: dialog.parentId } : {}) })
+                  close(); setFilter({ kind: 'folder', id }); toast('Folder created')
+                }} />
+    ) : dialog.kind === 'rename' ? (
+      <NameStep key={`rename-${dialog.folder.id}`} title="Rename folder" initial={dialog.folder.name} onCancel={close}
+                onSave={async (name) => {
+                  const { id, ...content } = dialog.folder
+                  await vault.saveFolder({ ...content, name }, id)
+                  close(); toast('Folder renamed')
+                }} />
+    ) : dialog.kind === 'delete' ? (
+      <DeleteStep key={`delete-${dialog.folder.id}`} title={`Delete “${dialog.folder.name}”?`} submit="Delete folder" onCancel={close}
+                  onDelete={async () => {
+                    await vault.deleteFolder(dialog.folder.id)
+                    if (filter.kind === 'folder' && filter.id === dialog.folder.id) setFilter({ kind: 'all' })
+                    close(); toast('Folder deleted; its contents moved up')
+                  }}>
+        {dialog.folder.parentId ? `Its items and subfolders move up to “${folderPath(folders, dialog.folder.parentId)}”.` : 'Its subfolders move to the top level, and its items to “No folder”.'} Nothing inside is deleted.
+      </DeleteStep>
+    ) : dialog.kind === 'vault-new' ? (
+      <NameStep key="vault-new" title="New vault" label="Vault name" onCancel={close}
+                onSave={async (name) => {
+                  if (vault.vaults.some((v) => v.name.toLowerCase() === name.toLowerCase()) || name.toLowerCase() === PERSONAL.toLowerCase()) throw new Error('A vault with that name already exists.')
+                  const id = await vault.createVault({ name })
+                  close(); setScope(id); setSelectedId(null); toast(`Vault “${name}” created`)
+                }} />
+    ) : dialog.kind === 'vault-rename' ? (
+      <NameStep key={`vault-rename-${dialog.id}`} title="Rename vault" label="Vault name" initial={dialog.name} onCancel={close}
+                onSave={async (name) => { await vault.renameVault(dialog.id, { name }); close(); toast('Vault renamed') }} />
+    ) : (
+      <DeleteStep key={`vault-delete-${dialog.id}`} title={`Delete the vault “${dialog.name}”?`} submit="Delete vault" onCancel={close}
+                  onDelete={async () => {
+                    await vault.deleteVault(dialog.id)
+                    if (scope === dialog.id) setScope(null)
+                    close(); toast('Vault deleted')
+                  }}>
+        {(vaultCounts.get(dialog.id) ?? 0) ? `Its ${plural(vault.entries.filter((e) => e.vaultId === dialog.id).length)} move to ${PERSONAL} first, re-encrypted with its key.` : 'It is empty.'} Nothing is deleted but the vault.
+      </DeleteStep>
+    )
 
   return (
     <Shell
@@ -535,7 +584,9 @@ export function Vault({ state }: { state: session.Unlocked }) {
         </section>
 
         <section className="pane" aria-label="Details">
-          {mode.kind === 'edit' ? (
+          {/* An item being edited stays below the step, so nothing typed is lost. */}
+          {step}
+          {step && mode.kind !== 'edit' ? null : mode.kind === 'edit' ? (
             <EntryForm key={mode.id ?? 'new'} initial={mode.draft} id={mode.id} folders={folders}
                        shared={!!(mode.collectionId ?? sharedOf(entries.find((e) => e.id === mode.id)))}
                        vaultChoice={!mode.id && !mode.collectionId && vault.vaults.length ? {
@@ -597,78 +648,6 @@ export function Vault({ state }: { state: session.Unlocked }) {
         </section>
       </div>
 
-      {dialog?.kind === 'new' ? (
-        <FolderDialog title={dialog.parentId ? 'New folder inside' : 'New folder'}
-                      {...(dialog.parentId ? { parentPath: folderPath(folders, dialog.parentId) } : {})}
-                      onCancel={() => setDialog(null)}
-                      onSave={async (name) => {
-                        const id = await vault.saveFolder({ name, ...(dialog.parentId ? { parentId: dialog.parentId } : {}) })
-                        setDialog(null)
-                        setFilter({ kind: 'folder', id })
-                        toast('Folder created')
-                      }} />
-      ) : null}
-      {dialog?.kind === 'rename' ? (
-        <FolderDialog title="Rename folder" initial={dialog.folder.name}
-                      onCancel={() => setDialog(null)}
-                      onSave={async (name) => {
-                        const { id, ...content } = dialog.folder
-                        await vault.saveFolder({ ...content, name }, id)
-                        setDialog(null)
-                        toast('Folder renamed')
-                      }} />
-      ) : null}
-      {dialog?.kind === 'vault-new' ? (
-        <FolderDialog title="New vault" label="Vault name" onCancel={() => setDialog(null)}
-                      onSave={async (name) => {
-                        if (vault.vaults.some((v) => v.name.toLowerCase() === name.toLowerCase()) || name.toLowerCase() === PERSONAL.toLowerCase()) throw new Error('A vault with that name already exists.')
-                        const id = await vault.createVault({ name })
-                        setDialog(null); setScope(id); setSelectedId(null)
-                        toast(`Vault “${name}” created`)
-                      }} />
-      ) : null}
-      {dialog?.kind === 'vault-rename' ? (
-        <FolderDialog title="Rename vault" label="Vault name" initial={dialog.name} onCancel={() => setDialog(null)}
-                      onSave={async (name) => { await vault.renameVault(dialog.id, { name }); setDialog(null); toast('Vault renamed') }} />
-      ) : null}
-      {dialog?.kind === 'vault-delete' ? (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="del-vault">
-          <div className="modal">
-            <h2 id="del-vault">Delete the vault “{dialog.name}”?</h2>
-            <p className="muted">{(vaultCounts.get(dialog.id) ?? 0) ? `Its ${plural(vault.entries.filter((e) => e.vaultId === dialog.id).length)} move to ${PERSONAL} first, re-encrypted with its key.` : 'It is empty.'} Nothing is deleted but the vault.</p>
-            <div className="modal-actions">
-              <button className="btn btn-secondary" onClick={() => setDialog(null)}>Cancel</button>
-              <button className="btn btn-danger" onClick={async () => {
-                try {
-                  await vault.deleteVault(dialog.id)
-                  if (scope === dialog.id) setScope(null)
-                  setDialog(null)
-                  toast('Vault deleted')
-                } catch (err) { toast(err instanceof Error ? err.message : 'Could not delete the vault.', 'error') }
-              }}>Delete vault</button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-      {dialog?.kind === 'delete' ? (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="del-folder">
-          <div className="modal">
-            <h2 id="del-folder">Delete “{dialog.folder.name}”?</h2>
-            <p className="muted">Its items and subfolders move up to {dialog.folder.parentId ? `“${folderPath(folders, dialog.folder.parentId)}”` : 'no folder'}. Nothing inside is deleted.</p>
-            <div className="modal-actions">
-              <button className="btn btn-secondary" onClick={() => setDialog(null)}>Cancel</button>
-              <button className="btn btn-danger" onClick={async () => {
-                try {
-                  await vault.deleteFolder(dialog.folder.id)
-                  if (filter.kind === 'folder' && filter.id === dialog.folder.id) setFilter({ kind: 'all' })
-                  setDialog(null)
-                  toast('Folder deleted; its contents moved up')
-                } catch (err) { toast(err instanceof Error ? err.message : 'Could not delete the folder.', 'error') }
-              }}>Delete folder</button>
-            </div>
-          </div>
-        </div>
-      ) : null}
       {palette ? (
         <CommandPalette items={entries.filter((e) => !e.archived)} actions={paletteActions}
                         onOpenItem={(id) => { go({ kind: 'all' }); setSelectedId(id) }}

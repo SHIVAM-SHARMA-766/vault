@@ -1763,3 +1763,9 @@ td .inline-confirm { min-width: 300px; }
 .key-shown { display: grid; gap: 12px; }
 .org-recovery .key-shown { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 table.data tr.row-form > td { padding: 12px 14px 16px; white-space: normal; }
+/* The same steps in the vault: in the detail pane, and under an item's buttons. */
+.pane-step { margin: 24px; }
+.share-step { margin-bottom: 20px; max-width: none; }
+.share-step .grid-2 { margin: 0; }
+.share-step .share-link input { flex: 1; min-width: 0; }
+@media (max-width: 760px) { .pane-step { margin: 16px; } }

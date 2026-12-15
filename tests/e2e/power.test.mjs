@@ -80,7 +80,7 @@ test('select several items: favorite, move to a folder, archive, delete', async 
     for (const n of ['Alpha', 'Bravo', 'Charlie', 'Delta']) await add(page, n)
     await page.getByRole('button', { name: 'New folder', exact: true }).click()
     await page.fill('#fd-name', 'Work')
-    await page.locator('.modal').getByRole('button', { name: 'Save' }).click()
+    await page.locator('.pane-step').getByRole('button', { name: 'Save' }).click()
     await page.waitForSelector('.folder-item:has-text("Work")')
 
     await page.locator('.sidebar').getByRole('button', { name: /All items/ }).click()

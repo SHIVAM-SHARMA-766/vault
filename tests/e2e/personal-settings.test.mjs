@@ -22,7 +22,7 @@ test('masks, auto-hide, default folder and date style follow the person\'s choic
     await s.register(page, 'dev@example.test')
     await page.getByRole('button', { name: 'New folder', exact: true }).click()
     await page.fill('#fd-name', 'Personal')
-    await page.locator('.modal').getByRole('button', { name: 'Save' }).click()
+    await page.locator('.pane-step').getByRole('button', { name: 'Save' }).click()
     await page.waitForSelector('.folder-item:has-text("Personal")')
 
     await s.settings(page, 'Preferences')
