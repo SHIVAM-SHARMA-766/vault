@@ -694,7 +694,7 @@ function Invites({ canWrite, canRoles }: { canWrite: boolean; canRoles: boolean 
           {canWrite ? 'Create one above. Each code works once, and only its fingerprint is kept here.' : 'Invitations staff create appear here.'}
         </EmptyState>
       ) : <>
-        <div className="filter-chips invite-filter" role="group" aria-label="Show invitations">
+        <div className="health-chips invite-filter" role="group" aria-label="Show invitations">
           {(['all', 'active', 'used', 'expired'] as const).map((f) => (
             <button key={f} className={`chip ${show === f ? 'chip-active' : ''}`} aria-pressed={show === f} onClick={() => setShow(f)}>
               {f === 'all' ? 'All' : f[0]!.toUpperCase() + f.slice(1)} <span className="chip-count">{f === 'all' ? data.invites.length : data.invites.filter((i) => i.status === f).length}</span>

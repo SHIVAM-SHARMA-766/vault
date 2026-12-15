@@ -1720,3 +1720,4 @@ td .inline-confirm { min-width: 300px; }
 .orgs-table .org-count { display: block; color: var(--text); }
 .orgs-table .org-sub { display: block; }
 .orgs-table td { vertical-align: top; white-space: normal; }
+.desk-search { max-width: 460px; margin: 0 0 12px; }

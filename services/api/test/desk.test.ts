@@ -162,3 +162,16 @@ test('security: a desk 2FA reset follows rank — an admin cannot reset an owner
     assert.equal((await h.request('POST', `/api/admin/desk/${t.id}/reset-2fa`, { token: admin1.token })).status, 403, t.requester.email)
   }
 })
+
+test('staff see who a ticket is assigned to, by name', async () => {
+  const h = harness({ mail: true })
+  const owner = await staff(h)
+  const me = ((await h.request('GET', '/api/auth/me', { token: owner })).body['userId']) as string
+  await h.request('POST', '/api/desk/requests', { body: { kind: 'access', name: 'Riya', email: 'riya@example.test' } })
+  const id = ((await h.request('GET', '/api/admin/desk', { token: owner })).body['tickets'] as { id: string }[])[0]!.id
+  const assigned = await h.request('PUT', `/api/admin/desk/${id}`, { token: owner, body: { assignee: me } })
+  assert.equal(assigned.status, 200)
+  assert.equal((assigned.body['ticket'] as { assigneeName: string }).assigneeName, 'boss@example.test')
+  const q = (await h.request('GET', '/api/admin/desk', { token: owner })).body['tickets'] as { assignee: string; assigneeName: string | null }[]
+  assert.deepEqual([q[0]!.assignee, q[0]!.assigneeName], [me, 'boss@example.test'])
+})
