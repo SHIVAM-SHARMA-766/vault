@@ -465,7 +465,7 @@ project can do now. One item at a time, each finished in detail before the next.
 - [ ] R2 Staff see only what their role allows, everywhere: no button that ends in "forbidden".
 
 **Organization pages (admin console, organization scope)**
-- [ ] O1 One layout with the server pages: no inner card repeating the organization's name on
+- [x] O1 One layout with the server pages: no inner card repeating the organization's name on
   every page; Policies and Activity lose the card-in-a-card and the repeated title.
 - [ ] O2 Groups and Collections: add one with a proper action, not a bare input row; each group
   and collection shows its people and access at a glance.

@@ -94,7 +94,7 @@ test('joining an organization: told what to do while waiting, welcomed once conf
     await alice.waitForSelector('#ork-title')
     await alice.getByLabel('I have stored it somewhere safe').check()
     await alice.getByRole('button', { name: 'Done' }).click()
-    await alice.waitForSelector('.org-card h2:has-text("Acme")')
+    await alice.waitForSelector('.console-org .crumbs-admin li:has-text("Acme")')
     await alice.fill('input[aria-label="Email to invite"]', 'bob@example.test')
     await alice.getByRole('button', { name: 'Invite', exact: true }).click()
     await alice.waitForSelector('text=has not joined yet')

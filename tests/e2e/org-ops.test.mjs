@@ -18,7 +18,7 @@ test('an organization backup opens in Import & export, each collection a folder'
     await alice.waitForSelector('#ork-title')
     await alice.getByLabel('I have stored it somewhere safe').check()
     await alice.getByRole('button', { name: 'Done' }).click()
-    await alice.waitForSelector('.org-card h2:has-text("Acme")')
+    await alice.waitForSelector('.console-org .crumbs-admin li:has-text("Acme")')
     // Managed from the admin console (decisions/0031).
     await s.manage(alice, 'Acme', 'Collections')
     await alice.fill('input[aria-label="New collection name"]', 'Finance')
