@@ -15,6 +15,8 @@ test('an account is a page: its address, back to the same list, and gone once de
     for (const n of ['nora', 'noel', 'cy']) await s.register(await s.person(), `${n}@example.test`)
     await s.menu(owner, 'Admin console')
     await owner.locator('.console-layout .sidebar .side-item', { hasText: 'Users' }).click()
+    // The whole list first, or "cy is gone" is true before anything has loaded.
+    await owner.getByRole('button', { name: 'Open cy@example.test' }).waitFor()
     // Not a hex letter: the search also matches the start of an account's id.
     await owner.getByLabel('Search users').fill('no')
     await owner.getByRole('button', { name: 'Open cy@example.test' }).waitFor({ state: 'detached' })
