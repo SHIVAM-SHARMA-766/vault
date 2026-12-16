@@ -5,9 +5,10 @@
 import { useEffect, useState } from 'react'
 
 import { type DeviceSession, api } from '../../lib/api.js'
+import { useLoad } from '../../lib/load.js'
 import * as session from '../../lib/session.js'
 import { IconClock, IconEdit, IconLock } from '../../ui/icons.js'
-import { useToast } from '../../ui/kit.js'
+import { LoadFailed, useToast } from '../../ui/kit.js'
 import { when } from '../../lib/format.js'
 
 
@@ -42,7 +43,7 @@ export function Devices() {
     <section className="settings-card" aria-labelledby="s-sessions">
       <div className="settings-card-head"><IconLock size={18} /><h2 id="s-sessions">Signed-in devices</h2></div>
       <p className="muted small">Every browser signed in to this account. Sign out any you do not recognize, then change your master password.</p>
-      {error ? <p className="muted small">{error}</p> : rows === null ? <p className="muted small">Loading…</p> : (
+      {error ? <LoadFailed error={error} onRetry={load} /> : rows === null ? <p className="muted small">Loading…</p> : (
         <ul className="device-list">
           {rows.map((r) => (
             <li key={r.id} className="device-row">
@@ -120,20 +121,18 @@ const KIND: Record<string, string> = {
   'emergency-access': 'Emergency access was used',
 }
 
+const loadActivity = (t: string) => api.activity(t)
+
 export function Activity() {
-  const [events, setEvents] = useState<{ kind: string; at: string; ip: string; device: string }[] | null>(null)
+  const { data, error, reload } = useLoad(loadActivity)
+  const events = data?.events ?? null
   const [all, setAll] = useState(false)
-  useEffect(() => {
-    void (async () => {
-      try { setEvents((await api.activity(await session.token())).events) } catch { setEvents([]) }
-    })()
-  }, [])
   const shown = all ? events ?? [] : (events ?? []).slice(0, 8)
   return (
     <section className="settings-card" aria-labelledby="s-activity">
       <div className="settings-card-head"><IconClock size={18} /><h2 id="s-activity">Security activity</h2></div>
       <p className="muted small">Sign-ins and account changes from the last ninety days. The server records when and from where, never what is in your vault.</p>
-      {events === null ? <p className="muted small">Loading…</p> : events.length === 0 ? <p className="muted small">Nothing recorded yet.</p> : (
+      {error ? <LoadFailed error={error} onRetry={() => reload()} /> : !events ? <p className="muted small">Loading…</p> : events.length === 0 ? <p className="muted small">Nothing recorded yet.</p> : (
         <ul className="activity-list">
           {shown.map((e, i) => (
             <li key={`${e.at}-${i}`}>

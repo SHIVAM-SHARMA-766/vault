@@ -7,7 +7,7 @@ import { type ShareRow, api } from '../../lib/api.js'
 import { openLabel } from '../../lib/share.js'
 import * as session from '../../lib/session.js'
 import { IconLink } from '../../ui/icons.js'
-import { useToast } from '../../ui/kit.js'
+import { LoadFailed, useToast } from '../../ui/kit.js'
 import { when } from '../../lib/format.js'
 
 const STATUS: Record<ShareRow['status'], [string, string]> = {
@@ -17,12 +17,14 @@ const STATUS: Record<ShareRow['status'], [string, string]> = {
 export function ShareLinks({ vaultKey }: { vaultKey: Uint8Array }) {
   const toast = useToast()
   const [rows, setRows] = useState<(ShareRow & { name: string })[] | null>(null)
+  const [error, setError] = useState('')
 
   async function load() {
     try {
       const { shares } = await api.shares.list(await session.token())
       setRows(await Promise.all(shares.map(async (s) => ({ ...s, name: await openLabel(s.id, s.labelBlob, vaultKey) }))))
-    } catch { setRows([]) }
+      setError('')
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not load your links.') }
   }
   useEffect(() => { void load() }, [vaultKey])
 
@@ -35,7 +37,7 @@ export function ShareLinks({ vaultKey }: { vaultKey: Uint8Array }) {
     <section className="settings-card" aria-labelledby="s-links">
       <div className="settings-card-head"><IconLink size={18} /><h2 id="s-links">Share links</h2></div>
       <p className="muted small">Links you made with <strong>Link</strong> on an item. Each opens an encrypted copy without an account. Opening one appears in your activity below.</p>
-      {rows === null ? <p className="muted small">Loading…</p> : rows.length === 0 ? <p className="muted small">No links yet.</p> : (
+      {error ? <LoadFailed error={error} onRetry={load} /> : rows === null ? <p className="muted small">Loading…</p> : rows.length === 0 ? <p className="muted small">No links yet.</p> : (
         <ul className="device-list">
           {rows.map((r) => {
             const [label, cls] = STATUS[r.status]

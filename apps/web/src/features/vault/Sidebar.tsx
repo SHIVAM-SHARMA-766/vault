@@ -40,6 +40,8 @@ export function Sidebar({ filter, setFilter, counts, folders, folderCounts, coll
 }) {
   const { templates } = usePrefs() // also redraws when the idle lock changes
   const tree = folderTree(folders)
+  // Without counts the vault has not been read: "none yet" would be a guess.
+  const unread = counts['all'] === undefined
   const shownTemplates = templates.filter((tp) => counts[`tpl:${tp.id}`] || (filter.kind === 'template' && filter.id === tp.id))
   const shownTypes = TYPES.filter(({ type }) => counts[type] || (filter.kind === 'type' && filter.type === type))
   return (
@@ -68,7 +70,7 @@ export function Sidebar({ filter, setFilter, counts, folders, folderCounts, coll
                 </span>
               </div>
             ))}
-          </> : <p className="sidebar-empty">Only Personal. Add one for work or family.</p>}
+          </> : unread ? null : <p className="sidebar-empty">Only Personal. Add one for work or family.</p>}
         </div>
       ) : null}
       <SideItem active={filter.kind === 'all'} onClick={() => setFilter({ kind: 'all' })} icon={<IconGrid size={16} />} label={t('All items')} count={counts['all']} />
@@ -80,7 +82,7 @@ export function Sidebar({ filter, setFilter, counts, folders, folderCounts, coll
         <span>{t('Folders')}</span>
         <button className="icon-btn icon-sm" title={t('New folder')} aria-label={t('New folder')} onClick={() => onNewFolder()}><IconPlus size={14} /></button>
       </div>
-      {tree.length === 0 ? <p className="sidebar-empty">{t('No folders yet.')}</p> : null}
+      {tree.length === 0 && !unread ? <p className="sidebar-empty">{t('No folders yet.')}</p> : null}
       {tree.map((node) => (
         <FolderItem key={node.folder.id} node={node} filter={filter} setFilter={setFilter} counts={folderCounts}
                     onNew={onNewFolder} onRename={onRenameFolder} onDelete={onDeleteFolder} />

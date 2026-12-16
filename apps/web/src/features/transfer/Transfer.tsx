@@ -11,7 +11,7 @@ import { UnsealError } from '@vault/crypto'
 import { Link } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconCheck, IconDownload, IconLock, IconUpload } from '../../ui/icons.js'
-import { Check, PasswordInput, typeInfo, useToast } from '../../ui/kit.js'
+import { LoadFailed, Check, PasswordInput, typeInfo, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { useVault } from '../vault/model.js'
 import {
@@ -34,9 +34,14 @@ export function Transfer({ state }: { state: session.Unlocked }) {
           <h1>Import &amp; export</h1>
           <p className="muted">Files are read and written in this browser. Nothing leaves it unencrypted.</p>
         </div>
-        <Import state={state} vault={vault} />
-        <EncryptedExport vault={vault} />
-        <CsvExport state={state} vault={vault} />
+        {/* Without the vault an import cannot see duplicates, and an export
+            would be an empty file that looks like a backup. */}
+        {!vault.loaded ? (vault.error && !vault.loading ? <LoadFailed error={`Your vault could not be loaded, so there is nothing to import into or export yet. ${vault.error}`} onRetry={vault.retry} />
+          : <div className="skeletons">{[0, 1].map((i) => <div key={i} className="skeleton" />)}</div>) : <>
+          <Import state={state} vault={vault} />
+          <EncryptedExport vault={vault} />
+          <CsvExport state={state} vault={vault} />
+        </>}
       </main>
     </Shell>
   )

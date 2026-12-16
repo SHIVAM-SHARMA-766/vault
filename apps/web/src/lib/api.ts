@@ -115,7 +115,7 @@ async function send<T>(
       // Plain words and a next step (packages/core errors.ts). A server fault
       // keeps its request id, which matches the server's log.
       friendlyError({
-        status: response.status, code, message: String(payload['message'] ?? ''),
+        status: response.status, code, message: String(payload['message'] ?? ''), reading: method === 'GET',
         retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined,
         requestId: typeof payload['requestId'] === 'string' ? payload['requestId'] : undefined,
       }),

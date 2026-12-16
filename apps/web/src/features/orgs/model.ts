@@ -4,6 +4,7 @@
 // the org keys and collection keys sealed to this account, which open names
 // and items. The server sees none of them.
 
+import { byName } from '../../lib/sort.js'
 import { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -208,7 +209,7 @@ export function useTeams(vaultKey: Uint8Array) {
         void sealCollectionKeyForRecovery(fromBase64Url(rec.publicKey), c.key, c.id, c.keyVersion)
           .then((blob) => api.orgs.setCollectionRecovery(token, c.orgId, c.id, c.keyVersion, blob)).catch(() => { /* next time */ })
       }
-      entries.sort((a, b) => a.name.localeCompare(b.name))
+      entries.sort(byName)
       // The strictest idle policy among confirmed organizations sets the lock.
       const idle = rows.map((r) => (r.status === 'confirmed' ? r.policies.maxIdleMinutes : null)).filter((m): m is number => !!m)
       session.setIdleLimit(idle.length ? Math.min(...idle) : null)

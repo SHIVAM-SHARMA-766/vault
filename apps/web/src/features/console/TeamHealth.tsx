@@ -3,6 +3,7 @@
 // admin's browser exactly as the personal health check is. The server sees no
 // password and no score. The report lists items, not people.
 
+import { byName } from '../../lib/sort.js'
 import { useMemo, useState } from 'react'
 
 import { ISSUES, type Issue, PASSWORD_ISSUES, analyse } from '@vault/core'
@@ -40,7 +41,7 @@ export function TeamHealth({ org, teams }: { org: OrgView; teams: Teams }) {
   })
   const flagged = items.filter((e) => (report.issues.get(e.id) ?? []).length > 0)
     .filter((e) => filter === 'all' || (report.issues.get(e.id) ?? []).includes(filter))
-    .sort((a, b) => (report.issues.get(b.id)?.length ?? 0) - (report.issues.get(a.id)?.length ?? 0) || a.name.localeCompare(b.name))
+    .sort((a, b) => (report.issues.get(b.id)?.length ?? 0) - (report.issues.get(a.id)?.length ?? 0) || byName(a, b))
 
   async function runBreachCheck() {
     const passwords = [...new Set(items.map((e) => e.password).filter((p): p is string => !!p))]
@@ -103,7 +104,7 @@ export function TeamHealth({ org, teams }: { org: OrgView; teams: Teams }) {
                       <span className="device-name">{e.name}</span>
                       <span className="muted small">{where(e.collectionId)}{e.passwordChangedAt ? ` · changed ${when(e.passwordChangedAt)}` : ''}</span>
                     </div>
-                    <span className="health-issues">
+                    <span className="team-issues">
                       {(report.issues.get(e.id) ?? []).map((i) => <span key={i} className={`pill ${PASSWORD_ISSUES.includes(i) ? 'pill-danger' : ''}`} title={ISSUES.find((x) => x.issue === i)!.advice}>{ISSUES.find((x) => x.issue === i)!.label}</span>)}
                     </span>
                   </li>

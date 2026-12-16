@@ -17,6 +17,7 @@ export function TenantPage({ id, parent, canWrite, onChanged }: { id: string; pa
   const [seats, setSeats] = useState('')
   const [domain, setDomain] = useState('')
   const load = useCallback(async () => {
+    setError('')
     try {
       const d = await api.admin.tenant(await session.token(), id)
       setT(d); setSeats(d.seatLimit === null ? '' : String(d.seatLimit))
@@ -28,7 +29,7 @@ export function TenantPage({ id, parent, canWrite, onChanged }: { id: string; pa
   return (
     <Section title={t?.hint || 'Company'} parent={parent} sub={t?.createdAt ? `Created ${when(t.createdAt)}` : null}>
       <div className="admin-detail">
-        <ErrorBox error={error} />
+        <ErrorBox error={error} onRetry={load} />
         {!t ? (error ? null : <div className="skeleton" />) : (
           <>
             <div className="pill-row">

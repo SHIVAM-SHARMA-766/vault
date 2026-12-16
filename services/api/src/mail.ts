@@ -144,7 +144,7 @@ export function vaultApprovedMessage(origin: string): Omit<Message, 'to'> {
   return {
     template: 'vaultApproved',
     subject: 'Your Vault is ready to create',
-    text: `Your request for a vault was approved. Sign in at ${origin}/app/ with your account password, then choose a master password: it opens your vault, and nobody can reset it, so keep it safe.\n\n— Vault at ${origin}\nYour address was kept only while your request waited, so it could be answered, and has now been deleted.`,
+    text: `Your request for a vault was approved. Sign in at ${origin}/app/ with your account password, then choose a master password: it opens your vault, and nobody can reset it, so keep it safe.\n\n— Vault at ${origin}\nYour address is your username here, so the server keeps it, encrypted, with your account.`,
   }
 }
 

@@ -3,6 +3,7 @@
 // vaults you can request yourself. Your vault key is sealed to a contact only
 // after you confirm their fingerprint.
 
+import { byName } from '../../lib/sort.js'
 import { useCallback, useEffect, useState } from 'react'
 
 import { type EntryContent, Keyring, fromBase64Url, openEmergencyKey, openEntry, openVaults, sealEmergencyKey } from '@vault/crypto'
@@ -11,7 +12,7 @@ import { type EmergencyGrant, type EmergencyTrust, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { fingerprintOf } from '../orgs/trust.js'
 import { IconAlert, IconCheck, IconPlus, IconShield, IconX } from '../../ui/icons.js'
-import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
+import { LoadFailed, ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { myIdentity } from '../orgs/model.js'
 import { SecretRow, TextRow } from '../vault/fields.js'
 import { when as fmtWhen } from '../../lib/format.js'
@@ -63,10 +64,16 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
   const [confirming, setConfirming] = useState<{ g: EmergencyGrant; fp: string } | null>(null)
   const [viewing, setViewing] = useState<{ from: string; entries: (EntryContent & { id: string })[] } | null>(null)
 
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+
   const load = useCallback(async () => {
-    const t = await session.token()
-    const [a, b] = await Promise.all([api.emergency.mine(t), api.emergency.trusted(t)])
-    setGrants(a.grants); setTrust(b)
+    setError('')
+    try {
+      const t = await session.token()
+      const [a, b] = await Promise.all([api.emergency.mine(t), api.emergency.trusted(t)])
+      setGrants(a.grants); setTrust(b); setLoaded(true)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not load your trusted contacts.') }
   }, [])
   useEffect(() => { void load() }, [load])
   const act = async (fn: (t: string) => Promise<unknown>, done: string) => {
@@ -84,7 +91,7 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
         const k = ring.keyFor(e.vaultId)
         try { return k ? { ...(await openEntry(e.id, e.blob, k)), id: e.id } : null } catch { return null }
       }))).filter((e): e is EntryContent & { id: string } => e !== null)
-      entries.sort((a, b) => a.name.localeCompare(b.name))
+      entries.sort(byName)
       setViewing({ from: g.fromName, entries })
     } catch (err) { toast(err instanceof Error ? err.message : 'Could not open it.', 'error') }
   }
@@ -95,7 +102,8 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
         <button type="button" className="btn btn-primary btn-sm" onClick={onAdd}><IconPlus size={15} />Add a trusted contact</button></div>
       <p className="muted small">Choose people who can see your vault if something happens to you. They ask; if you do not reject within the waiting period, they get a read-only view. Nobody else — not the server's owner — can.</p>
 
-      {grants.length === 0 ? <p className="muted small">Nobody yet.</p> : (
+      {error ? <LoadFailed error={error} onRetry={load} /> : null}
+      {!loaded ? (error ? null : <p className="muted small">Loading…</p>) : grants.length === 0 ? <p className="muted small">Nobody yet.</p> : (
         <ul className="device-list">
           {grants.map((g) => (
             <li key={g.id} className="device-row">

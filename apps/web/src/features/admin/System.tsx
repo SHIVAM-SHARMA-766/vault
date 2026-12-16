@@ -5,12 +5,12 @@
 import { ApiTokensCard } from './ApiTokens.js'
 import { useEffect, useState } from 'react'
 
-import { type BackupStatus, type TemplateKind, type Templates, api } from '../../lib/api.js'
+import { type TemplateKind, type Templates, api } from '../../lib/api.js'
 import { when } from '../../lib/format.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconRefresh } from '../../ui/icons.js'
 import { useToast } from '../../ui/kit.js'
-import { Section, ago, run } from './common.js'
+import { ErrorBox, Section, ago, run, useAdminData } from './common.js'
 
 type SystemTab = 'backups' | 'emails' | 'api' | 'limits'
 
@@ -43,16 +43,19 @@ export function System({ canWrite, canTokens = false }: { canWrite: boolean; can
   )
 }
 
+const loadBackup = (t: string) => api.admin.backup(t)
+const loadSettings = (t: string) => api.admin.settings(t)
+const loadLimits = (t: string) => api.admin.limits(t)
+
 function BackupCard({ canWrite }: { canWrite: boolean }) {
   const toast = useToast()
-  const [b, setB] = useState<BackupStatus | null>(null)
-  const load = async () => { try { setB(await api.admin.backup(await session.token())) } catch { /* says loading */ } }
-  useEffect(() => { void load() }, [])
-  if (!b) return <div className="admin-card admin-card-wide"><div className="admin-card-head"><h2>Server backups</h2></div><p className="muted small">Loading…</p></div>
+  const { data: b, error, reload: load } = useAdminData(loadBackup)
+  if (!b) return <div className="admin-card admin-card-wide"><div className="admin-card-head"><h2>Server backups</h2></div>{error ? <ErrorBox error={error} onRetry={() => load()} /> : <p className="muted small">Loading…</p>}</div>
   return (
     <div className="admin-card admin-card-wide" aria-labelledby="sys-backup">
       <div className="admin-card-head"><span className={`dot ${b.enabled ? 'dot-ok' : 'dot-warn'}`} /><h2 id="sys-backup">Server backups</h2>
         <button className="icon-btn" aria-label="Refresh backup status" onClick={() => void load()}><IconRefresh size={15} /></button></div>
+      <ErrorBox error={error} />
       {b.enabled ? (
         <dl className="kv">
           <div><dt>Every</dt><dd>{b.intervalHours} hours</dd></div>
@@ -89,9 +92,12 @@ function TemplatesCard({ canWrite }: { canWrite: boolean }) {
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [preview, setPreview] = useState<{ subject: string; text: string } | null>(null)
-  useEffect(() => { void (async () => { try { setAll((await api.admin.settings(await session.token())).templates) } catch { setAll({}) } })() }, [])
+  // Saving sends every template, so a set that did not load must not be editable:
+  // it would replace the others with nothing.
+  const { data, error, reload } = useAdminData(loadSettings)
+  useEffect(() => { if (data) setAll(data.templates) }, [data])
   useEffect(() => { setSubject(all?.[kind]?.subject ?? ''); setMessage(all?.[kind]?.message ?? ''); setPreview(null) }, [kind, all])
-  if (!all) return null
+  if (!all) return <div className="admin-card admin-card-wide"><div className="admin-card-head"><h2>Email templates</h2></div>{error ? <ErrorBox error={error} onRetry={() => reload()} /> : <p className="muted small">Loading…</p>}</div>
   const save = async (next: Templates, done: string) => { if (await run(toast, (t) => api.admin.setTemplates(t, next), done)) setAll(next) }
   return (
     <form className="admin-card admin-card-wide" aria-labelledby="sys-templates" onSubmit={(e) => {
@@ -135,14 +141,14 @@ function TemplatesCard({ canWrite }: { canWrite: boolean }) {
 }
 
 function LimitsCard() {
-  const [limits, setLimits] = useState<{ name: string; per: string; max: number; windowSeconds: number; note: string }[] | null>(null)
-  useEffect(() => { void (async () => { try { setLimits((await api.admin.limits(await session.token())).limits) } catch { setLimits([]) } })() }, [])
+  const { data, error, reload } = useAdminData(loadLimits)
+  const limits = data?.limits
   const per = (s: number) => (s % 3600 === 0 ? (s === 3600 ? 'hour' : `${s / 3600} hours`) : s % 60 === 0 ? (s === 60 ? 'minute' : `${s / 60} minutes`) : `${s} s`)
   return (
     <div className="admin-card admin-card-wide" aria-labelledby="sys-limits">
       <div className="admin-card-head"><h2 id="sys-limits">Rate limits</h2></div>
       <p className="muted small">When someone is told to wait, this is why. Limits are part of the server&apos;s protection against guessing and abuse, so they are fixed.</p>
-      {limits === null ? <p className="muted small">Loading…</p> : (
+      {error ? <ErrorBox error={error} onRetry={() => reload()} /> : !limits ? <p className="muted small">Loading…</p> : (
         <table className="limits">
           <thead><tr><th scope="col">What</th><th scope="col">Allowed</th><th scope="col">Counted per</th></tr></thead>
           <tbody>{limits.map((l) => (

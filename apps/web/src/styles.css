@@ -868,7 +868,7 @@ a.brand:hover .brand-mark { filter: brightness(1.1); }
 .row-link { cursor: pointer; }
 .link-strong { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; text-align: left; margin-right: 6px; }
 .link-strong:hover { color: var(--accent); }
-@media (max-width: 900px) { .desk-grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .desk-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── Organizations and shared items ────────────────────────────────── */
 .badge-shared { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
@@ -1153,7 +1153,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin: 0 1px; 
 .health-counts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .health-counts .count { font-weight: 700; margin-left: 4px; }
 .health-ok { color: var(--ok-text, var(--ok)); display: inline-flex; gap: 6px; align-items: center; margin: 0; }
-.health-issues { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.team-issues { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .health-collection { justify-content: space-between; }
 
 
@@ -1828,3 +1828,39 @@ table.data tr.row-form > td { padding: 12px 14px 16px; white-space: normal; }
   .notes-pop { left: 12px; right: 12px; top: 58px; width: auto; max-width: none; }
   .auth-home, .notes-head .link { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* ── Fifth pass: failed loads, long text, messages on a phone ────────── */
+
+.load-failed { align-items: center; }
+.load-failed > svg { align-self: flex-start; }
+.load-failed > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.load-failed > .btn { flex: none; }
+.admin-detail > .load-failed, .admin-section > .load-failed { margin: 0 0 16px; }
+.notes-pop .load-failed { margin: 12px; }
+.pane-empty h2 { margin: 0; font-size: 17px; color: var(--text); }
+.pane-empty h2 + p { margin: 0; max-width: 340px; text-align: center; }
+
+/* Addresses, subjects and pasted links can be one long word. */
+.admin-head > div:first-child { min-width: 0; }
+.admin-head h1, .settings-head h1, .entity-title h1, .bubble p, .desk-side p, .crumbs li[aria-current="page"], .confirm p { overflow-wrap: anywhere; }
+.crumbs li { min-width: 0; }
+.bubble { min-width: 0; }
+.desk-grid > .thread { min-width: 0; }
+table.data td.cell-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 220px; }
+
+.toast svg { flex: none; }
+.toast span { min-width: 0; overflow-wrap: anywhere; }
+.toasts { width: max-content; max-width: min(560px, calc(100vw - 24px)); justify-items: center; }
+@media (max-width: 760px) {
+  .load-failed { flex-wrap: wrap; }
+  .load-failed > .btn { margin-left: 24px; }
+  table.data td.cell-wrap { min-width: 0; }
+  /* At the top, under the bar: the bottom is where a form's buttons are. */
+  .toasts { top: 68px; bottom: auto; }
+}
+
+/* A long list must scroll, not squeeze what is above it. */
+.list > :not(.rows) { flex: none; }
+.list > .rows { flex: 1 1 auto; min-height: 0; }
+.row-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row-star { flex: none; }

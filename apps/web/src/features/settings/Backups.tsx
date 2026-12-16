@@ -13,7 +13,7 @@ import {
 } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconCheck, IconClock, IconDownload, IconTrash, IconUpload } from '../../ui/icons.js'
-import { Check, ConfirmButton, PasswordInput, useToast } from '../../ui/kit.js'
+import { LoadFailed, Check, ConfirmButton, PasswordInput, useToast } from '../../ui/kit.js'
 import { download, openPersonalBackup } from '../transfer/transfer.js'
 import { when } from '../../lib/format.js'
 import * as prefs from '../../lib/prefs.js'
@@ -112,7 +112,7 @@ export function Backups() {
   }
 
   if (!data || !schedule) {
-    return <section className="settings-card"><p className="muted small">{error || 'Loading…'}</p></section>
+    return <section className="settings-card">{error ? <LoadFailed error={error} onRetry={load} /> : <p className="muted small">Loading…</p>}</section>
   }
   const last = data.runs[0]
   const set = (p: Partial<BackupSchedule>) => setSchedule({ ...schedule, ...p })

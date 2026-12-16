@@ -8,7 +8,7 @@ import { SupportContact } from '../../lib/instance.js'
 import { Link, href, navigate } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconHelp, IconPlus } from '../../ui/icons.js'
-import { Check, useToast } from '../../ui/kit.js'
+import { LoadFailed, Check, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { when } from '../../lib/format.js'
 import { EmptyState } from '../admin/common.js'
@@ -19,12 +19,13 @@ export const STATUS_LABEL: Record<string, string> = {
 const CATEGORY_LABEL: Record<string, string> = { question: 'Question', problem: 'Something is not working', account: 'My account', feature: 'Suggestion' }
 
 export function Support({ state, page = null }: { state: session.Unlocked; page?: 'new' | null }) {
-  const toast = useToast()
   const [tickets, setTickets] = useState<Ticket[] | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [error, setError] = useState('')
 
   const load = useCallback(async () => {
-    try { setTickets((await api.desk.mine(await session.token())).tickets) } catch (err) { toast(err instanceof Error ? err.message : 'Could not load.', 'error') }
+    setError('')
+    try { setTickets((await api.desk.mine(await session.token())).tickets) } catch (err) { setError(err instanceof Error ? err.message : 'Could not load.') }
   }, [])
   useEffect(() => { void load() }, [load])
   const list = href({ name: 'support' })
@@ -57,13 +58,14 @@ export function Support({ state, page = null }: { state: session.Unlocked; page?
             <li aria-current="page">Help &amp; support</li>
           </ol>
           <div className="title-row"><h1>Help &amp; support</h1>{tickets?.length ? compose : null}</div>
-          <p className="muted">Ask the people who run this server. They can see what you write here, but never your vault — so never put a password in a request.</p>
+          <p className="muted">Ask the people who run this server. They can see what you write here, but never your vault, so never put a password in a request.</p>
           <SupportContact />
         </div>
 
         <section className="settings-card" aria-labelledby="s-tickets">
           <div className="settings-card-head"><IconHelp size={18} /><h2 id="s-tickets">Your requests</h2></div>
-          {tickets === null ? <p className="muted small">Loading…</p> : tickets.length === 0 ? (
+          {error ? <LoadFailed error={error} onRetry={load} /> : null}
+          {tickets === null ? (error ? null : <p className="muted small">Loading…</p>) : tickets.length === 0 ? (
             <EmptyState icon={<IconHelp size={26} />} title="No requests yet" action={compose}>Something not working, or a question about your account? Ask here, and the answer comes back on this page.</EmptyState>
           ) : (
             <ul className="ticket-list">
@@ -102,7 +104,7 @@ function NewTicket({ email, onCancel, onCreated }: { email: string; onCancel: ()
       } catch (err) { toast(err instanceof Error ? err.message : 'Could not send.', 'error'); setBusy(false) }
     }}>
       <div className="grid-2">
-        <div className="field"><label htmlFor="t-subject">Subject</label><input id="t-subject" required maxLength={120} value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
+        <div className="field"><label htmlFor="t-subject">Subject</label><input id="t-subject" required maxLength={120} value={subject} onChange={(e) => setSubject(e.target.value)} aria-describedby={subject.length >= 100 ? 't-subject-left' : undefined} />{subject.length >= 100 ? <p id="t-subject-left" className="hint" role="status">{subject.length >= 120 ? 'That is the limit of 120 characters. Put the rest in Details.' : `${120 - subject.length} characters left`}</p> : null}</div>
         <div className="field"><label htmlFor="t-category">About</label>
           <select id="t-category" value={category} onChange={(e) => setCategory(e.target.value)}>
             {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -124,9 +126,13 @@ function Conversation({ id, onChanged }: { id: string; onChanged: () => Promise<
   const toast = useToast()
   const [data, setData] = useState<{ ticket: Ticket; messages: TicketMessage[] } | null>(null)
   const [reply, setReply] = useState('')
-  const load = useCallback(async () => { setData(await api.desk.get(await session.token(), id)) }, [id])
+  const [error, setError] = useState('')
+  const load = useCallback(async () => {
+    setError('')
+    try { setData(await api.desk.get(await session.token(), id)) } catch (err) { setError(err instanceof Error ? err.message : 'Could not load this request.') }
+  }, [id])
   useEffect(() => { void load() }, [load])
-  if (!data) return <p className="muted small">Loading…</p>
+  if (!data) return error ? <LoadFailed error={error} onRetry={load} /> : <p className="muted small">Loading…</p>
   const closed = data.ticket.status === 'closed'
   return (
     <div className="thread">

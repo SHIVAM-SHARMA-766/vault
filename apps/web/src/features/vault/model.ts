@@ -2,6 +2,7 @@
 // on them. Everything is encrypted here before it leaves and decrypted here
 // after it arrives; the server sees ids and ciphertext.
 
+import { byName } from '../../lib/sort.js'
 import { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -74,6 +75,8 @@ export function useVault(vaultKey: Uint8Array) {
   const [wrapped, setWrapped] = useState<Map<string, string>>(new Map())
   const [travel, setTravel] = useState<{ on: boolean; safe: string[] }>({ on: false, safe: [] })
   const [loading, setLoading] = useState(true)
+  // True once the vault has been read: until then an empty list means nothing.
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -83,7 +86,7 @@ export function useVault(vaultKey: Uint8Array) {
       setTravel(travelNow ?? { on: false, safe: [] })
       // One request returns the whole vault; everything after this is local.
       // The server cannot search or sort it, because it cannot read it.
-      const openedVaults = (await openVaults(sealedVaults, vaultKey)).sort((a, b) => a.name.localeCompare(b.name))
+      const openedVaults = (await openVaults(sealedVaults, vaultKey)).sort(byName)
       const keys = new Keyring(vaultKey, openedVaults)
       const opened = await Promise.all(sealed.map(async (e): Promise<Decrypted> => {
         const where = e.vaultId ? { vaultId: e.vaultId } : {}
@@ -99,12 +102,13 @@ export function useVault(vaultKey: Uint8Array) {
       const openedFolders = (await Promise.all(sealedFolders.map(async (f) => {
         try { return { ...(await openFolder(f.id, f.blob, vaultKey)), id: f.id } } catch { return null }
       }))).filter((f): f is Folder => f !== null)
-      opened.sort((a, b) => a.name.localeCompare(b.name))
+      opened.sort(byName)
       setEntries(opened)
       setFolders(openedFolders)
       setVaults(openedVaults)
       setRing(keys)
       setWrapped(new Map(sealedVaults.map((v) => [v.id, v.key])))
+      setLoaded(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the vault.')
     } finally {
@@ -113,6 +117,15 @@ export function useVault(vaultKey: Uint8Array) {
   }, [vaultKey])
 
   useEffect(() => { void load() }, [load])
+
+  const retry = useCallback(async () => { setLoading(true); await load() }, [load])
+  // Back online after a failed load: ask again without being told to.
+  useEffect(() => {
+    if (!error) return
+    const again = () => void load()
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [error, load])
 
   /** Saves an entry. When an existing entry changes, its previous version is
    *  sealed into its history first, so nothing typed over is lost. */
@@ -224,5 +237,5 @@ export function useVault(vaultKey: Uint8Array) {
     await load()
   }
 
-  return { entries, folders, vaults, ring, travel, loading, error, load, saveEntry, deleteEntry, saveFolder, deleteFolder, history, moveEntry, createVault, renameVault, deleteVault }
+  return { entries, folders, vaults, ring, travel, loading, loaded, retry, error, load, saveEntry, deleteEntry, saveFolder, deleteFolder, history, moveEntry, createVault, renameVault, deleteVault }
 }

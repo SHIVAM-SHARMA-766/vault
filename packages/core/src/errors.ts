@@ -12,6 +12,8 @@ export interface Failure {
   retryAfter?: number | undefined
   /** The server's request id, for a fault the operator can look up. */
   requestId?: string | undefined
+  /** The request only read something, so there was nothing to change. */
+  reading?: boolean | undefined
 }
 
 function waitFor(seconds: number | undefined): string {
@@ -31,7 +33,7 @@ export function friendlyError(f: Failure): string {
   if (f.status === 429) return `Too many attempts. Wait ${waitFor(f.retryAfter)}, then try again.`
   if (f.status === 413) return f.message && !/^request body/i.test(f.message) ? f.message : 'That is too large to save.'
   if (f.status >= 500) {
-    return `Something went wrong on the server, and nothing was changed.${f.requestId ? ` (reference ${f.requestId.slice(0, 8)})` : ''} Try again; if it keeps happening, tell the people who run this server.`
+    return `Something went wrong on the server${f.reading ? '' : ', and nothing was changed'}.${f.requestId ? ` (reference ${f.requestId.slice(0, 8)})` : ''} Try again; if it keeps happening, tell the people who run this server.`
   }
   if (f.status === 401 && f.code === 'unauthorized') return 'Your session has ended. Sign in again.'
   if (f.status === 403 && f.code === 'forbidden' && /^not permitted\.?$/i.test(f.message)) return 'Your account is not allowed to do that. Ask an admin if you need it.'

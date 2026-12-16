@@ -341,7 +341,7 @@ export function readImport(text: string): ImportResult {
   }
 
   const { headers, data } = records(parseCsv(text))
-  if (!headers.length || !data.length) throw new ImportError('No rows were found in the file.')
+  if (!headers.length || !data.length) throw new ImportError('No passwords were found in this file. Choose the CSV or JSON file your password manager exported.')
   const detected = ((): [string, ImportedItem[]] | null => {
     if (has(headers, 'login_password', 'login_username')) return ['Bitwarden (CSV)', bitwardenCsv(data)]
     if (has(headers, 'url', 'username', 'password', 'extra', 'grouping')) return ['LastPass', lastPass(data)]

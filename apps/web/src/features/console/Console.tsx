@@ -3,13 +3,14 @@
 // the server (staff roles) or one organization (its owners and admins). Each
 // scope has its own sections; members of an organization never come here.
 
+import { LoadFailed } from '../../ui/kit.js'
 import { useEffect, type ReactElement } from 'react'
 
 import type { Edition, Features } from '../../lib/api.js'
 import { useEdition, useInstance } from '../../lib/instance.js'
 import { Link, type Route, href, navigate } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
-import { type Scope, useScopes } from '../../lib/workspace.js'
+import { refreshScopes, type Scope, useScopes } from '../../lib/workspace.js'
 import { IconAlert, IconPulse, IconFolder, IconGrid, IconNote, IconShield, IconSliders, IconUser, IconUsers } from '../../ui/icons.js'
 import { SectionChips } from '../../ui/SectionChips.js'
 import { Shell } from '../../ui/Shell.js'
@@ -40,7 +41,7 @@ type OrgSection = (typeof ORG_SECTIONS)[number]['id']
 const scopeKey = (s: Scope) => (s.kind === 'server' ? 'server' : `org:${s.id}`)
 
 export function Console({ state, route }: { state: session.Unlocked; route: ConsoleRoute }) {
-  const { scopes: found, loaded } = useScopes(state)
+  const { scopes: found, loaded, error } = useScopes(state)
   const { features, edition } = useEdition()
   // A business Vault is its company first; the server second (decisions/0032).
   const scopes = edition === 'business' ? [...found.filter((s) => s.kind === 'org'), ...found.filter((s) => s.kind === 'server')] : found
@@ -53,12 +54,22 @@ export function Console({ state, route }: { state: session.Unlocked; route: Cons
 
   // No scope in the address, or one this account cannot manage: the first it can.
   useEffect(() => {
-    if (!loaded || current || !scopes[0]) return
+    // An organization that could not be looked up is not one they may not manage.
+    if (!loaded || current || !scopes[0] || (error && route.scope === 'org')) return
     const first = scopes[0]
     navigate(href(first.kind === 'server' ? { name: 'console', scope: 'server', section: null } : { name: 'console', scope: 'org', org: first.id, section: null }), { replace: true })
-  }, [loaded, current, scopes])
+  }, [loaded, current, scopes, error])
 
   if (!loaded) return <div className="boot">Loading…</div>
+  if (error && !current && (!scopes.length || route.scope === 'org')) {
+    return (
+      <Shell state={state}>
+        <main className="settings"><div className="settings-head"><h1>Admin console</h1></div>
+          <LoadFailed error={`The organizations you manage could not be loaded. ${error}`} onRetry={refreshScopes} />
+          <Link to="/app/" className="btn btn-secondary">Back to your vault</Link></main>
+      </Shell>
+    )
+  }
   if (!scopes.length) {
     return (
       <Shell state={state}>
@@ -194,8 +205,8 @@ function OrgScope({ state, orgId, fallbackName, section, item = null }: { state:
         {/* A group, a collection and the page that makes one carry their own title. */}
         {itemLabel ? null : <><h1>{info.label}</h1><p className="muted">{info.intro}</p></>}
       </div>
-      {teams.error ? <p className="alert alert-error"><IconAlert size={16} />{teams.error}</p> : null}
-      {!org ? <div className="skeletons"><div className="skeleton" /></div> : (
+      {teams.error ? <LoadFailed error={teams.error} onRetry={teams.load} /> : null}
+      {!org ? (teams.error ? null : <div className="skeletons"><div className="skeleton" /></div>) : (
         <>
           {tab === 'members' ? (item === 'new'
             ? <InvitePerson org={org} people={people} go={goItem} />

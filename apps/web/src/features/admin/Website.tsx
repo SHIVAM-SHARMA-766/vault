@@ -5,6 +5,7 @@
 // Edits are a draft until published. Publishing renders the site on the
 // server and swaps it in; every published version is kept and can be put back.
 
+import { ErrorBox, Section } from './common.js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { validateContent } from '@vault/site/content'
@@ -74,7 +75,8 @@ export function Website({ canWrite, canPublish }: { canWrite: boolean; canPublis
         setServerErrors({})
       }
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Could not load the website.')
+      const why = err instanceof Error ? err.message : 'Could not load the website.'
+      if (keepEdits) toast(`The page could not be refreshed. ${why}`, 'error'); else setLoadError(why)
     }
   }, [])
   useEffect(() => { void load() }, [load])
@@ -91,8 +93,8 @@ export function Website({ canWrite, canPublish }: { canWrite: boolean; canPublis
   const hasDraft = Boolean(state?.draft) || dirty
   const errorCount = Object.keys(errors).length
 
-  if (loadError) return <section className="admin-section"><p className="alert alert-error"><IconAlert size={16} />{loadError}</p></section>
-  if (!state || !content) return <section className="admin-section"><div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div></section>
+  // After a first load, a failed refresh must not take the form and its edits away.
+  if (!state || !content) return <Section title="Website">{loadError ? <ErrorBox error={loadError} onRetry={() => load()} /> : <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}</Section>
 
   const update = (path: (string | number)[], value: unknown) => {
     setContent((c) => (c ? setAt(c, path, value) : c))

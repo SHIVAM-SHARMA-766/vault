@@ -8,7 +8,7 @@ import { api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { IconKey, IconTrash } from '../../ui/icons.js'
 import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
-import { ago, run, useAdminData, when } from './common.js'
+import { ErrorBox, ago, run, useAdminData, when } from './common.js'
 
 const SCOPE_HELP: Record<string, string> = {
   'overview.read': 'Read the overview counts',
@@ -43,7 +43,7 @@ export function ApiTokensCard() {
     <div className="admin-card api-tokens">
       <div className="admin-card-head"><IconKey size={16} /><h2>API tokens and SCIM</h2></div>
       <p className="muted small">For scripts, and for your directory to provision people. A token acts on accounts and invitations like staff do, within the scopes you give it; it can never change roles or settings, manage tokens, or open a vault.</p>
-      {error ? <p className="alert alert-error">{error}</p> : null}
+      {error ? <ErrorBox error={error} onRetry={() => reload()} /> : null}
 
       <div className="scim-url">
         <span className="muted small">SCIM base URL (use a token with the <code>scim</code> scope as the bearer token):</span>

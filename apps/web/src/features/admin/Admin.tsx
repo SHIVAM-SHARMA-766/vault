@@ -98,6 +98,7 @@ export function ServerSection({ state, tab, item, onGo }: { state: session.Unloc
 // ── Overview ──────────────────────────────────────────────────────────────
 
 const loadOverview = (t: string) => api.admin.overview(t)
+const loadSettings = (t: string) => api.admin.settings(t)
 const countAgain = (t: string) => api.admin.overview(t, true)
 
 function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolean }) {
@@ -122,8 +123,8 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
   return (
     <Section title="Overview" sub={data && Date.now() - Date.parse(data.countedAt) > 60_000 ? `The state of the service at a glance. Items and sessions were counted ${ago(data.countedAt)}; Refresh counts again.` : 'The state of the service at a glance.'}
              actions={<button className="btn btn-secondary btn-sm" onClick={() => void reload(countAgain)}><IconRefresh size={15} />Refresh</button>}>
-      <ErrorBox error={error} />
-      {!data ? <div className="skeletons">{[0, 1].map((i) => <div key={i} className="skeleton" />)}</div> : (
+      <ErrorBox error={error} onRetry={() => reload()} />
+      {!data ? (error ? null : <div className="skeletons">{[0, 1].map((i) => <div key={i} className="skeleton" />)}</div>) : (
         <>
           <div className="stats">
             {features.invitations ? <Stat label="Accounts" value={data.users} note={data.disabledUsers ? `${data.disabledUsers} disabled` : 'all active'} onClick={() => onGo('users')} /> : null}
@@ -276,15 +277,9 @@ function ProfileCard({ canWrite }: { canWrite: boolean }) {
   const toast = useToast()
   const [form, setForm] = useState<InstanceProfile | null>(null)
   const [saved, setSaved] = useState<InstanceProfile | null>(null)
-  useEffect(() => {
-    void (async () => {
-      try {
-        const s = await api.admin.settings(await session.token())
-        setForm(s.profile); setSaved(s.profile)
-      } catch { /* the card says it could not load */ }
-    })()
-  }, [])
-  if (!form) return <div className="admin-card"><div className="admin-card-head"><h2>Name and support</h2></div><p className="muted small">Loading…</p></div>
+  const { data, error, reload } = useAdminData(loadSettings)
+  useEffect(() => { if (data) { setForm(data.profile); setSaved(data.profile) } }, [data])
+  if (!form) return <div className="admin-card"><div className="admin-card-head"><h2>Name and support</h2></div>{error ? <ErrorBox error={error} onRetry={() => reload()} /> : <p className="muted small">Loading…</p>}</div>
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
   const set = (k: keyof InstanceProfile) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value })
   return (
@@ -362,12 +357,9 @@ function PolicyCard({ canWrite, missing, onGo }: { canWrite: boolean; missing: n
   const [saved, setSaved] = useState<ServerPolicy | null>(null)
   // The list as typed, so a new empty line survives until something is on it.
   const [networksText, setNetworksText] = useState<string | null>(null)
-  useEffect(() => {
-    void (async () => {
-      try { const s = await api.admin.settings(await session.token()); setForm(s.policy); setSaved(s.policy) } catch { /* says loading */ }
-    })()
-  }, [])
-  if (!form) return <div className="admin-card admin-card-wide"><div className="admin-card-head"><h2>Policies</h2></div><p className="muted small">Loading…</p></div>
+  const { data, error, reload } = useAdminData(loadSettings)
+  useEffect(() => { if (data) { setForm(data.policy); setSaved(data.policy) } }, [data])
+  if (!form) return <div className="admin-card admin-card-wide"><div className="admin-card-head"><h2>Policies</h2></div>{error ? <ErrorBox error={error} onRetry={() => reload()} /> : <p className="muted small">Loading…</p>}</div>
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
   const shorter = saved && (form.activityDays < saved.activityDays || form.auditDays < saved.auditDays)
   const strict = saved?.requireTwoFactor || (saved?.minPasswordScore ?? 0) > 0
@@ -491,14 +483,15 @@ function Stat({ label, value, note, onClick }: { label: string; value: number; n
 // ── Users ─────────────────────────────────────────────────────────────────
 
 const loadInvites = (t: string) => api.admin.invites(t)
+const loadVaultRequests = (t: string) => api.admin.vaultRequests(t)
 
 /** Requests for a vault from accounts that have none (decisions/0037).
  *  Approving emails the person, who then creates their vault. */
 function VaultRequests({ canWrite }: { canWrite: boolean }) {
   const toast = useToast()
-  const [rows, setRows] = useState<{ userId: string; email: string; note: string; requestedAt: string }[] | null>(null)
-  const load = async () => { try { setRows((await api.admin.vaultRequests(await session.token())).requests) } catch { setRows([]) } }
-  useEffect(() => { void load() }, [])
+  const { data, error, reload: load } = useAdminData(loadVaultRequests)
+  const rows = data?.requests
+  if (error) return <ErrorBox error={`Requests for a vault could not be loaded. ${error}`} onRetry={() => load()} />
   // Only when someone is waiting: an empty card is noise on a busy page.
   if (!rows || !rows.length) return null
   return (
@@ -559,7 +552,7 @@ function Invites({ canWrite, canRoles, item, go }: { canWrite: boolean; canRoles
                <button type="button" className="btn btn-secondary btn-sm" onClick={() => go('many')}>Invite many</button>
                <button type="button" className="btn btn-primary btn-sm" onClick={() => go('new')}><IconPlus size={15} />Invite someone</button>
              </> : null}>
-      <ErrorBox error={error} />
+      <ErrorBox error={error} onRetry={() => reload()} />
 
       <VaultRequests canWrite={canWrite} />
 
@@ -571,7 +564,7 @@ function Invites({ canWrite, canRoles, item, go }: { canWrite: boolean; canRoles
         </div>
       ) : null}
 
-      {!data ? <div className="skeletons"><div className="skeleton" /></div> : data.invites.length === 0 ? (
+      {!data ? (error ? null : <div className="skeletons"><div className="skeleton" /></div>) : data.invites.length === 0 ? (
         <EmptyState icon={<IconKey size={26} />} title="No invitations yet">
           {canWrite ? 'Invite someone to create a code. Each works once, and only its fingerprint is kept here.' : 'Invitations staff create appear here.'}
         </EmptyState>
@@ -651,7 +644,7 @@ function AdminOrgs({ canWrite, canInvite, item, go }: { canWrite: boolean; canIn
       ? <button type="button" className="btn btn-primary btn-sm" onClick={() => go('new')}><IconPlus size={15} />Invite a company</button> : null} sub={hosted
       ? 'The companies on this server. Each runs itself from its own Admin console; names, collections and items are encrypted for their members, and nobody here can open them.'
       : 'Every organization on this server, by counts. Names, collections and items are encrypted for their members; nobody here can open them.'}>
-      <ErrorBox error={error} />
+      <ErrorBox error={error} onRetry={() => reload()} />
       {issued ? (
         <div className="issued company-code">
           <p><strong>Invitation for {issued.label}</strong> — expires {when(issued.expiresAt)}. {issued.emailed ? 'Emailed, with a link. ' : ''}This code is shown once.</p>
@@ -659,7 +652,7 @@ function AdminOrgs({ canWrite, canInvite, item, go }: { canWrite: boolean; canIn
           <button className="link" onClick={() => setIssued(null)}>Done</button>
         </div>
       ) : null}
-      {!data ? <div className="skeletons"><div className="skeleton" /></div> : orgs.length === 0 ? <EmptyState icon={<IconUsers size={26} />} title={hosted ? 'No tenants yet' : 'No organizations yet'}>{hosted ? 'Invite a company: whoever signs up with the code creates it, and it shows here.' : 'Members create them from Account menu → My organizations. They show here by counts; their contents stay encrypted.'}</EmptyState> : (
+      {!data ? (error ? null : <div className="skeletons"><div className="skeleton" /></div>) : orgs.length === 0 ? <EmptyState icon={<IconUsers size={26} />} title={hosted ? 'No tenants yet' : 'No organizations yet'}>{hosted ? 'Invite a company: whoever signs up with the code creates it, and it shows here.' : 'Members create them from Account menu → My organizations. They show here by counts; their contents stay encrypted.'}</EmptyState> : (
         <>
         {orgs.length > 8 ? (
           <label className="search-field org-search">

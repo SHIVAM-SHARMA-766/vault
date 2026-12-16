@@ -108,8 +108,8 @@ export function Audit() {
         <label className="date-field">To <input type="date" aria-label="To" value={query.to ?? ''} onChange={(e) => set({ to: e.target.value })} /></label>
         {filtered ? <button className="link" onClick={() => { setText(''); setQuery({ limit: query.limit ?? 100, offset: 0 }) }}>Clear filters</button> : null}
       </div>
-      <ErrorBox error={error} />
-      {!page ? <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>
+      <ErrorBox error={error} onRetry={() => load(query)} />
+      {!page ? (error ? null : <div className="skeletons">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>)
         : page.total === 0 ? <EmptyState icon={<IconNote size={26} />} title={filtered ? 'Nothing matches' : 'No admin actions yet'}>{filtered ? 'Try another search, action or date range.' : 'Every change staff make (roles, invitations, settings) is written here before it runs.'}</EmptyState> : (
         <div className="table-wrap">
           <table className="data stack">
@@ -119,7 +119,7 @@ export function Audit() {
                 <tr key={`${r.at}-${i}`}>
                   <td data-label="When">{when(r.at)}</td>
                   <td data-label="Action" className="strong">{actionName(r.action)}</td>
-                  <td data-label="Detail">{[r.targetLabel ?? (r.target ? `${r.target.slice(0, 8)}…` : null), r.detail].filter(Boolean).join(' · ') || '—'}</td>
+                  <td data-label="Detail" className="cell-wrap">{[...new Set([r.targetLabel ?? (r.target ? `${r.target.slice(0, 8)}…` : null), r.detail])].filter(Boolean).join(' · ') || '—'}</td>
                   <td data-label="By">{r.actorLabel ?? <code className="acct-id">{r.actor.slice(0, 8)}…</code>}</td>
                 </tr>
               ))}
