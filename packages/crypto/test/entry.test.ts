@@ -40,8 +40,11 @@ test('an entry round-trips with every field intact', async () => {
 test('the blob leaks nothing about the entry', async () => {
   // The name, the URL, and the tags are as sensitive as the password: together
   // they say which services the user holds accounts for.
-  const blob = await sealEntry('entry-1', sample(), generateVaultKey())
-  for (const secret of ['GitHub', 'github.com', 'person@example.com', 'dev', 'hunter2']) {
+  // Words of eight letters or more: ciphertext is random letters, and three
+  // given ones ('dev') turn up in it by chance once in several hundred runs.
+  const content = { ...sample(), name: 'GitHub Enterprise', tags: ['development', 'work'] }
+  const blob = await sealEntry('entry-1', content, generateVaultKey())
+  for (const secret of ['GitHub Enterprise', 'github.com', 'person@example.com', 'development', 'hunter2-but-longer']) {
     assert.ok(!blob.includes(secret), `blob does not contain ${secret}`)
   }
 })

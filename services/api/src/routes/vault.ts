@@ -5,7 +5,7 @@
 // could validate.
 
 import type { App } from '../context.js'
-import { type LambdaEvent, type LambdaResponse, badRequest, conflict, json, notFound, parseJsonBody } from '../http.js'
+import { HttpError, type LambdaEvent, type LambdaResponse, badRequest, conflict, json, notFound, parseJsonBody } from '../http.js'
 import {
   ENTRY_PREFIX,
   FOLDER_PREFIX,
@@ -81,6 +81,17 @@ async function servedEntry(app: App, userId: string, id: string) {
   return isServed(await getTravel(app, userId), row['vaultId'] as string | undefined) ? row : null
 }
 
+/** Refuses a save made from an old copy. A client sends `base`, the
+ *  updatedAt of the version it read; if the item has changed or gone since,
+ *  saving would silently undo someone's work (or another device's). Without
+ *  `base` (older clients, new items) nothing is checked. */
+export function requireUnchanged(base: unknown, existing: Item | null): void {
+  if (base === undefined || base === null) return
+  if (typeof base !== 'string') throw badRequest('base must be the updatedAt of the version that was read.')
+  if (!existing) throw new HttpError(409, 'changed_elsewhere', 'This item was deleted somewhere else after you opened it.')
+  if (String(existing['updatedAt']) !== base) throw new HttpError(409, 'changed_elsewhere', 'This item was changed somewhere else after you opened it.')
+}
+
 async function upsert(
   app: App,
   userId: string,
@@ -90,7 +101,7 @@ async function upsert(
   withVault = false,
 ): Promise<LambdaResponse> {
   if (!isValidId(id)) throw badRequest('Invalid identifier.')
-  const body = parseJsonBody<{ blob?: unknown; vaultId?: unknown }>(event)
+  const body = parseJsonBody<{ blob?: unknown; vaultId?: unknown; base?: unknown }>(event)
   const blob = requireSealed(body.blob, 'blob')
   // An entry says which vault sealed it on every write; one that says none
   // is Personal, so an older client's save lands where it can be read.
@@ -100,6 +111,7 @@ async function upsert(
   const existing = await app.store.get(userPk(userId), sk(id))
   // An entry in a vault away for travel cannot be overwritten from here.
   if (withVault && existing && !isServed(await getTravel(app, userId), existing['vaultId'] as string | undefined)) throw notFound()
+  requireUnchanged(body.base, existing)
 
   await app.store.put({
     pk: userPk(userId),
@@ -121,11 +133,12 @@ export const putEntry = (app: App, userId: string, event: LambdaEvent, id: strin
  *  the old ones in one request, so the item keeps its id and history. */
 export async function moveEntry(app: App, userId: string, event: LambdaEvent, id: string): Promise<LambdaResponse> {
   if (!isValidId(id)) throw badRequest('Invalid identifier.')
-  const body = parseJsonBody<{ blob?: unknown; vaultId?: unknown; history?: unknown }>(event)
+  const body = parseJsonBody<{ blob?: unknown; vaultId?: unknown; history?: unknown; base?: unknown }>(event)
   const blob = requireSealed(body.blob, 'blob')
   const vaultId = await vaultIdFrom(app, userId, body.vaultId)
   const current = await servedEntry(app, userId, id)
   if (!current) throw notFound()
+  requireUnchanged(body.base, current)
   const versions = await app.store.query(userPk(userId), historyPrefix(id))
   const given = new Map<string, string>()
   for (const [i, raw] of (Array.isArray(body.history) ? body.history : []).entries()) {
@@ -212,11 +225,13 @@ export async function addHistory(
   app: App, userId: string, event: LambdaEvent, entryId: string,
 ): Promise<LambdaResponse> {
   if (!isValidId(entryId)) throw badRequest('Invalid identifier.')
-  const body = parseJsonBody<{ blob?: unknown }>(event)
+  const body = parseJsonBody<{ blob?: unknown; base?: unknown }>(event)
   const blob = requireSealed(body.blob, 'blob')
 
   const current = await servedEntry(app, userId, entryId)
-  if (!current) throw notFound()
+  if (!current && typeof body.base !== 'string') throw notFound()
+  // A previous version kept from an old copy would not be the previous version.
+  requireUnchanged(body.base, current)
 
   const at = new Date(app.now()).toISOString()
   await app.store.put({ pk: userPk(userId), sk: historySk(entryId, at), at, blob })

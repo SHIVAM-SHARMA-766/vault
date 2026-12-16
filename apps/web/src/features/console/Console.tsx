@@ -189,6 +189,8 @@ function OrgScope({ state, orgId, fallbackName, section, item = null }: { state:
     : tab === 'sets' ? 'Edit'
     : tab === 'groups' ? people.groups.find((g) => g.id === item)?.name ?? null
     : tab === 'collections' ? teams.collections.find((c) => c.id === item)?.name ?? null : null
+  // These say who and how many, so they wait until that is known.
+  const needsPeople = tab === 'members' || tab === 'groups' || tab === 'collections' || tab === 'activity'
   const goItem = (next: string | null) => navigate(href({ name: 'console', scope: 'org', org: orgId, section: tab, item: next }))
 
   return (
@@ -206,7 +208,8 @@ function OrgScope({ state, orgId, fallbackName, section, item = null }: { state:
         {itemLabel ? null : <><h1>{info.label}</h1><p className="muted">{info.intro}</p></>}
       </div>
       {teams.error ? <LoadFailed error={teams.error} onRetry={teams.load} /> : null}
-      {!org ? (teams.error ? null : <div className="skeletons"><div className="skeleton" /></div>) : (
+      {people.error ? <LoadFailed error={`The people and groups here could not be loaded. ${people.error}`} onRetry={people.reload} /> : null}
+      {!org ? (teams.error ? null : <div className="skeletons"><div className="skeleton" /></div>) : needsPeople && !people.loaded ? (people.error ? null : <div className="skeletons"><div className="skeleton" /></div>) : (
         <>
           {tab === 'members' ? (item === 'new'
             ? <InvitePerson org={org} people={people} go={goItem} />

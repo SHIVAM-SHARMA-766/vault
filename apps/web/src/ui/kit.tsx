@@ -333,16 +333,17 @@ export function ConfirmButton({ label, message, confirm, onConfirm, className = 
   disabled?: boolean
   ariaLabel?: string
 }) {
+  const toast = useToast()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   if (!asking) return <button type="button" className={className} disabled={disabled} aria-label={ariaLabel} onClick={() => setAsking(true)}>{label}</button>
   return (
-    <span className="inline-confirm" role="group" aria-label={message} onKeyDown={(e) => { if (e.key === 'Escape') setAsking(false) }}>
+    <span className={danger ? 'inline-confirm' : 'inline-confirm inline-confirm-plain'} role="group" aria-label={message} onKeyDown={(e) => { if (e.key === 'Escape') setAsking(false) }}>
       <span className="inline-confirm-text">{message}</span>
       <span className="inline-confirm-actions">
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAsking(false)}>Cancel</button>
         <button type="button" autoFocus className={`btn btn-sm ${danger ? 'btn-danger' : 'btn-primary'}`} disabled={busy}
-                onClick={async () => { setBusy(true); try { await onConfirm() } finally { setBusy(false); setAsking(false) } }}>
+                onClick={async () => { setBusy(true); try { await onConfirm() } catch (err) { toast(err instanceof Error ? err.message : 'That did not work. Try again.', 'error') } finally { setBusy(false); setAsking(false) } }}>
           {busy ? <span className="spinner" /> : null}{confirm}
         </button>
       </span>

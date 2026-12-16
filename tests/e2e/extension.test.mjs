@@ -358,12 +358,20 @@ test('inside pages: an icon that fills, generate in a sign-up form, save and upd
     await login.getByRole('button', { name: 'Sign in' }).click()
     await login.waitForURL(/\/welcome$/)
     await login.getByText('Update the password for Example?').waitFor()
+    // A note added in the web app meanwhile, after the extension read the item.
+    await web.getByRole('button', { name: 'Edit', exact: true }).click()
+    await web.fill('#f-notes', 'Added while the extension was open')
+    await web.click('.editor-foot .btn-primary')
+    await web.waitForSelector('.detail h2:has-text("Example")')
     await login.getByRole('button', { name: 'Update', exact: true }).click()
     await login.getByRole('dialog', { name: 'Vault' }).waitFor({ state: 'detached' })
     const example = (await items()).find((it) => it.name === 'Example')
     let now = ''
     for (let i = 0; i < 40 && now !== 'Changed-Password-99!'; i++) { now = await passwordOf(example.id); if (now !== 'Changed-Password-99!') await popup.waitForTimeout(250) }
     assert.equal(now, 'Changed-Password-99!')
+    await web.reload(); await s.unlock(web, email)
+    await web.locator('.row-item', { has: web.locator('.row-title', { hasText: /^Example$/ }) }).click()
+    await web.locator('.detail').getByText('Added while the extension was open').waitFor()
 
     // The same password again is not offered.
     await login.goto(LOGIN)

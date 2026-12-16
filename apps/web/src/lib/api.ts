@@ -23,6 +23,9 @@ export interface Session {
 
 import { friendlyError } from '@vault/core'
 
+/** The save was made from an old copy: the item changed or went away since. */
+export const changedElsewhere = (err: unknown): boolean => err instanceof ApiError && err.code === 'changed_elsewhere'
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -367,12 +370,14 @@ export const api = {
   setTravel: (token: string, body: { on?: boolean; safe?: string[] }) => request<TravelState>('PUT', '/api/vault/travel', { token, body }),
 
   /** `vaultId` names the vault that sealed it; none is Personal. */
-  putEntry: (token: string, id: string, blob: string, vaultId?: string | null) =>
+  /** `base` is the updatedAt of the version the change was made from: if the
+   *  item has changed since, the server refuses (code changed_elsewhere). */
+  putEntry: (token: string, id: string, blob: string, vaultId?: string | null, base?: string) =>
     request<{ id: string }>('PUT', `/api/vault/entries/${encodeURIComponent(id)}`, {
-      token, body: { blob, ...(vaultId ? { vaultId } : {}) },
+      token, body: { blob, ...(vaultId ? { vaultId } : {}), ...(base ? { base } : {}) },
     }),
 
-  moveEntry: (token: string, id: string, body: { blob: string; vaultId: string | null; history: { at: string; blob: string }[] }) =>
+  moveEntry: (token: string, id: string, body: { blob: string; vaultId: string | null; history: { at: string; blob: string }[]; base?: string }) =>
     request<{ id: string }>('POST', `/api/vault/entries/${encodeURIComponent(id)}/move`, { token, body }),
 
   putVault: (token: string, id: string, body: { key: string; blob: string }) =>
@@ -451,7 +456,7 @@ export const api = {
     report: (token: string, org: string, action: 'view' | 'reveal' | 'copy' | 'fill', collectionId: string, itemId: string) =>
       request<{ ok: true }>('POST', `/api/orgs/${org}/events`, { token, body: { action, collectionId, itemId } }),
     events: (token: string, org: string) =>
-      request<{ events: { at: string; actor: string; action: string; collectionId: string | null; itemId: string | null; target: string | null; reported: boolean }[] }>('GET', `/api/orgs/${org}/events`, { token }),
+      request<{ events: { at: string; actor: string; action: string; collectionId: string | null; itemId: string | null; target: string | null; groupId?: string | null; reported: boolean }[] }>('GET', `/api/orgs/${org}/events`, { token }),
     groups: (token: string, org: string) => request<{ groups: GroupRow[] }>('GET', `/api/orgs/${org}/groups`, { token }),
     createGroup: (token: string, org: string, id: string, nameBlob: string) => request<{ id: string }>('POST', `/api/orgs/${org}/groups`, { token, body: { id, nameBlob } }),
     deleteGroup: (token: string, org: string, group: string) => request<{ ok: true; rotationNeeded: string[] }>('DELETE', `/api/orgs/${org}/groups/${group}`, { token }),
@@ -466,16 +471,16 @@ export const api = {
     rotate: (token: string, org: string, coll: string, body: { keyVersion: number; grants: { userId: string; keyBlob: string; signature?: string }[]; items: { id: string; blob: string }[]; drop?: string[]; recoveryBlob?: string }) =>
       request<{ keyVersion: number }>('POST', `/api/orgs/${org}/collections/${coll}/rotate`, { token, body }),
     access: (token: string, org: string, coll: string) =>
-      request<{ access: { userId: string; permission: SharePermission; hidePasswords: boolean; set: string; keyVersion: number }[] }>('GET', `/api/orgs/${org}/collections/${coll}/access`, { token }),
+      request<{ access: { userId: string; permission: SharePermission; hidePasswords: boolean; set: string; keyVersion: number; viaGroup?: string | null; until?: string }[] }>('GET', `/api/orgs/${org}/collections/${coll}/access`, { token }),
     /** `set`: a permission set (2b); the older permission + hidePasswords still work. */
-    grant: (token: string, org: string, coll: string, user: string, body: ({ set: string } | { permission: SharePermission; hidePasswords: boolean }) & { keyBlob?: string; viaGroup?: string; hours?: number; signature?: string }) =>
+    grant: (token: string, org: string, coll: string, user: string, body: ({ set: string } | { permission: SharePermission; hidePasswords: boolean }) & { keyBlob?: string; keyVersion?: number; viaGroup?: string; hours?: number; signature?: string }) =>
       request<{ ok: true }>('PUT', `/api/orgs/${org}/collections/${coll}/access/${user}`, { token, body }),
     permissionSets: (token: string, org: string) => request<{ sets: PermissionSet[] }>('GET', `/api/orgs/${org}/permission-sets`, { token }),
     putPermissionSet: (token: string, org: string, set: Omit<PermissionSet, 'builtin'>) =>
       request<{ set: PermissionSet }>('PUT', `/api/orgs/${org}/permission-sets/${set.id}`, { token, body: { name: set.name, level: set.level, reveal: set.reveal, fill: set.fill, export: set.export } }),
     deletePermissionSet: (token: string, org: string, id: string) => request<{ ok: true }>('DELETE', `/api/orgs/${org}/permission-sets/${id}`, { token }),
     revoke: (token: string, org: string, coll: string, user: string) =>
-      request<{ ok: true }>('DELETE', `/api/orgs/${org}/collections/${coll}/access/${user}`, { token }),
+      request<{ ok: true; rotationNeeded: boolean; viaGroup?: string }>('DELETE', `/api/orgs/${org}/collections/${coll}/access/${user}`, { token }),
     items: (token: string, org: string, coll: string) =>
       request<{ items: { id: string; blob: string; keyVersion: number; updatedAt: string; sensitive?: boolean }[] }>('GET', `/api/orgs/${org}/collections/${coll}/items`, { token }),
     setSensitive: (token: string, org: string, coll: string, item: string, sensitive: boolean) =>
@@ -495,8 +500,8 @@ export const api = {
     requestAccess: (token: string, org: string, coll: string, reason: string) => request<{ ok: true }>('POST', `/api/orgs/${org}/collections/${coll}/request`, { token, body: { reason } }),
     requests: (token: string, org: string) => request<{ requests: { collectionId: string; userId: string; label: string; reason: string; at: string }[] }>('GET', `/api/orgs/${org}/requests`, { token }),
     denyRequest: (token: string, org: string, coll: string, user: string) => request<{ ok: true }>('DELETE', `/api/orgs/${org}/collections/${coll}/request/${user}`, { token }),
-    putItem: (token: string, org: string, coll: string, item: string, blob: string, keyVersion: number, passwordChanged = false) =>
-      request<{ id: string }>('PUT', `/api/orgs/${org}/collections/${coll}/items/${item}`, { token, body: { blob, keyVersion, ...(passwordChanged ? { passwordChanged } : {}) } }),
+    putItem: (token: string, org: string, coll: string, item: string, blob: string, keyVersion: number, passwordChanged = false, base?: string) =>
+      request<{ id: string }>('PUT', `/api/orgs/${org}/collections/${coll}/items/${item}`, { token, body: { blob, keyVersion, ...(passwordChanged ? { passwordChanged } : {}), ...(base ? { base } : {}) } }),
     deleteItem: (token: string, org: string, coll: string, item: string) =>
       request<{ ok: true }>('DELETE', `/api/orgs/${org}/collections/${coll}/items/${item}`, { token }),
   },
@@ -553,8 +558,8 @@ export const api = {
   importBulk: (token: string, body: { folders: { id: string; blob: string }[]; entries: { id: string; blob: string }[]; vaultId?: string }) =>
     request<{ folders: number; entries: number }>('POST', '/api/vault/import', { token, body }),
 
-  addHistory: (token: string, id: string, blob: string) =>
-    request<{ at: string }>('POST', `/api/vault/history/${encodeURIComponent(id)}`, { token, body: { blob } }),
+  addHistory: (token: string, id: string, blob: string, base?: string) =>
+    request<{ at: string }>('POST', `/api/vault/history/${encodeURIComponent(id)}`, { token, body: { blob, ...(base ? { base } : {}) } }),
 
   admin: {
     /** `fresh` counts items and sessions again, rather than the last few minutes' count. */
@@ -696,9 +701,9 @@ export type SharePermission = 'view' | 'edit' | 'manage'
 export interface OrgPolicies { requireTwoFactor: boolean; minPasswordScore: number; maxIdleMinutes: number | null }
 export interface OrgRow { id: string; nameBlob: string; hint: string; kind?: 'team' | 'direct'; recovery?: { createdAt: string; publicKey: string } | null; role: OrgRole; status: 'accepted' | 'confirmed'; orgKeyBlob?: string; policies: OrgPolicies; policyGap: string | null; until?: string; ended?: boolean; suspended?: boolean }
 export interface OrgInvitation { orgId: string; hint: string; role: OrgRole; invitedAt: string }
-export interface OrgMember { userId: string; role: OrgRole; status: 'accepted' | 'confirmed'; label: string; publicKey: string; joinedAt: string; confirmedAt: string | null; pendingGroups?: string[]; signingPublicKey?: string | null; currentSigningKey?: string | null; endorsement?: string | null; until?: string; ended?: boolean }
+export interface OrgMember { userId: string; role: OrgRole; status: 'accepted' | 'confirmed'; label: string; publicKey: string; joinedAt: string; confirmedAt: string | null; pendingGroups?: string[]; signingPublicKey?: string | null; currentSigningKey?: string | null; endorsement?: string | null; until?: string; ended?: boolean; onlyManagerOf?: string[] }
 export interface OrgPending { id: string; label: string; role: OrgRole; invitedAt: string; groups?: string[]; until?: string }
-export interface GroupRow { id: string; nameBlob: string; members: string[]; collections: { collectionId: string; permission: SharePermission; hidePasswords: boolean }[] }
+export interface GroupRow { id: string; nameBlob: string; members: string[]; collections: { collectionId: string; permission: SharePermission; hidePasswords: boolean; set?: string }[] }
 /** A named bundle of what someone may do in a collection (decisions/0032, 2b). */
 export interface PermissionSet { id: string; name: string; level: SharePermission; reveal: boolean; fill: boolean; export: boolean; builtin?: true }
 export interface CollectionRow {

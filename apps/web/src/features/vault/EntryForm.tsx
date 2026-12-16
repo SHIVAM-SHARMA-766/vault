@@ -2,7 +2,7 @@
 // (packages/core), so a card asks for a card's things and an SSH key for an
 // SSH key's. Custom fields cover everything else.
 
-import { useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { CustomField, EntryContent, EntryType } from '@vault/crypto'
 import { RELATED_MAX, applyTemplate, cleanRelated, flattenTree, typesByGroup, folderTree, readField, typeSpec, writeField } from '@vault/core'
@@ -21,7 +21,12 @@ import { usePrefs } from '../../lib/prefs.js'
 /** An item that can be linked from the editor: enough to find and show it. */
 export interface LinkCandidate { id: string; name: string; type: EntryType; username?: string | undefined; url?: string | undefined }
 
-export function EntryForm({ initial, id, folders, onCancel, onSave, shared = false, candidates = [], vaultChoice }: {
+export function EntryForm({ initial, id, folders, onCancel, onSave, shared = false, candidates = [], vaultChoice, notice, saveLabel = 'Save', onDirty }: {
+  /** Said above the buttons: the item changed elsewhere, or is about to be left unsaved. */
+  notice?: ReactNode
+  saveLabel?: string
+  /** Whether anything typed here is not saved yet. */
+  onDirty?: (dirty: boolean) => void
   /** For a new personal item when the account has several vaults: where it goes. */
   vaultChoice?: { value: string; options: { id: string; name: string }[]; onChange: (id: string) => void } | undefined
   initial: EntryContent
@@ -36,6 +41,7 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
 }) {
   const [draft, setDraft] = useState<EntryContent>(initial)
   const phone = usePhone()
+  const opened = useRef(initial)
   const [saving, setSaving] = useState(false)
   const [preview, setPreview] = useState(false)
   const [tagText, setTagText] = useState(initial.tags.join(', '))
@@ -45,7 +51,15 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
   const [added, setAdded] = useState<string[]>([])
   const [uploading, setUploading] = useState('')
   const [attachError, setAttachError] = useState('')
-  const cancel = () => { void deleteAttachments(added); onCancel() }
+  const dirty = saving ? false : added.length > 0 || tagText !== initial.tags.join(', ') || JSON.stringify(draft) !== JSON.stringify(opened.current)
+  useEffect(() => { onDirty?.(dirty) }, [dirty])
+  // Closed without saving, whichever way: the files just uploaded go too.
+  const unsaved = useRef<string[]>([])
+  unsaved.current = added
+  // Not while a save is on its way: the form closes before that returns.
+  const storing = useRef(false)
+  useEffect(() => () => { if (!storing.current) void deleteAttachments(unsaved.current).catch(() => {}) }, [])
+  const cancel = onCancel
   const spec = typeSpec(draft.type)
   const folderOptions = useMemo(() => flattenTree(folderTree(folders)), [folders])
 
@@ -70,8 +84,9 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
     const customFields = draft.customFields.filter((c) => c.label.trim() || c.value.trim())
     const { folderId, related: rawRelated, ...rest } = draft
     const related = cleanRelated(id, rawRelated)
+    storing.current = true
     const ok = await onSave({ ...rest, ...(folderId ? { folderId } : {}), ...(related.length ? { related } : {}), tags, fields, customFields }, id)
-    if (!ok) { setSaving(false); return }
+    if (!ok) { storing.current = false; setSaving(false); return }
     const kept = new Set((draft.attachments ?? []).map((a) => a.id))
     void deleteAttachments(original.current.filter((x) => !kept.has(x)))
   }
@@ -252,9 +267,10 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
       </div>
 
       <div className="editor-foot">
+        {notice}
         <button type="button" className="btn btn-secondary" onClick={cancel}>{t('Cancel')}</button>
         <button type="submit" className="btn btn-primary" disabled={!draft.name.trim() || saving}>
-          {saving ? <><span className="spinner" />Encrypting…</> : 'Save'}
+          {saving ? <><span className="spinner" />Encrypting…</> : saveLabel}
         </button>
       </div>
     </form>

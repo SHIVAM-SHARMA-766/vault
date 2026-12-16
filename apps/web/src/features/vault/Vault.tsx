@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ISSUES, type ListSort, analyse, applyTemplate, relatedItems, descendants, flattenTree, folderTree, folderPath, matches, subtitle, typeSpec } from '@vault/core'
 
 import { Link } from '../../lib/router.js'
-import { api } from '../../lib/api.js'
+import { ApiError, api, changedElsewhere } from '../../lib/api.js'
+import { changedFields } from './changes.js'
 import { checkBreaches } from '../../lib/breach.js'
 import { deleteAttachments } from '../../lib/attachments.js'
 import { useInstance } from '../../lib/instance.js'
@@ -18,7 +19,7 @@ import { IconAlert, IconFolder, IconGlobe, IconInbox, IconPlus, IconRows, IconSe
 import { usePhone } from '../../ui/usePhone.js'
 import { LoadFailed, Monogram, TYPES, copySecret, typeInfo, useToast } from '../../ui/kit.js'
 import * as prefs from '../../lib/prefs.js'
-import { href, navigate } from '../../lib/router.js'
+import { href, navigate, setLeaveGuard } from '../../lib/router.js'
 import { CommandPalette, type PaletteAction, ShortcutsDialog } from './CommandPalette.js'
 import { Shell } from '../../ui/Shell.js'
 import { EntryDetail } from './EntryDetail.js'
@@ -31,7 +32,9 @@ import { type Filter, Sidebar, sameFilter } from './Sidebar.js'
 import type { EntryContent, EntryType } from '@vault/crypto'
 import { t } from '../../lib/i18n.js'
 
-type Mode = { kind: 'view' } | { kind: 'edit'; draft: EntryContent; id?: string; collectionId?: string; vaultId?: string }
+type Mode = { kind: 'view' } | { kind: 'edit'; draft: EntryContent; id?: string; collectionId?: string; vaultId?: string
+  /** The version being edited, and whether a save from it was refused because the item changed elsewhere. */
+  base?: string; stale?: boolean }
 type Dialog = { kind: 'new'; parentId?: string } | { kind: 'rename'; folder: Folder } | { kind: 'delete'; folder: Folder }
   | { kind: 'vault-new' } | { kind: 'vault-rename'; id: string; name: string } | { kind: 'vault-delete'; id: string; name: string } | null
 
@@ -75,6 +78,28 @@ export function Vault({ state }: { state: session.Unlocked }) {
   const [filter, setFilter] = useState<Filter>({ kind: 'all' })
   // Where the left column does not fit, it opens in place of the list.
   const [browsing, setBrowsing] = useState(false)
+  // Something typed in the editor and not saved: leaving it asks first, in the
+  // editor itself. `leaving` is where the person was going.
+  const dirty = useRef(false)
+  const [leaving, setLeaving] = useState<(() => void) | null>(null)
+  const leave = (go: () => void) => {
+    if (!dirty.current) { go(); return }
+    setLeaving(() => go)
+    requestAnimationFrame(() => document.getElementById('editor-keep')?.focus())
+  }
+  // A new form after discarding, also when the next thing is another new item.
+  const [formNo, setFormNo] = useState(0)
+  const onDirty = (d: boolean) => {
+    dirty.current = d
+    setLeaveGuard(d ? leave : null)
+    if (!d) setLeaving(null)
+  }
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => { window.removeEventListener('beforeunload', warn); setLeaveGuard(null) }
+  }, [])
+  useEffect(() => { if (mode.kind !== 'edit') onDirty(false) }, [mode.kind])
   const browseRef = useRef<HTMLButtonElement>(null)
   const stopBrowsing = () => { setBrowsing(false); requestAnimationFrame(() => browseRef.current?.focus()) }
   // Any change of view, such as a folder just made, shows its items.
@@ -104,7 +129,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); return }
       if (typing || k.dialog || k.palette || k.shortcuts || e.ctrlKey || e.metaKey || e.altKey) {
-        if (e.key === 'Escape' && !typing && !k.dialog && !k.palette && !k.shortcuts) setSelectedId(null)
+        if (e.key === 'Escape' && !typing && !k.dialog && !k.palette && !k.shortcuts && k.mode.kind !== 'edit') setSelectedId(null)
         return
       }
       const step = (d: number) => {
@@ -112,7 +137,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
         if (!list.length) return
         const i = list.findIndex((x) => x.id === k.selectedId)
         const next = list[Math.max(0, Math.min(list.length - 1, i < 0 ? 0 : i + d))]!
-        setSelectedId(next.id); setMode({ kind: 'view' })
+        leave(() => { setSelectedId(next.id); setMode({ kind: 'view' }) })
         document.querySelector(`[data-row="${next.id}"]`)?.scrollIntoView({ block: 'nearest' })
       }
       switch (e.key) {
@@ -120,13 +145,13 @@ export function Vault({ state }: { state: session.Unlocked }) {
         case 'n': if (k.mode.kind !== 'edit') { e.preventDefault(); startNew() } break
         case 'j': e.preventDefault(); step(1); break
         case 'k': e.preventDefault(); step(-1); break
-        case 'e': { const sel = entries.find((x) => x.id === k.selectedId); if (sel && k.mode.kind !== 'edit' && !sel.unreadable) { e.preventDefault(); setMode({ kind: 'edit', draft: withTypeDefaults(contentOf(sel)), id: sel.id }) } break }
+        case 'e': { const sel = entries.find((x) => x.id === k.selectedId); if (sel && k.mode.kind !== 'edit' && !sel.unreadable) { e.preventDefault(); edit(sel) } break }
         case 's': e.preventDefault(); setPicked((p) => (p ? null : new Set())); break
         case 'l': e.preventDefault(); session.lock(); break
         case '?': e.preventDefault(); setShortcuts(true); break
         case 'Escape':
           if (k.picked) setPicked(null)
-          else if (k.mode.kind === 'edit') setMode({ kind: 'view' })
+          else if (k.mode.kind === 'edit') leave(() => setMode({ kind: 'view' }))
           else setSelectedId(null)
           break
       }
@@ -234,17 +259,55 @@ export function Vault({ state }: { state: session.Unlocked }) {
     if (i >= shown) setShown(i + PAGE)
   }, [selectedId, visible])
 
+  const quickSave = useRef(false)
+  const edit = (e: Decrypted) => setMode({ kind: 'edit', draft: withTypeDefaults(contentOf(e)), id: e.id, base: e.updatedAt, ...(sharedOf(e) ? { collectionId: sharedOf(e)!.collectionId } : {}) })
+
+  // The item being edited, as it is now, when saving found it had changed.
+  const newest = mode.kind === 'edit' && mode.stale ? entries.find((e) => e.id === mode.id) ?? null : null
+  const changes = newest && mode.kind === 'edit' ? changedFields(mode.draft, withTypeDefaults(contentOf(newest))) : []
+  const unseen = mode.kind === 'edit' && !!newest && newest.updatedAt === mode.base && !changes.length
+  const staleNotice = mode.kind !== 'edit' || !mode.stale ? null : (
+    <div className="editor-notice alert alert-warn" role="alert"><IconAlert size={16} /><div>
+      {!newest ? <p><strong>This item was deleted while you were editing it.</strong> What you typed is still here: save it as a new item, or leave it deleted.{mode.draft.attachments?.length ? ' Its attached files are gone.' : ''}</p>
+        : unseen ? <p><strong>Not saved.</strong> The newest version could not be read. What you typed is still here; try again in a moment.</p>
+        : !changes.length ? <p><strong>Not saved yet.</strong> The item was stored again meanwhile, with nothing changed in it. What you typed is still here: press Save again.</p>
+        : <p><strong>{mode.collectionId ? 'Someone else changed this item' : 'This item was changed on another device'} while you were editing it.</strong> Changed there: {changes.join(', ')}. {mode.collectionId ? 'Saving yours replaces their version, and theirs is not kept.' : 'Saving yours replaces that version, which stays in the item’s history.'}</p>}
+      {!newest || changes.length ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setMode({ kind: 'view' }); setSelectedId(newest?.id ?? null) }}>{newest ? 'Drop mine and show the new one' : 'Leave it deleted'}</button> : null}
+    </div></div>
+  )
+  const leavingNotice = !leaving ? null : (
+    <div className="editor-notice alert alert-warn" role="alert"><IconAlert size={16} /><div>
+      <p><strong>You have changes that are not saved.</strong></p>
+      <button type="button" id="editor-keep" className="btn btn-secondary btn-sm" onClick={() => setLeaving(null)}>Keep editing</button>
+      <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => { const go = leaving; onDirty(false); setMode({ kind: 'view' }); setFormNo((n) => n + 1); go() }}>Discard changes</button>
+    </div></div>
+  )
+
+  /** A change made outside the editor (a star, the archive, a move) that could
+   *  not be saved. One made from an old copy is never forced through. */
+  const explain = (err: unknown, otherwise: string) => changedElsewhere(err)
+    ? 'This item was changed on another device, so nothing was changed here. The newest version is shown now; try again.'
+    : err instanceof Error ? err.message : otherwise
+
   async function save(content: EntryContent, id?: string, collectionId?: string): Promise<boolean> {
+    const editing = mode.kind === 'edit'
+    // A star pressed twice: the second press waits for the first to be stored.
+    if (!editing) { if (quickSave.current) return false; quickSave.current = true }
     try {
       const target = collectionId ?? sharedOf(entries.find((e) => e.id === id))?.collectionId
-      const entryId = target ? await teams.saveShared(target, content, id) : await vault.saveEntry(content, id, { vaultId: mode.kind === 'edit' ? mode.vaultId : undefined })
+      // Deleted meanwhile: what was typed becomes a new item.
+      if (mode.kind === 'edit' && mode.stale && !newest) { id = undefined; content = { ...content, attachments: [] } }
+      // Asked to save over a newer version: from that one, now that it was seen.
+      const base = mode.kind === 'edit' && id ? (newest?.updatedAt ?? mode.base) : undefined
+      const entryId = target ? await teams.saveShared(target, content, id, base) : await vault.saveEntry(content, id, { vaultId: mode.kind === 'edit' ? mode.vaultId : undefined, base })
       setSelectedId(entryId)
       setMode({ kind: 'view' })
       return true
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not save.', 'error')
+      if (editing && id && err instanceof ApiError && err.status === 409) { setMode((m) => (m.kind === 'edit' ? { ...m, stale: true } : m)); return false }
+      toast(explain(err, 'Could not save.'), 'error')
       return false
-    }
+    } finally { if (!editing) quickSave.current = false }
   }
 
   async function remove(id: string) {
@@ -300,7 +363,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
       toast(done(pickedItems.length))
       setPicked(null)
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not change them all.', 'error')
+      toast(changedElsewhere(err) ? 'One of them was changed on another device, so it and the ones after it were left as they are. Try again.' : err instanceof Error ? err.message : 'Could not change them all.', 'error')
       await vault.load()
     } finally { setBulkBusy(false); setBulkConfirm(false) }
   }
@@ -324,12 +387,12 @@ export function Vault({ state }: { state: session.Unlocked }) {
       toast(`${plural(pickedItems.length)} moved to ${vaultName(to)}`)
       setPicked(null)
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not move them all.', 'error')
+      toast(changedElsewhere(err) ? 'One of them was changed on another device, so it and the ones after it were not moved. Try again.' : err instanceof Error ? err.message : 'Could not move them all.', 'error')
     } finally { await vault.load(); setBulkBusy(false) }
   }
 
   // ── Command palette actions (E4).
-  const go = (f: Filter) => { setFilter(f); setSelectedId(null); setMode({ kind: 'view' }) }
+  const go = (f: Filter) => leave(() => { setFilter(f); setSelectedId(null); setMode({ kind: 'view' }) })
   const paletteActions: PaletteAction[] = [
     { id: 'new', label: 'New item', keys: 'N', run: startNew },
     { id: 'all', label: 'Go to All items', run: () => go({ kind: 'all' }) },
@@ -353,7 +416,8 @@ export function Vault({ state }: { state: session.Unlocked }) {
     { id: 'lock', label: 'Lock the vault', keys: 'L', run: () => session.lock() },
   ]
 
-  function startNew() {
+  function startNew() { leave(openNew) }
+  function openNew() {
     const type = (filter.kind === 'type' ? filter.type : 'login') as EntryType
     setSelectedId(null)
     const collectionId = filter.kind === 'collection' && canEdit(openCollections.find((c) => c.id === filter.id)?.permission) ? filter.id : undefined
@@ -447,7 +511,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
     >
       <div className={`layout ${paneOpen ? 'pane-open' : ''} ${browsing ? 'browse-open' : ''}`}>
         <Sidebar filter={filter} setFilter={(f) => { setFilter(f); if (browsing) stopBrowsing() }} onBack={browsing ? stopBrowsing : undefined} counts={counts} folders={folders} folderCounts={folderCounts}
-                 vaults={vault.vaults.map((v) => ({ id: v.id, name: v.name }))} scope={scope} setScope={(sc) => { setScope(sc); if (browsing) stopBrowsing(); setSelectedId(null); setMode({ kind: 'view' }) }} vaultCounts={vaultCounts}
+                 vaults={vault.vaults.map((v) => ({ id: v.id, name: v.name }))} scope={scope} setScope={(sc) => leave(() => { setScope(sc); if (browsing) stopBrowsing(); setSelectedId(null); setMode({ kind: 'view' }) })} vaultCounts={vaultCounts}
                  onNewVault={() => setDialog({ kind: 'vault-new' })}
                  onRenameVault={(id, name) => setDialog({ kind: 'vault-rename', id, name })}
                  onDeleteVault={(id, name) => setDialog({ kind: 'vault-delete', id, name })}
@@ -587,7 +651,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
                            checked={picked.has(e.id)} onChange={() => togglePick(e.id)} />
                   ) : null}
                   <button className={`row-item ${e.id === selectedId ? 'row-active' : ''} ${picked?.has(e.id) ? 'row-picked' : ''}`}
-                          onClick={() => { if (picked) { if (pickable(e)) togglePick(e.id); return } setSelectedId(e.id); setMode({ kind: 'view' }) }}>
+                          onClick={() => { if (picked) { if (pickable(e)) togglePick(e.id); return } leave(() => { setSelectedId(e.id); setMode({ kind: 'view' }) }) }}>
                     <Monogram name={e.name} url={e.url} />
                     <span className="row-text">
                       <span className="row-name"><span className="row-title">{e.name || 'Untitled'}</span>{e.favorite ? <span className="row-star"><IconStar size={12} filled /></span> : null}</span>
@@ -607,7 +671,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
           {/* An item being edited stays below the step, so nothing typed is lost. */}
           {step}
           {step && mode.kind !== 'edit' ? null : mode.kind === 'edit' ? (
-            <EntryForm key={mode.id ?? 'new'} initial={mode.draft} id={mode.id} folders={folders}
+            <EntryForm key={`${mode.id ?? 'new'}-${formNo}`} initial={mode.draft} id={mode.id} folders={folders}
                        shared={!!(mode.collectionId ?? sharedOf(entries.find((e) => e.id === mode.id)))}
                        vaultChoice={!mode.id && !mode.collectionId && vault.vaults.length ? {
                          value: mode.vaultId ?? '', options: [{ id: '', name: PERSONAL }, ...vault.vaults.map((v) => ({ id: v.id, name: v.name }))],
@@ -615,6 +679,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
                        } : undefined}
                        candidates={samePlace(mode.id ? placeOf(entries.find((e) => e.id === mode.id)) : mode.collectionId ?? '').filter((e) => !e.archived)
                          .map((e) => ({ id: e.id, name: e.name, type: e.type, username: e.username, url: e.url }))}
+                       notice={leavingNotice ?? staleNotice} saveLabel={!mode.stale ? 'Save' : !newest ? 'Save as a new item' : changes.length ? 'Save mine instead' : 'Save'} onDirty={onDirty}
                        onCancel={() => setMode({ kind: 'view' })} onSave={(c, id) => save(c, id, mode.collectionId)} />
           ) : selected ? (
             <EntryDetail key={selected.id} entry={selected} folders={folders}
@@ -624,7 +689,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
                            vaultTargets: [{ id: '', name: PERSONAL }, ...vault.vaults.map((v) => ({ id: v.id, name: v.name }))].filter((v) => v.id !== (selected.vaultId ?? '')),
                            onMoveVault: async (to: string) => {
                              try { await vault.moveEntry(selected.id, to || undefined); toast(`Moved to ${vaultName(to || undefined)}`) }
-                             catch (err) { toast(err instanceof Error ? err.message : 'Could not move it.', 'error') }
+                             catch (err) { toast(explain(err, 'Could not move it.'), 'error') }
                            },
                          } : {})} onOpenItem={(rid) => { setSelectedId(rid); setMode({ kind: 'view' }) }}
                          issues={health.issues.get(selected.id) ?? []} vaultKey={sharedOf(selected) || state.shareLinks?.allowed === false ? undefined : state.vaultKey} linkMaxDays={state.shareLinks?.maxDays ?? 30}
@@ -651,12 +716,12 @@ export function Vault({ state }: { state: session.Unlocked }) {
                          onUnshare={() => { const sh = sharedOf(selected); if (sh) void moveToVault(sh) }}
                          onAudit={(action) => { const sh = sharedOf(selected); if (sh) void session.token().then((t) => api.orgs.report(t, sh.orgId, action, sh.collectionId, sh.id)).catch(() => {}) }}
                          onBack={() => setSelectedId(null)}
-                         onEdit={() => setMode({ kind: 'edit', draft: withTypeDefaults(contentOf(selected)), id: selected.id })}
+                         onEdit={() => edit(selected)}
                          onToggleFavorite={() => { void save({ ...contentOf(selected), favorite: !selected.favorite }, selected.id) }}
                          onToggleArchive={sharedOf(selected) ? undefined : () => {
                            const archived = !selected.archived
                            const { archived: _a, ...rest } = contentOf(selected)
-                           void save(archived ? { ...rest, archived: true } : rest, selected.id).then(() => { toast(archived ? 'Archived' : 'Restored from the archive'); setSelectedId(null) })
+                           void save(archived ? { ...rest, archived: true } : rest, selected.id).then((ok) => { if (!ok) return; toast(archived ? 'Archived' : 'Restored from the archive'); setSelectedId(null) })
                          }}
                          onDelete={() => remove(selected.id)}
                          loadHistory={() => vault.history(selected.id)}
@@ -697,7 +762,7 @@ function sorter(by: ListSort): (a: Decrypted, b: Decrypted) => number {
 
 function contentOf(e: Decrypted): EntryContent {
   // Everything the app adds about where an item sits stays out of what is sealed.
-  const { orgId: _o, collectionId: _c, permission: _p, hidePasswords: _h, exposed: _x, sensitive: _s, ...rest } = e as SharedEntry
+  const { orgId: _o, collectionId: _c, permission: _p, hidePasswords: _h, exposed: _x, sensitive: _s, rights: _r, ...rest } = e as SharedEntry
   return stripMeta(rest as Decrypted)
 }
 
