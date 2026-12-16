@@ -11,18 +11,25 @@ import { useEffect, useState } from 'react'
 import { belowMinimum } from '@vault/core'
 import { createAccount, deriveAccountProof, deriveRecoveryProof, newAccountParams } from '@vault/crypto'
 
-import { type AccountSession, saveAccount, signOutAccount } from '../../lib/account.js'
+import { type AccountSession, currentAccount, forgetAccount, saveAccount, signOutAccount } from '../../lib/account.js'
 import { ApiError, type RegistrationMode, api } from '../../lib/api.js'
 import { t } from '../../lib/i18n.js'
 import { newIdentity } from '../../lib/identity.js'
 import { useInstance } from '../../lib/instance.js'
 import { newKdfCost } from '../../lib/kdf.js'
+import { useStay } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconArrowLeft, IconCheck } from '../../ui/icons.js'
 import { Check, CopyButton, PasswordInput, StrengthMeter } from '../../ui/kit.js'
 
 const MIN_ACCOUNT = 10
 const MIN_MASTER = 12
+
+/** How long to wait, when the server says it has had enough. */
+function tooMany(err: unknown): string | null {
+  if (!(err instanceof ApiError) || err.status !== 429) return null
+  return err.retryAfter ? `Too many attempts. Try again in ${Math.ceil(err.retryAfter / 60)} minute(s).` : 'Too many attempts. Wait a few minutes.'
+}
 
 // ── Sign up ────────────────────────────────────────────────────────────────
 
@@ -34,11 +41,11 @@ export function AccountSignup() {
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [resent, setResent] = useState(false)
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true); setError('')
-    try { await api.account.signup(email); setSent(true) } catch (err) { setError(err instanceof Error ? err.message : 'Could not send the code.') } finally { setBusy(false) }
+  async function send(again = false) {
+    setBusy(true); setError(''); setResent(false)
+    try { await api.account.signup(email); setSent(true); if (again) { setCode(''); setResent(true) } } catch (err) { setError(tooMany(err) ?? (err instanceof Error ? err.message : 'Could not send the code.')) } finally { setBusy(false) }
   }
 
   async function create(e: React.FormEvent) {
@@ -52,13 +59,13 @@ export function AccountSignup() {
       const r = await api.account.verify(email, code, { ...params, proof: await deriveAccountProof(pw, params) })
       saveAccount({ email: email.trim().toLowerCase(), accountToken: r.accountToken, kdf: null })
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 429 ? 'Too many attempts. Wait a few minutes.' : err instanceof Error ? err.message : 'Could not create the account.')
+      setError(tooMany(err) ?? (err instanceof Error ? err.message : 'Could not create the account.'))
     } finally { setBusy(false) }
   }
 
   if (!sent) {
     return (
-      <form onSubmit={(e) => void send(e)}>
+      <form onSubmit={(e) => { e.preventDefault(); void send() }}>
         <h1 className="auth-title">{t('Create your account')}</h1>
         <p className="auth-sub">{t('Your email is your username. We send a code to it to check it is yours; your vault comes next.')}</p>
         <SocialSignup />
@@ -70,10 +77,12 @@ export function AccountSignup() {
   }
   return (
     <form onSubmit={(e) => void create(e)}>
-      <button type="button" className="back-link" onClick={() => { setSent(false); setCode('') }}><IconArrowLeft size={16} />{t('Use another address')}</button>
+      <button type="button" className="back-link" onClick={() => { setSent(false); setCode(''); setError(''); setResent(false) }}><IconArrowLeft size={16} />{t('Use another address')}</button>
       <h1 className="auth-title">{t('Check your email')}</h1>
       <p className="auth-sub">We sent a 6-digit code to <strong>{email}</strong>. It works for 10 minutes. (Already have an account with this address? The email says so instead.)</p>
-      <div className="field"><label htmlFor="su-code">{t('Code')}</label><input id="su-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></div>
+      <div className="field"><label htmlFor="su-code">{t('Code')}</label><input id="su-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+        <p className="hint">{resent ? 'A new code is on its way; the earlier one no longer works. ' : 'Nothing after a minute? Look in spam, or '}
+          {resent ? null : <button type="button" className="link" disabled={busy} onClick={() => void send(true)}>{t('send a new code')}</button>}</p></div>
       <div className="field"><label htmlFor="su-pw">{t('Account password')}</label><PasswordInput id="su-pw" autoComplete="new-password" required value={pw} onChange={setPw} />
         <p className="hint">Step one of every sign-in. Your vault will get a different master password.</p></div>
       <div className="field"><label htmlFor="su-confirm">{t('Confirm account password')}</label><PasswordInput id="su-confirm" autoComplete="new-password" required value={confirm} onChange={setConfirm} /></div>
@@ -120,21 +129,28 @@ const MicrosoftMark = () => (
 // ── Signed in, no vault ────────────────────────────────────────────────────
 
 export function VaultGate({ account }: { account: AccountSession }) {
-  const [status, setStatus] = useState<{ approved: boolean; requested: boolean; registration: RegistrationMode } | null>(null)
+  const [status, setStatus] = useState<{ approved: boolean; requested: boolean; declined?: boolean; registration: RegistrationMode } | null>(null)
   const [mode, setMode] = useState<'gate' | 'create' | 'code'>('gate')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => {
-    void api.account.vaultStatus(account.accountToken).then(setStatus).catch((err: unknown) => {
+  const [checking, setChecking] = useState(false)
+  async function check() {
+    setChecking(true); setError('')
+    await api.account.vaultStatus(account.accountToken).then(setStatus).catch((err: unknown) => {
+      // The account sign-in ended (a new password, another device): sign in again.
+      if (err instanceof ApiError && err.status === 401) { if (currentAccount()?.accountToken === account.accountToken) forgetAccount(); return }
       // It has a vault after all (made on another device): unlock instead.
       if (err instanceof ApiError && err.status === 409) void api.account.session(account.accountToken).then((r) => { if (r.kdf) saveAccount({ ...account, kdf: r.kdf }) })
       else setError(err instanceof Error ? err.message : 'Could not check your account.')
     })
-  }, [account])
+    setChecking(false)
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void check() }, [account])
 
   const head = <p className="auth-sub account-line">{t('Signed in as')} <strong>{account.email}</strong> · <button type="button" className="link" onClick={() => void signOutAccount()}>{t('Not you? Sign out')}</button></p>
-  if (!status) return <div>{head}{error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : <p className="muted small">Loading…</p>}</div>
+  if (!status) return <div>{head}{error ? <><p className="alert alert-error"><IconAlert size={16} />{error}</p><button type="button" className="btn btn-secondary btn-block" disabled={checking} onClick={() => void check()}>{t('Try again')}</button></> : <p className="muted small">Loading…</p>}</div>
   const canCreate = status.approved || status.registration === 'open'
   if (mode === 'create' || mode === 'code' || (canCreate && mode === 'gate')) {
     return <CreateVault account={account} withCode={mode === 'code'} onBack={canCreate ? undefined : () => setMode('gate')} head={head} approved={status.approved} />
@@ -143,7 +159,7 @@ export function VaultGate({ account }: { account: AccountSession }) {
   async function ask(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true); setError('')
-    try { await api.account.requestVault(account.accountToken, note); setStatus({ ...status!, requested: true }) } catch (err) { setError(err instanceof Error ? err.message : 'Could not send the request.') } finally { setBusy(false) }
+    try { await api.account.requestVault(account.accountToken, note); await check() } catch (err) { setError(err instanceof Error ? err.message : 'Could not send the request.') } finally { setBusy(false) }
   }
 
   return (
@@ -151,10 +167,13 @@ export function VaultGate({ account }: { account: AccountSession }) {
       <span className="step">{t('Your account is ready')}</span>
       <h1 className="auth-title">{t('Ask for a vault')}</h1>
       {head}
-      {status.requested ? (
+      {status.requested ? (<>
         <p className="alert alert-ok"><IconCheck size={16} /><span>Your request was sent. When it is approved you get an email, and signing in here lets you create your vault.</span></p>
-      ) : (
+        {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
+        <button type="button" className="btn btn-secondary btn-block" disabled={checking} onClick={() => void check()}>{checking ? <span className="spinner" /> : null}{t('Check again')}</button>
+      </>) : (
         <form onSubmit={(e) => void ask(e)}>
+          {status.declined ? <p className="alert alert-warn"><IconAlert size={16} /><span>Your last request was turned down. You can ask again: say who you are, so they know it is you.</span></p> : null}
           <p className="auth-sub">This server gives vaults by invitation. Send a request to the people who run it; they approve it from their admin console.</p>
           <div className="field"><label htmlFor="vr-note">{t('A note for them (optional)')}</label><textarea id="vr-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Asha from finance" /></div>
           {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
@@ -177,6 +196,8 @@ function CreateVault({ account, withCode, onBack, head, approved }: { account: A
   const [error, setError] = useState('')
   const [done, setDone] = useState<{ recoveryKey: string; open: () => void } | null>(null)
   const [ack, setAck] = useState(false)
+  // The key is on screen once: closing the tab now asks first.
+  useStay(done !== null, () => {})
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()

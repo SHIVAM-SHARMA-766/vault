@@ -29,7 +29,7 @@ export function AccountPassword({ state, status, reload }: { state: session.Unlo
     if (next !== confirm) return setError('The two new passwords do not match.')
     setBusy(true)
     try {
-      const payload = await accountPasswordPayload(next, state.kdf)
+      const payload = await accountPasswordPayload(state.email, next, state.kdf)
       let currentAccountProof: string | undefined
       if (status?.set) {
         const { account } = await api.account.prelogin(state.email)

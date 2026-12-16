@@ -219,8 +219,8 @@ link such as `/app/settings/security` opens the right one after you unlock.
 
 | Section | What is in it |
 |---|---|
-| **Account** | Your details; delete your account (master password, two-factor code and a typed DELETE; export first); change the master password (other devices are signed out, nothing is re-encrypted, so it is instant); issue a new recovery key; add a secret key (below); your identity-key fingerprint |
-| **Security** | Two-factor sign-in (TOTP with any authenticator app, plus ten single-use recovery codes); signed-in devices; security activity |
+| **Account** | Your details; delete your account (master password, a two-factor code, recovery code or key, and a typed DELETE; export first); change the master password (other devices are signed out, nothing is re-encrypted, so it is instant); issue a new recovery key; add a secret key (below); your identity-key fingerprint |
+| **Security** | Account password; passkeys; two-factor sign-in (an authenticator app, security keys, and ten single-use recovery codes in a card of their own); signed-in devices; security activity |
 | **Preferences** | Theme, auto-lock, clipboard clearing and the password generator's defaults — see below |
 | **Backups** | Your own encrypted backups, on your schedule, here or in your own storage — see below |
 | **Emergency access** | People you trust to reach your vault if something happens to you |
@@ -333,18 +333,28 @@ this server's real address, so a look-alike phishing page gets nothing. Your fir
 comes with ten recovery codes; save them. Removing a key asks for your master password and a
 second factor. Your master password still unlocks the vault: a key protects signing in.
 
+Wherever Vault asks for a second factor, you can use a key, a code from your app or a recovery
+code. Running low on recovery codes? **Settings → Security → Two-factor recovery codes → New
+recovery codes** replaces them all. A lost key can be removed from any browser, even one that
+cannot use keys.
+
+A passkey that **unlocks** your vault keeps working after you change your master password or reset
+it with your recovery key. If someone else may have had it, remove it.
+
 ### Creating an account
 
 The sign-in page has two tabs, **Sign in** and **Create an account**. Choose
 **Create an account**:
 1. Type your email. It is your username. (*Continue with Google* and *Continue with Microsoft*
    are shown as coming soon; they are not available yet.)
-2. We email a 6-digit code. Type it, and choose an **account password**.
+2. We email a 6-digit code. Type it, and choose an **account password**. If nothing arrives, look
+   in spam or choose *send a new code*; the earlier code then stops working.
 3. That makes your account. Your vault comes next:
    - if the server is open to everyone, choose a **master password** and save your recovery key;
    - if it is by invitation, **send a request for a vault** (with a note, if you like), or enter
-     an invitation code. You get an email when the request is approved; sign in again and create
-     your vault.
+     an invitation code. You get an email when the request is approved or turned
+     down. Approved: sign in again (or choose *Check again*) and create your vault. Turned down:
+     you can ask again.
 
 ### Your vault's home
 
@@ -365,10 +375,13 @@ Only the ones you need:
 - the sign-up code;
 - an invitation;
 - a reset link for a forgotten account password;
-- the note that a vault request was approved.
+- the note that a vault request was approved or turned down.
 
 These are always sent:
 - a warning when your **recovery key** was used to sign in;
+- a note each time something that **decides who can get in** changes: either password, the recovery
+  key, the secret key, the authenticator app, a security key, a passkey or the recovery codes. If it
+  was not you, the email says what to do;
 - to owners and admins, a note when someone changes a role, the policies or registration, or
   deletes an account.
 
@@ -391,7 +404,8 @@ under **Other ways to sign in**: a passkey, your master password, your recovery 
 invitation code, a request for access, and help.
 
 - **Forgot the account password?** Use *Forgot password?* next to the account password field. A
-  link arrives by email. If the server sends no email, ask the person who runs it.
+  link arrives by email. It works once, for 30 minutes, and setting a new password ends any other
+  link. If the server sends no email, ask the person who runs it.
 - **Forgot the master password?** Only your recovery key can help.
 - **Change the account password** in Settings → Security. Other devices then sign in again.
 - **An account from before account passwords:** choose *Other ways to sign in → Use my master

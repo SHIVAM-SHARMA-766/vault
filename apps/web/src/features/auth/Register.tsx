@@ -11,6 +11,7 @@ import { newIdentity } from '../../lib/identity.js'
 
 import { ApiError, api } from '../../lib/api.js'
 import { useInstance } from '../../lib/instance.js'
+import { useStay } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconArrowLeft } from '../../ui/icons.js'
 import { Check, CopyButton, PasswordInput, StrengthMeter } from '../../ui/kit.js'
@@ -35,6 +36,8 @@ export function Register({ onDone, onCancel, setupCode = '', inviteCode: invited
   const mode = instance?.registration
   const [showInvite, setShowInvite] = useState(false)
   const owner = setupCode !== ''
+  // The key is on screen once: closing the tab now asks first.
+  useStay(recoveryKey !== '', () => {})
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()

@@ -20,7 +20,7 @@ import type { App } from '../context.js'
 import { HttpError, type LambdaEvent, type LambdaResponse, json, notFound, parseJsonBody, unauthorized } from '../http.js'
 import { emailDigest, openEmail, sealEmail } from '../identity.js'
 import { EMAIL_SK, SYSTEM_PK, emailPk, userPk } from '../keys.js'
-import { alreadyRegisteredMessage, notify, verifyMessage, vaultApprovedMessage } from '../mail.js'
+import { alreadyRegisteredMessage, notify, verifyMessage, vaultApprovedMessage, vaultDeclinedMessage } from '../mail.js'
 import { featuresOf } from '../edition.js'
 import { audit, getSettings, listRegistry } from '../system.js'
 import { verifyToken } from '../tokens.js'
@@ -47,6 +47,8 @@ export interface PendingAccount {
   approved?: boolean
   requestedAt?: string
   note?: string
+  /** An administrator turned the last request down; asking again clears it. */
+  declinedAt?: string
 }
 
 const hash = (s: string) => createHash('sha256').update(s).digest()
@@ -84,7 +86,7 @@ export async function dropPending(app: App, p: PendingAccount): Promise<void> {
 }
 
 /** What the apps need to know about an account that has no vault. */
-export const pendingStatus = (p: PendingAccount) => ({ vault: false, approved: p.approved === true, requested: !!p.requestedAt })
+export const pendingStatus = (p: PendingAccount) => ({ vault: false, approved: p.approved === true, requested: !!p.requestedAt, declined: !p.requestedAt && !!p.declinedAt })
 
 // ── Sign up ───────────────────────────────────────────────────────────────
 
@@ -122,6 +124,8 @@ export async function verify(app: App, event: LambdaEvent): Promise<LambdaRespon
   const row = await app.store.get(emailPk(digest), SIGNUP_SK)
   const wrong = () => new HttpError(400, 'bad_request', 'That code is wrong or has expired. Ask for a new one.')
   if (!row || Number(row['expiresAt']) < Math.floor(app.now() / 1000) || Number(row['tries']) >= MAX_TRIES) throw wrong()
+  // Counted atomically, so tries sent together cannot all pass the check above.
+  await enforce(app.store, 'signup-code', String(row['codeHash']), { max: MAX_TRIES + 1, windowSeconds: CODE_MINUTES * 60 }, app.now())
   const expected = Buffer.from(String(row['codeHash']), 'base64url')
   const given = hash(`${digest}|${code}`)
   if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected, given)) {
@@ -161,7 +165,7 @@ async function pendingFromToken(app: App, token: unknown): Promise<PendingAccoun
 
 export async function requestVault(app: App, event: LambdaEvent): Promise<LambdaResponse> {
   const body = parseJsonBody<{ accountToken?: unknown; note?: unknown }>(event)
-  const p = await pendingFromToken(app, body.accountToken)
+  const { declinedAt: _d, ...p } = await pendingFromToken(app, body.accountToken)
   if (!featuresOf(app.config.edition).invitations) throw new HttpError(403, 'forbidden', 'This server takes no requests.')
   const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : ''
   if (p.requestedAt) return json(200, { ok: true, already: true })
@@ -207,6 +211,8 @@ export async function listRequests(app: App): Promise<LambdaResponse> {
 export async function decide(app: App, actor: string, id: string, approve: boolean): Promise<LambdaResponse> {
   const p = await pendingById(app, id)
   if (!p || !p.requestedAt) throw notFound()
+  // Decided already, from another screen: the person was told then.
+  if (p.approved) throw new HttpError(409, 'conflict', 'That request was already approved.')
   await app.store.delete(SYSTEM_PK, `${REQUEST_PREFIX}${id}`)
   if (approve) {
     await savePending(app, { ...p, approved: true })
@@ -216,7 +222,10 @@ export async function decide(app: App, actor: string, id: string, approve: boole
     await audit(app, actor, 'vault-request.approve', id, email || undefined)
   } else {
     const { requestedAt: _r, note: _n, ...rest } = p
-    await savePending(app, rest as PendingAccount)
+    await savePending(app, { ...rest, declinedAt: new Date(app.now()).toISOString() })
+    let email = ''
+    try { email = openEmail(app.config.pepper, p.emailSealed) } catch { /* no mail then */ }
+    if (email) void notify(app, { to: email, ...vaultDeclinedMessage(app.config.origin) })
     await audit(app, actor, 'vault-request.decline', id)
   }
   return json(200, { ok: true })

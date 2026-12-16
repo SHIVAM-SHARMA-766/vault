@@ -8,9 +8,11 @@
 import { randomUUID } from 'node:crypto'
 
 import type { App } from '../context.js'
+import { describeDevice } from '../device.js'
 import type { LambdaEvent } from '../http.js'
 import { activitySk, userPk } from '../keys.js'
-import { getSettings } from '../system.js'
+import { notify, securityNotice } from '../mail.js'
+import { addressOf, getSettings } from '../system.js'
 
 export type ActivityKind =
   | 'register'
@@ -43,6 +45,33 @@ export type ActivityKind =
   | 'share-create'
   | 'share-open'
 
+/** Changes to who can get in. Their owner is emailed each time, not only told
+ *  in the activity list, which someone inside the account can see past. */
+const TELL_OWNER: Partial<Record<ActivityKind, string>> = {
+  'change-password': 'Your master password was changed',
+  'reset-password-with-recovery-key': 'A new master password was set with your recovery key',
+  'set-account-password': 'An account password was set',
+  'change-account-password': 'Your account password was changed',
+  'reset-account-password': 'Your account password was reset by email',
+  'add-secret-key': 'A secret key was added to your account',
+  'remove-secret-key': 'The secret key was removed from your account',
+  'rotate-recovery-key': 'A new recovery key was issued, and the old one stopped working',
+  'enable-2fa': 'An authenticator app was added to your sign-in',
+  'disable-2fa': 'The authenticator app was removed from your sign-in',
+  'add-security-key': 'A security key was added to your sign-in',
+  'remove-security-key': 'A security key was removed from your sign-in',
+  'regenerate-2fa-recovery-codes': 'New two-factor recovery codes were issued, and the old ones stopped working',
+  'used-2fa-recovery-code': 'A two-factor recovery code was used',
+  'add-passkey': 'A passkey that opens your vault was added',
+  'remove-passkey': 'A passkey that opened your vault was removed',
+}
+
+/** Best effort; never waited for, never fails the change. */
+async function tellOwner(app: App, userId: string, what: string, event: LambdaEvent): Promise<void> {
+  const to = app.mailer ? await addressOf(app, userId) : null
+  const { userAgent, sourceIp } = event.requestContext.http
+  if (to) await notify(app, { to, ...securityNotice(app.config.origin, what, describeDevice(userAgent), sourceIp, new Date(app.now()).toUTCString()) })
+}
 
 /** Best effort. A failure to record an event must never fail the operation
  *  that succeeded — losing a log line is far better than telling a user their
@@ -54,6 +83,8 @@ export async function recordActivity(
   event: LambdaEvent,
 ): Promise<void> {
   const at = new Date(app.now()).toISOString()
+  const what = TELL_OWNER[kind]
+  if (what) void tellOwner(app, userId, what, event).catch(() => {})
   try {
     await app.store.put({
       pk: userPk(userId),

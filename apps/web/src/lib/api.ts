@@ -261,7 +261,7 @@ export const api = {
     verify: (email: string, code: string, account: object) =>
       request<{ accountToken: string; vault: false; approved: boolean; requested: boolean; registration: RegistrationMode }>('POST', '/api/auth/account/signup/verify', { body: { email, code, account } }),
     vaultStatus: (accountToken: string) =>
-      request<{ vault: boolean; approved: boolean; requested: boolean; registration: RegistrationMode }>('POST', '/api/auth/vault/status', { body: { accountToken } }),
+      request<{ vault: boolean; approved: boolean; requested: boolean; declined?: boolean; registration: RegistrationMode }>('POST', '/api/auth/vault/status', { body: { accountToken } }),
     requestVault: (accountToken: string, note: string) => request<{ ok: true }>('POST', '/api/auth/vault/request', { body: { accountToken, note } }),
     forgot: (email: string) => request<{ ok: true; mail: boolean }>('POST', '/api/auth/account/forgot', { body: { email } }),
     reset: (email: string, code: string, body: { account: object; masterCheck?: string }) =>
@@ -288,7 +288,7 @@ export const api = {
     ),
 
   recoveryLogin: (email: string, recoveryAuthKey: string, second?: SecondFactor, ssoTicket?: string) =>
-    request<Session & { wrappedVaultKeyForRecovery: string }>(
+    request<Session & { wrappedVaultKeyForRecovery: string; kdf?: KdfParams }>(
       'POST', '/api/auth/recovery-login', { body: { email, recoveryAuthKey, ...second, ...(ssoTicket ? { ssoTicket } : {}) } },
     ),
 
@@ -312,9 +312,9 @@ export const api = {
       request<{ secret: string }>('POST', '/api/auth/2fa/setup', { token, body: { currentAuthKey } }),
     enable: (token: string, code: string) =>
       request<{ recoveryCodes: string[] }>('POST', '/api/auth/2fa/enable', { token, body: { code } }),
-    disable: (token: string, currentAuthKey: string, second: SecondFactor) =>
+    disable: (token: string, currentAuthKey: string, second?: SecondFactor) =>
       request<{ ok: true }>('POST', '/api/auth/2fa/disable', { token, body: { currentAuthKey, ...second } }),
-    recoveryCodes: (token: string, currentAuthKey: string, second: SecondFactor) =>
+    recoveryCodes: (token: string, currentAuthKey: string, second?: SecondFactor) =>
       request<{ recoveryCodes: string[] }>('POST', '/api/auth/2fa/recovery-codes', { token, body: { currentAuthKey, ...second } }),
     keyOptions: (token: string, currentAuthKey: string) =>
       request<{ options: Record<string, unknown> }>('POST', '/api/auth/2fa/webauthn/options', { token, body: { currentAuthKey } }),
@@ -517,7 +517,7 @@ export const api = {
     request<{ ok: true }>('PUT', `/api/sessions/${encodeURIComponent(id)}/name`, { token, body: { name } }),
   revokeSession: (token: string, id: string) =>
     request<{ ok: true }>('DELETE', `/api/sessions/${encodeURIComponent(id)}`, { token }),
-  deleteAccount: (token: string, body: { currentAuthKey: string; confirm: 'DELETE'; totpCode?: string }) =>
+  deleteAccount: (token: string, body: { currentAuthKey: string; confirm: 'DELETE' } & Partial<SecondFactor>) =>
     request<{ ok: true }>('POST', '/api/account/delete', { token, body }),
   /** What anyone may know about this server before signing in. */
   instance: () => request<Instance>('GET', '/api/instance'),

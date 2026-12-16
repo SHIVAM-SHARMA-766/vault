@@ -6,6 +6,7 @@
 import { ACCOUNT_KDF, type AccountParams, costOf, deriveAccountProof, deriveLoginKeys, fromBase64Url, newAccountParams } from '@vault/crypto'
 
 import { type KdfParams, api } from './api.js'
+import { loadSecretKey } from './secretkey.js'
 
 export interface AccountSession { email: string; accountToken: string; /** null: an account with no vault yet (decisions/0037). */ kdf: KdfParams | null }
 
@@ -46,13 +47,16 @@ export async function signOutAccount(): Promise<void> {
 }
 
 /** What setting an account password sends: new settings, the proof, and the
- *  check that it is not the master password's text (`masterCheck`). */
-export async function accountPasswordPayload(password: string, kdf: KdfParams): Promise<{ account: AccountParams & { proof: string }; masterCheck: string }> {
+ *  check that it is not the master password's text (`masterCheck`). With a
+ *  secret key, the check means something only where this browser holds it. */
+export async function accountPasswordPayload(email: string, password: string, kdf: KdfParams): Promise<{ account: AccountParams & { proof: string }; masterCheck: string }> {
   const params = newAccountParams()
+  const sk = kdf.version === 2 ? await loadSecretKey(email) : null
   const [proof, check] = await Promise.all([
     deriveAccountProof(password, params),
-    deriveLoginKeys(password, fromBase64Url(kdf.salt), costOf(kdf)).then((k) => { k.kek.fill(0); return k.authKey }),
+    deriveLoginKeys(password, fromBase64Url(kdf.salt), costOf(kdf), sk ?? undefined).then((k) => { k.kek.fill(0); return k.authKey }),
   ])
+  sk?.fill(0)
   return { account: { ...params, proof }, masterCheck: check }
 }
 

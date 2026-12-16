@@ -5,15 +5,19 @@
 
 import { useState } from 'react'
 
-import { ApiError, api } from '../../lib/api.js'
+import { api } from '../../lib/api.js'
 import { Link, href } from '../../lib/router.js'
 import { forgetAccount } from '../../lib/account.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconTrash } from '../../ui/icons.js'
 import { PasswordInput } from '../../ui/kit.js'
 import { proveCurrent } from './prove.js'
+import { secondFactorError, withSecondFactor } from './second.js'
+import type { TwoFactorStatus } from './TwoFactor.js'
 
-export function DeleteAccount({ state, twoFactor }: { state: session.Unlocked; twoFactor: boolean }) {
+export function DeleteAccount({ state, status }: { state: session.Unlocked; status: TwoFactorStatus | null }) {
+  const twoFactor = status?.enabled ?? false
+  const hasKeys = (status?.keys ?? []).length > 0
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -26,13 +30,11 @@ export function DeleteAccount({ state, twoFactor }: { state: session.Unlocked; t
     setBusy(true); setError('')
     try {
       const currentAuthKey = await proveCurrent(state, password)
-      await api.deleteAccount(await session.token(), { currentAuthKey, confirm: 'DELETE', ...(twoFactor ? { totpCode: code.replace(/\s+/g, '') } : {}) })
+      await withSecondFactor(twoFactor ? code : '', async (second) => api.deleteAccount(await session.token(), { currentAuthKey, confirm: 'DELETE', ...second }))
       forgetAccount()
       session.lock()
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401
-        ? twoFactor ? 'The master password or the two-factor code is wrong.' : 'The master password is wrong.'
-        : err instanceof Error ? err.message : 'Could not delete the account.')
+      setError(secondFactorError(err, 'Could not delete the account.'))
       setBusy(false)
     }
   }
@@ -55,8 +57,8 @@ export function DeleteAccount({ state, twoFactor }: { state: session.Unlocked; t
           </div>
           {twoFactor ? (
             <div className="field">
-              <label htmlFor="del-code">Two-factor code</label>
-              <input id="del-code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+              <label htmlFor="del-code">{hasKeys ? 'Two-factor code or recovery code (leave empty to use a key)' : 'Two-factor code, or a recovery code'}</label>
+              <input id="del-code" autoComplete="one-time-code" spellCheck={false} required={!hasKeys} value={code} onChange={(e) => setCode(e.target.value)} />
             </div>
           ) : null}
           <div className="field">

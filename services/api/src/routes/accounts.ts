@@ -19,9 +19,9 @@ import type { App } from '../context.js'
 import { describeDevice } from '../device.js'
 import { HttpError, type LambdaEvent, type LambdaResponse, badRequest, invalidCredentials, json, notFound, parseJsonBody, unauthorized } from '../http.js'
 import { PROFILE_SK, userPk } from '../keys.js'
-import { accountResetMessage, notify } from '../mail.js'
+import { accountResetMessage, noAccountPasswordMessage, notify } from '../mail.js'
 import { assertNetwork } from '../networks.js'
-import { AUTH_LIMIT, enforce } from '../ratelimit.js'
+import { AUTH_LIMIT, PROOF_LIMIT, enforce } from '../ratelimit.js'
 import { assertEnabled, getSettings, rememberEmail, touchLogin } from '../system.js'
 import { findToken, retireToken } from '../rotation.js'
 import { issueToken, verifyToken } from '../tokens.js'
@@ -236,6 +236,8 @@ export async function setPassword(app: App, userId: string, event: LambdaEvent):
   const input = requireAccountInput(body['account'])
   const profile = (await app.store.get(userPk(userId), PROFILE_SK)) as WithAccount | null
   if (!profile) throw unauthorized()
+  // Both checks below could be used to guess a password.
+  await enforce(app.store, 'proof', userId, PROOF_LIMIT, app.now())
   if (profile.account) {
     const current = requireBase64UrlBytes(body['currentAccountProof'], 32, 'currentAccountProof')
     if (!(await verifyAuthKey(current, profile.account.verifier))) throw invalidCredentials()
@@ -244,13 +246,19 @@ export async function setPassword(app: App, userId: string, event: LambdaEvent):
   const first = !profile.account
   await app.store.put({ ...profile, account: await storedAccount(input, app.now()), updatedAt: new Date(app.now()).toISOString() })
   if (!first) for (const s of await app.store.query(userPk(userId), ACCT_PREFIX)) await app.store.delete(s.pk, s.sk)
+  await dropResetLinks(app, userId)
   await recordActivity(app, userId, first ? 'set-account-password' : 'change-account-password', event)
   return json(200, { accountToken: await issueAccountToken(app, userId, event) })
 }
 
 // ── Forgotten: a link by email ────────────────────────────────────────────
 
-const resetSk = (code: string) => `ACCTRESET#${createHash('sha256').update(code).digest('base64url')}`
+const RESET_PREFIX = 'ACCTRESET#'
+/** A new account password ends every reset link sent before it. */
+async function dropResetLinks(app: App, userId: string): Promise<void> {
+  for (const r of await app.store.query(userPk(userId), RESET_PREFIX)) await app.store.delete(r.pk, r.sk)
+}
+const resetSk = (code: string) => `${RESET_PREFIX}${createHash('sha256').update(code).digest('base64url')}`
 
 /** Always the same answer, so it says nothing about the address. */
 export async function forgot(app: App, event: LambdaEvent): Promise<LambdaResponse> {
@@ -262,6 +270,9 @@ export async function forgot(app: App, event: LambdaEvent): Promise<LambdaRespon
     const code = randomBytes(24).toString('base64url')
     await app.store.put({ pk: userPk(owner), sk: resetSk(code), expiresAt: Math.floor(app.now() / 1000) + RESET_MINUTES * 60 })
     void notify(app, { to: email, ...accountResetMessage(app.config.origin, email, code) })
+  } else if (profile && !profile.account) {
+    // From before account passwords: say how to get in, by email only.
+    void notify(app, { to: email, ...noAccountPasswordMessage(app.config.origin) })
   }
   return json(200, { ok: true, mail: Boolean(app.mailer) })
 }
@@ -279,14 +290,15 @@ export async function reset(app: App, event: LambdaEvent): Promise<LambdaRespons
   if (!owner || !row || Number(row['expiresAt']) < Math.floor(app.now() / 1000)) {
     throw new HttpError(400, 'bad_request', 'That reset link has expired or was already used. Ask for a new one.')
   }
-  await app.store.delete(row.pk, row.sk)
+  // A refused password must not use the link up.
+  if (profile) await refuseSameAsMaster(body, profile)
+  await dropResetLinks(app, owner)
   if (pending) {
     await savePending(app, { ...pending, account: await storedAccount(input, app.now()) })
     for (const s of await app.store.query(userPk(pending.userId), ACCT_PREFIX)) await app.store.delete(s.pk, s.sk)
     return json(200, { ok: true })
   }
   if (!profile) throw unauthorized()
-  await refuseSameAsMaster(body, profile)
   await app.store.put({ ...profile, account: await storedAccount(input, app.now()), updatedAt: new Date(app.now()).toISOString() })
   await revokeAllSessions(app, profile.userId)
   await recordActivity(app, profile.userId, 'reset-account-password', event)
@@ -302,6 +314,7 @@ export async function clearPassword(app: App, userId: string): Promise<void> {
   const { account: _a, ...rest } = profile
   await app.store.put({ ...rest, updatedAt: new Date(app.now()).toISOString() } as Profile)
   for (const s of await app.store.query(userPk(userId), ACCT_PREFIX)) await app.store.delete(s.pk, s.sk)
+  await dropResetLinks(app, userId)
 }
 
 async function mode(app: App): Promise<string> {

@@ -622,6 +622,24 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] I8 Deleting a company lets its domains go, and a suspended company's domain approves nobody.
   Changes made while a domain is being checked are kept. The DNS record is shown field by field.
 
+**Ninth pass** (the ways into an account: sign-up, sign-in, recovery, two-factor, keys and passkeys)
+- [x] J1 Someone whose only second factor is a security key can use it everywhere: to recover the
+  account, to get new recovery codes and to delete the account. A lost key or passkey can be removed
+  from a browser that cannot use keys.
+- [x] J2 Recovery codes have a card of their own and are shown the same way each time. The page is not
+  left before codes, a new recovery key or an Emergency Kit are saved.
+- [x] J3 A wrong master password while adding a secret key no longer leaves a key in the browser that
+  stopped the next sign-in. A lost connection at that moment says what happened and still shows the kit.
+- [x] J4 A reset link is not used up by a refused password, and a new account password ends all other
+  links. An account from before account passwords is told by email how to get in.
+- [x] J5 Every change to who can get in is emailed to the owner.
+- [x] J6 A stolen session cannot be used to guess either password (20 tries in 15 minutes).
+- [x] J7 A request for a vault that was turned down says so, by email and on the page, and can be made
+  again. The page can check for an answer, and a sign-up code can be sent again.
+- [x] J8 Nobody else can register an address that has an account but no vault yet.
+- [x] J9 Recovery keeps to the server's minimum password strength, and says when it will turn a
+  secret key off. Removing the last second factor says what that means.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

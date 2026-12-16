@@ -1,9 +1,9 @@
 // Email, through the customer's own SMTP server. Optional: with no SMTP_HOST,
 // nothing is sent and every feature that would send says so in the UI.
 //
-// Vault stores no addresses, only keyed digests of them (identity.ts). So mail
-// is sent only at the moment a request carries an address — a sign-in, an
-// invitation typed by an admin — and the address is not kept afterwards.
+// Accounts are found by a keyed digest of their address (identity.ts); the
+// address itself is kept sealed under a key from the server's pepper
+// (decisions/0037), and opened here only to write to its owner.
 // Every send is best effort: a mail server being down must never fail the
 // sign-in or the invitation that triggered it.
 
@@ -110,6 +110,31 @@ export function signInNotice(origin: string, device: string, ip: string, at: str
         subject: 'New sign-in to your Vault',
         text: `Your Vault account was signed in to at ${at}, from ${device} (${ip}).\n\nIf this was you, there is nothing to do.\nIf it was not, sign in, open Settings → Signed-in devices, sign that device out, and change your master password.${footer(origin)}`,
       }
+}
+
+/** Something that decides who can get in has changed. Always sent, so a change
+ *  made by someone else does not go unnoticed. */
+export function securityNotice(origin: string, what: string, device: string, ip: string, at: string): Omit<Message, 'to'> {
+  return {
+    subject: `Vault security: ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
+    text: `${what}.\n\nWhen: ${at}\nFrom: ${device} (${ip})\n\nIf this was you, there is nothing to do.\nIf it was not, sign in now at ${origin}/app/, change your master password and your account password, and under Settings → Security sign out every other device and remove any passkey or key you do not know.${footer(origin)}`,
+  }
+}
+
+/** A reset was asked for, but the account has no account password to reset. */
+export function noAccountPasswordMessage(origin: string): Omit<Message, 'to'> {
+  return {
+    subject: 'Your Vault account has no account password yet',
+    text: `Someone asked to reset the account password for this address. Your account has none yet, so there is nothing to reset.\n\nIf it was you, open ${origin}/app/, choose "Other ways to sign in", then "Use my master password". You then choose an account password.\nIf it was not you, ignore this message.${footer(origin)}`,
+  }
+}
+
+/** An administrator turned down a request for a vault. */
+export function vaultDeclinedMessage(origin: string): Omit<Message, 'to'> {
+  return {
+    subject: 'Your request for a vault was turned down',
+    text: `The people who run the Vault server at ${origin} turned down your request for a vault. Your account is still there: sign in to ask again, with a note that says who you are, or to use an invitation code.${footer(origin)}`,
+  }
 }
 
 /** An account-password reset link (decisions/0036). The link carries a

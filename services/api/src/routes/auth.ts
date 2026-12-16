@@ -33,7 +33,7 @@ import {
   sessionSk,
   userPk,
 } from '../keys.js'
-import { AUTH_LIMIT, enforce } from '../ratelimit.js'
+import { AUTH_LIMIT, PROOF_LIMIT, enforce } from '../ratelimit.js'
 import { AlreadyExists, type Item } from '../store.js'
 import {
   ACCESS_TTL_SECONDS,
@@ -74,7 +74,7 @@ import { assertNetwork } from '../networks.js'
 import { loginOptions, verifyLogin } from './webauthn.js'
 import { provisionTicket, readTicket, ssoGate, ssoOf, useTicket } from './sso.js'
 import { accountStatus, issueAccountToken, registerAccount, requireAccountInput } from './accounts.js'
-import { dropPending, pendingForVault } from './signup.js'
+import { dropPending, pendingByEmail, pendingForVault } from './signup.js'
 import { sealEmail } from '../identity.js'
 
 export interface Profile extends Item {
@@ -246,6 +246,12 @@ export async function register(app: App, event: LambdaEvent): Promise<LambdaResp
   const accountInput = body['account'] === undefined ? undefined : requireAccountInput(body['account'])
   if (accountInput && body['masterCheck'] !== undefined && body['masterCheck'] === body['authKey']) throw badRequest('The account password must differ from the master password.')
 
+  // An account without a vault already holds this address (decisions/0037).
+  // Only its owner may go on from it, by signing in; a provider that vouched
+  // for the address may replace it.
+  const held = pre ? null : await pendingByEmail(app, email)
+  if (held && !viaSso) throw registrationRefused()
+
   const digest = emailDigest(email, app.config.pepper)
   const userId = pre?.userId ?? randomUUID()
   const at = new Date(app.now()).toISOString()
@@ -316,7 +322,7 @@ export async function register(app: App, event: LambdaEvent): Promise<LambdaResp
     // The address is the username (decisions/0037), kept sealed.
     emailSealed: sealEmail(app.config.pepper, email),
   })
-  if (pre) await dropPending(app, pre)
+  if (pre ?? held) await dropPending(app, (pre ?? held)!)
 
   await recordActivity(app, userId, 'register', event)
   // Creating the vault signs the person in: it is their first sign-in, not "never".
@@ -397,6 +403,8 @@ export async function recoveryLogin(app: App, event: LambdaEvent): Promise<Lambd
 
   return json(200, {
     wrappedVaultKeyForRecovery: profile.wrappedVaultKeyForRecovery,
+    // So the app can say when the reset will turn a secret key off.
+    kdf: profile.kdf,
     ...(await issueSession(app, profile.userId, event)),
   })
 }
@@ -567,6 +575,7 @@ export async function changePassword(
   const profile = (await app.store.get(userPk(userId), PROFILE_SK)) as Profile | null
   if (!profile) throw unauthorized()
 
+  await enforce(app.store, 'proof', userId, PROOF_LIMIT, app.now())
   // Holding a valid access token is not enough; the current password (or the
   // recovery key) has to be proved again, so a stolen token cannot lock the
   // owner out.
@@ -612,6 +621,7 @@ export async function rotateRecovery(
 
   const profile = (await app.store.get(userPk(userId), PROFILE_SK)) as Profile | null
   if (!profile) throw unauthorized()
+  await enforce(app.store, 'proof', userId, PROOF_LIMIT, app.now())
   // Replacing the recovery key invalidates the old one. A stolen access token
   // must not be enough to take that way back away from the owner.
   if (!(await verifyAuthKey(currentAuthKey, profile.authVerifier))) throw invalidCredentials()
@@ -693,6 +703,7 @@ export async function profileWithPassword(app: App, userId: string, body: Record
   const currentAuthKey = requireBase64UrlBytes(body['currentAuthKey'], 32, 'currentAuthKey')
   const profile = (await app.store.get(userPk(userId), PROFILE_SK)) as Profile | null
   if (!profile) throw unauthorized()
+  await enforce(app.store, 'proof', userId, PROOF_LIMIT, app.now())
   if (!(await verifyAuthKey(currentAuthKey, profile.authVerifier))) throw invalidCredentials()
   return profile
 }
