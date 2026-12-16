@@ -22,7 +22,7 @@ export async function deleteOwnAccount(app: App, userId: string, event: LambdaEv
 
   const { owned } = await leaveAllOrgs(app, userId, true)
   if (owned.length) {
-    throw new HttpError(409, 'conflict', `You own ${owned.length === 1 ? 'an organization' : `${owned.length} organizations`}. Make someone else the owner, or delete ${owned.length === 1 ? 'it' : 'them'}, under Organizations first.`)
+    throw new HttpError(409, 'conflict', `You own ${owned.length === 1 ? 'an organization' : `${owned.length} organizations`}. Delete ${owned.length === 1 ? 'it' : 'them'} first, or have a member take ${owned.length === 1 ? 'it' : 'them'} over with the recovery key.`)
   }
   const registry = await listRegistry(app)
   const role = (digest: string, stored: unknown) => roleFromDigest(app, digest, stored)

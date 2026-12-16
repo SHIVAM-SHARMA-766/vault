@@ -415,6 +415,9 @@ export const api = {
     create: (token: string, body: { email: string; label: string; fromName: string; waitDays: number }) => request<{ id: string }>('POST', '/api/emergency', { token, body }),
     trusted: (token: string) => request<{ invitations: { id: string; fromName: string; waitDays: number }[]; grants: EmergencyTrust[] }>('GET', '/api/emergency/trusted', { token }),
     accept: (token: string, id: string) => request<{ ok: true }>('POST', `/api/emergency/${id}/accept`, { token }),
+    /** Says no to an invitation, or stops being someone's contact. */
+    decline: (token: string, id: string) => request<{ ok: true }>('POST', `/api/emergency/${id}/decline`, { token }),
+    attachment: (token: string, id: string, fileId: string) => request<{ blob: string }>('GET', `/api/emergency/${id}/attachments/${encodeURIComponent(fileId)}`, { token }),
     confirm: (token: string, id: string, keyBlob: string) => request<{ ok: true }>('POST', `/api/emergency/${id}/confirm`, { token, body: { keyBlob } }),
     request: (token: string, id: string) => request<{ ok: true; opensAt: string }>('POST', `/api/emergency/${id}/request`, { token }),
     approve: (token: string, id: string) => request<{ ok: true }>('POST', `/api/emergency/${id}/approve`, { token }),
@@ -712,7 +715,8 @@ export interface CollectionRow {
   requested?: boolean
 }
 
-export type NoteKind = 'share-opened' | 'access-request' | 'access-granted' | 'access-denied' | 'access-ended' | 'sensitive-opened' | 'org-invite' | 'member-accepted' | 'backup-failed' | 'emergency-request'
+export type NoteKind = 'share-opened' | 'access-request' | 'access-granted' | 'access-denied' | 'access-ended' | 'sensitive-opened' | 'org-invite' | 'member-accepted' | 'backup-failed' | 'org-recovered'
+  | 'emergency-request' | 'emergency-invite' | 'emergency-accepted' | 'emergency-confirmed' | 'emergency-approved' | 'emergency-rejected' | 'emergency-stopped' | 'emergency-left' | 'support-reply'
 export interface Note { id: string; kind: NoteKind; at: string; read: boolean; data: Record<string, string | number | boolean | null> }
 export type TicketStatus = 'open' | 'in_progress' | 'waiting' | 'resolved' | 'closed'
 export interface Ticket {
@@ -721,6 +725,8 @@ export interface Ticket {
 }
 export interface StaffTicket extends Ticket {
   priority: 'normal' | 'high'; assignee: string | null; closedAt: string | null
+  /** An access request already approved: an invitation was issued. */
+  invited?: boolean
   /** The assignee's label or address, for other staff. */
   assigneeName?: string | null
   requester: { userId: string | null; name: string | null; email: string | null; emailErased: boolean }

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { type Role, type StaffTicket, type TicketMessage, type TicketStatus, api } from '../../lib/api.js'
+import { useInstance } from '../../lib/instance.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconArrowLeft, IconCheck, IconInbox, IconSearch, IconShield } from '../../ui/icons.js'
 import { ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
@@ -94,6 +95,8 @@ function TicketView({ id, selfId, canWrite, canApprove, canReset, canRoles, onBa
   const [internal, setInternal] = useState(false)
   const [issued, setIssued] = useState<{ code: string; emailed: boolean } | null>(null)
   const [role, setRole] = useState<Role>('user')
+  const [approving, setApproving] = useState(false)
+  const mail = useInstance()?.mail === true
   const [error, setError] = useState('')
   const load = useCallback(async () => {
     setError('')
@@ -164,17 +167,18 @@ function TicketView({ id, selfId, canWrite, canApprove, canReset, canRoles, onBa
 
           {t.kind === 'access' && canApprove && !closed ? (
             <div className="admin-card">
-              <h2 className="small-head">Approve access</h2>
-              <p className="muted small">Issues a single-use invitation{t.requester.email ? ' and emails it' : ''}, and resolves the ticket.</p>
+              <h2 className="small-head">{t.invited ? 'Invitation issued' : 'Approve access'}</h2>
+              <p className="muted small">{t.invited ? `Approved already. If the invitation was lost, send a new one; the earlier code stops working.` : `Issues a single-use invitation${t.requester.email && mail ? ' and emails it' : ''}, and resolves the ticket.`}</p>
               {canRoles ? <div className="field"><label htmlFor="d-role">Starts as</label>
                 <select id="d-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
                   {(['user', 'viewer', 'support', 'marketing', 'admin'] as Role[]).map((r) => <option key={r} value={r}>{r[0]!.toUpperCase() + r.slice(1)}</option>)}
                 </select>
               </div> : null}
-              <button className="btn btn-primary btn-sm" onClick={async () => {
+              <button className={`btn btn-sm ${t.invited ? 'btn-secondary' : 'btn-primary'}`} disabled={approving} onClick={async () => {
+                setApproving(true)
                 try { const r = await api.admin.approveAccess(await session.token(), id, role); setIssued({ code: r.code, emailed: r.emailed }); toast(r.emailed ? 'Invitation emailed' : 'Invitation issued'); await load() }
-                catch (err) { toast(err instanceof Error ? err.message : 'Could not approve.', 'error') }
-              }}><IconCheck size={15} />Approve and invite</button>
+                catch (err) { toast(err instanceof Error ? err.message : 'Could not approve.', 'error') } finally { setApproving(false) }
+              }}><IconCheck size={15} />{t.invited ? 'Send a new invitation' : 'Approve and invite'}</button>
             </div>
           ) : null}
           {issued ? (

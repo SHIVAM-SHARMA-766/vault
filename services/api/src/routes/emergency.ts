@@ -20,13 +20,25 @@ import type { App } from '../context.js'
 import { HttpError, type LambdaEvent, type LambdaResponse, badRequest, conflict, json, notFound, parseJsonBody } from '../http.js'
 import { emailDigest } from '../identity.js'
 import {
-  EMERGENCY_INVITE_PREFIX, EMERGENCY_PREFIX, EMERGENCY_TRUST_PREFIX, ENTRY_PREFIX, FOLDER_PREFIX, PROFILE_SK, VAULT_PREFIX,
+  EMAIL_SK, EMERGENCY_INVITE_PREFIX, EMERGENCY_PREFIX, EMERGENCY_TRUST_PREFIX, ENTRY_PREFIX, FOLDER_PREFIX, PROFILE_SK, VAULT_PREFIX,
   emailPk, emergencyInviteSk, emergencySk, emergencyTrustSk, isValidId, userPk,
 } from '../keys.js'
 import type { Item } from '../store.js'
 import { requireEmail, requireSharedKey } from '../validate.js'
 import { recordActivity } from './activity.js'
+import { emailOf } from './admin.js'
+import { getAttachment } from './attachments.js'
 import { addNote } from '../inbox.js'
+import { emergencyRequestMessage, notify } from '../mail.js'
+import { enforce } from '../ratelimit.js'
+import { getRegistry } from '../system.js'
+
+export const MAX_CONTACTS = 20
+/** Each request is told to the grantor by email; a contact turned down cannot
+ *  keep asking all day. */
+const REQUEST_LIMIT = { max: 3, windowSeconds: 24 * 60 * 60 }
+/** Each invitation reaches someone's bell; declining must not start a loop. */
+const INVITE_LIMIT = { max: 20, windowSeconds: 24 * 60 * 60 }
 
 type Status = 'invited' | 'accepted' | 'confirmed' | 'requested' | 'approved' | 'rejected'
 
@@ -103,6 +115,10 @@ export async function create(app: App, userId: string, event: LambdaEvent): Prom
   const me = await profile(app, userId)
   const digest = emailDigest(email, app.config.pepper)
   if (digest === me['emailDigest']) throw badRequest('Choose someone other than yourself.')
+  const mine = (await app.store.query(userPk(userId), EMERGENCY_PREFIX)) as Grant[]
+  if (mine.some((x) => x.granteeDigest === digest)) throw conflict('They are already one of your trusted contacts. Remove them first to change the waiting period.')
+  if (mine.length >= MAX_CONTACTS) throw conflict(`You can have ${MAX_CONTACTS} trusted contacts. Remove one first.`)
+  await enforce(app.store, 'emergency-invite', userId, INVITE_LIMIT, app.now())
   const id = randomUUID()
   const g: Grant = {
     pk: userPk(userId), sk: emergencySk(id), id, grantorId: userId, granteeDigest: digest,
@@ -112,6 +128,8 @@ export async function create(app: App, userId: string, event: LambdaEvent): Prom
   await app.store.put(g)
   // Waits for the contact whether or not they have an account yet (A7).
   await app.store.put({ pk: emailPk(digest), sk: emergencyInviteSk(id), id, grantorId: userId })
+  const account = await app.store.get(emailPk(digest), EMAIL_SK)
+  if (typeof account?.['userId'] === 'string') await addNote(app, account['userId'], 'emergency-invite', { who: g.fromName })
   return json(201, { id })
 }
 
@@ -130,13 +148,17 @@ export async function confirm(app: App, userId: string, event: LambdaEvent, id: 
   const current = (await profile(app, g.granteeId))['publicKey']
   if (current !== g.granteePublicKey) throw conflict('Their identity key changed after they accepted. Remove them and add them again.')
   await app.store.put({ ...g, status: 'confirmed', keyBlob })
+  await addNote(app, g.granteeId, 'emergency-confirmed', { who: g.fromName })
   return json(200, { ok: true })
 }
 
 export async function decide(app: App, userId: string, id: string, approve: boolean): Promise<LambdaResponse> {
   const g = await grantFor(app, userId, id)
-  if (g.status !== 'requested') throw conflict('There is no pending request.')
+  // Access already open (approved, or the wait ran out) can be stopped too.
+  if (g.status !== 'requested' && !(g.status === 'approved' && !approve)) throw conflict('There is no pending request.')
+  const wasOpen = isOpen(app, g)
   await app.store.put({ ...g, status: approve ? 'approved' : 'rejected' })
+  if (g.granteeId) await addNote(app, g.granteeId, approve ? 'emergency-approved' : wasOpen ? 'emergency-stopped' : 'emergency-rejected', { who: g.fromName })
   return json(200, { ok: true })
 }
 
@@ -177,22 +199,76 @@ export async function accept(app: App, userId: string, id: string): Promise<Lamb
   await app.store.put({ ...g, status: 'accepted', granteeId: userId, granteePublicKey: me['publicKey'], ...(typeof me['signingPublicKey'] === 'string' ? { granteeSigningKey: me['signingPublicKey'] } : {}) })
   await app.store.put({ pk: userPk(userId), sk: emergencyTrustSk(id), id, grantorId: g.grantorId })
   await app.store.delete(inv.pk, inv.sk)
+  await addNote(app, g.grantorId, 'emergency-accepted', { who: g.label })
   return json(200, { ok: true })
+}
+
+/** The contact says no to an invitation, or stops being someone's contact.
+ *  The grantor is told, so they do not count on somebody who has gone. */
+export async function decline(app: App, userId: string, id: string): Promise<LambdaResponse> {
+  if (!isValidId(id)) throw notFound()
+  const inv = await app.store.get(emailPk(String((await profile(app, userId))['emailDigest'])), emergencyInviteSk(id))
+  if (inv) {
+    const g = (await app.store.get(userPk(String(inv['grantorId'])), emergencySk(id))) as Grant | null
+    await app.store.delete(inv.pk, inv.sk)
+    if (g) await endGrant(app, g)
+    return json(200, { ok: true })
+  }
+  await endGrant(app, await asGrantee(app, userId, id))
+  return json(200, { ok: true })
+}
+
+/** Removes a grant from the contact's side, and tells the grantor. */
+async function endGrant(app: App, g: Grant): Promise<void> {
+  await app.store.delete(g.pk, g.sk)
+  if (g.granteeId) await app.store.delete(userPk(g.granteeId), emergencyTrustSk(g.id))
+  await addNote(app, g.grantorId, 'emergency-left', { who: g.label })
+}
+
+/** For account deletion: nobody is left counting on a contact who is gone, or
+ *  holding an invitation to a vault that no longer exists. */
+export async function eraseEmergency(app: App, userId: string): Promise<void> {
+  for (const g of (await app.store.query(userPk(userId), EMERGENCY_PREFIX)) as Grant[]) {
+    await app.store.delete(emailPk(g.granteeDigest), emergencyInviteSk(g.id))
+    if (g.granteeId) await app.store.delete(userPk(g.granteeId), emergencyTrustSk(g.id))
+    await app.store.delete(g.pk, g.sk)
+  }
+  for (const p of await app.store.query(userPk(userId), EMERGENCY_TRUST_PREFIX)) {
+    const g = (await app.store.get(userPk(String(p['grantorId'])), emergencySk(String(p['id'])))) as Grant | null
+    if (g?.granteeId === userId) await endGrant(app, g)
+  }
 }
 
 export async function request(app: App, userId: string, event: LambdaEvent, id: string): Promise<LambdaResponse> {
   const g = await asGrantee(app, userId, id)
   if (g.status !== 'confirmed' && g.status !== 'rejected') throw conflict(g.status === 'requested' || g.status === 'approved' ? 'Already requested.' : 'They have not confirmed you yet.')
-  await app.store.put({ ...g, status: 'requested', requestedAt: new Date(app.now()).toISOString() })
+  await enforce(app.store, 'emergency-request', id, REQUEST_LIMIT, app.now())
+  const asked: Grant = { ...g, status: 'requested', requestedAt: new Date(app.now()).toISOString() }
+  await app.store.put(asked)
   await recordActivity(app, g.grantorId, 'emergency-request', event)
-  await addNote(app, g.grantorId, 'emergency-request', { grantId: g.id ?? null })
-  return json(200, { ok: true, opensAt: new Date(app.now() + g.waitDays * 86_400_000).toISOString() })
+  await addNote(app, g.grantorId, 'emergency-request', { grantId: g.id ?? null, who: g.label })
+  // By email too: saying no in time is the whole protection, and someone who
+  // has not opened their vault this week would not see it there.
+  const reg = await getRegistry(app, g.grantorId)
+  const to = reg ? emailOf(app, reg) : null
+  if (to) void notify(app, { to, ...emergencyRequestMessage(app.config.origin, g.label, new Date(opensAt(asked)!).toUTCString()) })
+  return json(200, { ok: true, opensAt: opensAt(asked) })
+}
+
+async function openGrant(app: App, userId: string, id: string): Promise<Grant> {
+  const g = await asGrantee(app, userId, id)
+  if (!isOpen(app, g) || !g.keyBlob) throw new HttpError(403, 'forbidden', g.status === 'requested' ? `Access opens ${opensAt(g)} unless they reject it.` : 'Access is not open.')
+  return g
+}
+
+/** A file attached to one of the grantor's items, sealed as they left it. */
+export async function attachment(app: App, userId: string, id: string, fileId: string): Promise<LambdaResponse> {
+  return getAttachment(app, (await openGrant(app, userId, id)).grantorId, fileId)
 }
 
 /** The grantor's sealed vault, read-only, once access is open. */
 export async function vault(app: App, userId: string, event: LambdaEvent, id: string): Promise<LambdaResponse> {
-  const g = await asGrantee(app, userId, id)
-  if (!isOpen(app, g) || !g.keyBlob) throw new HttpError(403, 'forbidden', g.status === 'requested' ? `Access opens ${opensAt(g)} unless they reject it.` : 'Access is not open.')
+  const g = await openGrant(app, userId, id)
   await recordActivity(app, g.grantorId, 'emergency-access', event)
   const rows = await app.store.query(userPk(g.grantorId))
   const pick = (prefix: string) => rows.filter((r) => r.sk.startsWith(prefix)).map((r) => ({ id: r['id'], blob: r['blob'], ...(r['vaultId'] ? { vaultId: r['vaultId'] } : {}) }))

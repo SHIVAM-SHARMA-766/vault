@@ -11,7 +11,7 @@
 import { effectiveLockMinutes } from '@vault/core'
 import { wipe } from '@vault/crypto'
 
-import { api, type KdfParams, type Permission, type Role, type Session } from './api.js'
+import { ApiError, api, type KdfParams, type Permission, type Role, type Session } from './api.js'
 
 export interface Unlocked {
   userId: string
@@ -102,13 +102,9 @@ export function unlock(state: Unlocked): void {
  *  nothing here can reach those copies, but the live copy is gone. */
 export function lock(): void {
   // End the server session too, or every lock would leave a refresh token
-  // alive for thirty days. keepalive lets it finish while the tab closes.
+  // alive for thirty days.
   if (current) {
-    void fetch('/api/auth/signout', {
-      method: 'POST', keepalive: true, credentials: 'omit', cache: 'no-store',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ refreshToken: current.refreshToken }),
-    }).catch(() => { /* the session expires on its own */ })
+    endSession(current.refreshToken)
     wipe(current.vaultKey)
   }
   current = null
@@ -122,36 +118,62 @@ export function resetIdleTimer(): void {
   idleTimer = setTimeout(lock, idleMs)
 }
 
-/** An access token good for at least the next minute, refreshing it if not.
+/** Ends a server session by its refresh token; keepalive lets it finish while
+ *  the tab closes. */
+function endSession(refreshToken: string): void {
+  void fetch('/api/auth/signout', {
+    method: 'POST', keepalive: true, credentials: 'omit', cache: 'no-store',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  }).catch(() => { /* the session expires on its own */ })
+}
+
+/** An access token good for at least the next minute, renewing it if not.
  *
- *  Refresh tokens rotate: the server invalidates the one just used and issues
- *  a new pair. Presenting a rotated token twice is what the server treats as a
- *  stolen one, so the new pair must replace the old before anything else uses
- *  it. */
+ *  Refresh tokens are single use: presenting one twice is what the server
+ *  treats as a stolen one, and every device is signed out. So everything that
+ *  asks while a renewal is running waits for that one. */
+let renewing: Promise<string> | null = null
 export async function token(): Promise<string> {
   if (!current) throw new Error('locked')
+  if (Date.now() < current.accessExpiresAt - 60_000) return current.accessToken
+  renewing ??= renew(current).finally(() => { renewing = null })
+  return renewing
+}
 
-  if (Date.now() < current.accessExpiresAt - 60_000) {
-    return current.accessToken
-  }
+/** The server said no: expired, revoked, disabled, or refused as a replay. */
+const refused = (err: unknown) => err instanceof ApiError && (err.status === 401 || err.status === 403)
 
+async function renew(held: Unlocked): Promise<string> {
+  const same = () => current?.refreshToken === held.refreshToken
   let next: Session
   try {
-    next = await api.refresh(current.refreshToken)
-  } catch {
-    // The session is gone — expired, revoked, or refused as a replay. Locking
-    // is the only honest response; the alternative is a UI that appears
-    // signed in and fails every action.
-    lock()
+    next = await api.refresh(held.refreshToken).catch(async (err: unknown) => {
+      if (refused(err)) throw err
+      // The connection dropped, or the server is restarting. Once more: the
+      // server accepts the same token again for a minute (rotation.ts).
+      await new Promise((r) => setTimeout(r, 1500))
+      return api.refresh(held.refreshToken)
+    })
+  } catch (err) {
+    if (refused(err)) {
+      // Locking is the only honest response; the alternative is a screen that
+      // appears signed in and fails every action.
+      if (same()) lock()
+      throw new Error('locked')
+    }
+    // Being offline is not being signed out: the vault, and anything being
+    // typed into it, stays open, and the next request tries again.
+    if (Date.now() < held.accessExpiresAt) return held.accessToken
+    throw err
+  }
+  if (!same() || !current) {
+    // Locked, or given a new session, while this was on its way.
+    endSession(next.refreshToken)
+    if (current) return (current as Unlocked).accessToken
     throw new Error('locked')
   }
-
-  current = {
-    ...current,
-    accessToken: next.accessToken,
-    refreshToken: next.refreshToken,
-    accessExpiresAt: Date.now() + next.expiresIn * 1000,
-  }
+  current = { ...current, accessToken: next.accessToken, refreshToken: next.refreshToken, accessExpiresAt: expiresAtFrom(next) }
   return current.accessToken
 }
 

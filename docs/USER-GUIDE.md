@@ -313,8 +313,8 @@ from your Google or Microsoft account's connected apps.
 
 The **bell** at the top shows what happened while you were away: a share link opened, an
 invitation, someone accepting yours (confirm them), an access request or its answer, a
-check-out ending, a sensitive item opened, a scheduled backup that failed, an emergency access
-request. Choose one to go where it matters, or **Mark all read**. Notifications are kept as long
+check-out ending, a sensitive item opened, a scheduled backup that failed, each step of
+emergency access, a reply to your support request. Choose one to go where it matters, or **Mark all read**. Notifications are kept as long
 as account activity (90 days unless your administrator changes it). They name people by the
 label your organization gave them, never an item's name, which the server cannot read.
 
@@ -613,10 +613,14 @@ opens in **Import & export**, on this server or another.
 
 Settings → **Emergency access**: choose someone you trust and a waiting period. After they
 accept, confirm their fingerprint (they see their own fingerprint on the same page, ready to read
-out to you). If they ever request access, you will see it in this section —
-**Reject** it, or **Approve now**; if you do nothing, they get a read-only view of your vault
-when the waiting period ends. Use this for the person who should be able to get in if something
-happens to you.
+out to you). If they ever request access, you will see it in this section and on the bell, and
+get an email if the server sends mail: **Reject** it, or **Approve now**. If you do nothing, they
+get a read-only view of your vault when the waiting period ends: every item with all its fields,
+files and notes. Use this for the person who should be able to get in if something happens to you.
+
+**Stop access** ends a view that is open; it cannot take back what they have already seen.
+Someone who asks you to be their contact can be turned down with **Decline**, and you can
+**Leave** later. They are told either way, so they can choose someone else.
 
 <img src="images/emergency.png" alt="Emergency access in Settings: a trusted contact and the form to add one" width="820">
 
@@ -979,7 +983,7 @@ requester, and what is resolved or closed.
 |---|---|
 | Answer | Write a reply. The requester sees it, and is emailed if they asked for updates |
 | Note something for colleagues | Tick **Internal note** — the requester never sees it |
-| Approve an access request | **Approve and invite**: an invitation is issued (and emailed, with mail set up) and the ticket resolves |
+| Approve an access request | **Approve and invite**: an invitation is issued (and emailed, with mail set up) and the ticket resolves. If it is lost, **Send a new invitation**: the earlier code stops working |
 | Help someone locked out | **Confirm it is really them first** — call them or see them. Then **Reset for this account** turns off two-factor sign-in. Admins only; recorded in the audit log |
 | Track work | Status, priority, **Assign to me** |
 

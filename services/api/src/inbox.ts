@@ -23,6 +23,14 @@ export type NoteKind =
   | 'member-accepted'     // someone accepted my organization's invitation; confirm them
   | 'backup-failed'       // my scheduled backup failed
   | 'emergency-request'   // my trusted contact asked for access
+  | 'emergency-invite'    // someone asks me to be their trusted contact
+  | 'emergency-accepted'  // my contact accepted; confirm them
+  | 'emergency-confirmed' // I am someone's trusted contact now
+  | 'emergency-approved'  // they approved my request
+  | 'emergency-rejected'  // they turned my request down
+  | 'emergency-stopped'   // they ended access that was open
+  | 'emergency-left'      // my contact declined, left, or deleted their account
+  | 'support-reply'       // the people who run the server answered my request
   | 'org-recovered'       // someone used the organization recovery key
 
 const MAX_NOTES = 200

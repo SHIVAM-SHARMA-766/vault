@@ -73,7 +73,7 @@ export const api = (server: string) => ({
     request<Session & { accountToken: string; wrappedVaultKey: string; kdf: KdfParams }>(server, 'POST', '/api/auth/unlock', { body: { accountToken, authKey } }),
   accountSignOut: (accountToken: string) => request<{ ok: true }>(server, 'POST', '/api/auth/account/signout', { body: { accountToken } }),
   refresh: (refreshToken: string) => request<Session>(server, 'POST', '/api/auth/refresh', { body: { refreshToken } }),
-  logout: (token: string) => request<{ ok: true }>(server, 'POST', '/api/auth/logout', { token, body: {} }),
+  signOut: (refreshToken: string) => request<{ ok: true }>(server, 'POST', '/api/auth/signout', { body: { refreshToken } }),
   me: (token: string) => request<Me>(server, 'GET', '/api/auth/me', { token }),
   // Shared collections (decisions/0015, 0025): read only.
   orgs: (token: string) => request<{ orgs: OrgRow[] }>(server, 'GET', '/api/orgs', { token }),

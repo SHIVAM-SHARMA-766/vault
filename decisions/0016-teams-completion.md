@@ -43,6 +43,9 @@ when the wait has passed. The contact gets a read-only view of the grantor's sea
 The server enforces the wait and could release the sealed key early if it colluded with the
 contact — the trust any server-enforced delay requires (threat A14). The vault key never
 rotates, so revoking stops future access but cannot recall a key already opened.
+Since 2026-12-16 the contact also reads attached files, either side can end it (decline, leave, stop
+access), each step is told to the other person, and a request is emailed to the grantor, whose address
+the server keeps since [0037](0037-account-first.md).
 
 **Organization recovery is not built.** It would mean sealing members' keys to an organization
 key, weakening the guarantee for everyone in it; it stays an open decision for phase 3.5.

@@ -1837,6 +1837,45 @@
         }
       }
     },
+    "/api/emergency/{id}/decline": {
+      "post": {
+        "summary": "Decline an invitation, or stop being someone's trusted contact",
+        "operationId": "postEmergencyIdDecline",
+        "tags": [
+          "emergency"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. JSON."
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/emergency/{id}/confirm": {
       "post": {
         "summary": "Confirm a contact by fingerprint: seal my vault key to them",
@@ -1956,7 +1995,7 @@
     },
     "/api/emergency/{id}/reject": {
       "post": {
-        "summary": "Reject a pending request",
+        "summary": "Reject a pending request, or end access that is open",
         "operationId": "postEmergencyIdReject",
         "tags": [
           "emergency"
@@ -2003,6 +2042,53 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Success. JSON."
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/emergency/{id}/attachments/{file}Id": {
+      "get": {
+        "summary": "A file attached to one of the grantor's items, sealed, once access is open",
+        "operationId": "getEmergencyIdAttachmentsFileId",
+        "tags": [
+          "emergency"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
             "in": "path",
             "required": true,
             "schema": {

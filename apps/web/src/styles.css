@@ -889,7 +889,9 @@ a.brand:hover .brand-mark { filter: brightness(1.1); }
 .audit { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; max-height: 360px; overflow-y: auto; }
 .emergency-view { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
 .emergency-entry { border-top: 1px solid var(--line); padding: 8px 0; }
-.emergency-entry summary { cursor: pointer; font-weight: 600; }
+.emergency-entry summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.emergency-entry > :not(summary) { margin-top: 10px; }
+.emergency-view .search-field { margin-bottom: 10px; }
 .rows-more { height: 1px; }
 
 /* The operator's support contact (admin → Overview → Name and support). */

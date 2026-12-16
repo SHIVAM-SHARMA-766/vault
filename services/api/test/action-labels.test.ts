@@ -32,3 +32,10 @@ test('every organization event has a label on the activity page', () => {
   const have = labels('apps/web/src/features/console/OrgActivity.tsx')
   assert.deepEqual([...actions].filter((a) => !have.has(a)), [])
 })
+
+test('every notification has words in the bell', () => {
+  const kinds = [...readFileSync(join(root, 'services/api/src/inbox.ts'), 'utf8').matchAll(/^  \| '([a-z-]+)'/gm)].map((m) => m[1]!)
+  assert.ok(kinds.length > 15, `found only ${kinds.length} kinds; is the pattern still right?`)
+  const bell = readFileSync(join(root, 'apps/web/src/ui/Notifications.tsx'), 'utf8')
+  assert.deepEqual(kinds.filter((k) => !bell.includes(`case '${k}':`)), [])
+})

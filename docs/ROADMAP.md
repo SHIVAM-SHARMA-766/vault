@@ -587,6 +587,23 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] G8 Requests and group access go with the person or collection; someone already here is not invited
   again; people and groups that cannot be loaded are not shown as none.
 
+**Seventh pass** (what happens when the connection drops or a try is refused, and the flows between two people)
+- [x] H1 A vault left open renews its session once, however many requests ask at the same moment. Two
+  renewals together used to look like a stolen token and sign out every device.
+- [x] H2 A dropped connection no longer locks the vault or loses what is being typed. An answer lost on
+  the way can be asked for again for a minute ([0036](../decisions/0036-account-then-master-password.md)).
+- [x] H3 Too many tries, or the wrong network, no longer uses up the sign-in, which made the next try
+  sign out every device. The browser extension follows the same rules and leaves no sign-ins behind.
+- [x] H4 A trusted contact sees everything an item holds (cards, custom fields, one-time codes, files,
+  notes), with a search, and is told if something could not be opened.
+- [x] H5 An invitation can be declined, a contact can leave, and open access can be stopped. Both people
+  are told at each step; a request is also emailed to the owner. Removing a contact asks first.
+- [x] H6 Deleting an account ends its emergency access on both sides and closes its support tickets.
+- [x] H7 The service desk: approving again replaces the invitation, someone who already has an account is
+  not invited, tickets go only to desk staff, replies reach the person's bell, and turning off two-factor
+  asks for the master password as it does in Users.
+- [x] H8 A new master password keeps the device's name; every notification has its own words.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

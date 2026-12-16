@@ -122,6 +122,15 @@ export function accountResetMessage(origin: string, email: string, code: string)
   }
 }
 
+/** A trusted contact asked for someone's vault (decisions/0016): the owner has
+ *  until the wait runs out to say no. */
+export function emergencyRequestMessage(origin: string, contact: string, opensAt: string): Omit<Message, 'to'> {
+  return {
+    subject: 'Emergency access to your Vault was requested',
+    text: `Your trusted contact ${contact} asked to open your vault.\n\nIf you do nothing, they get a read-only view of it on ${opensAt}.\nIf you did not expect this, reject it now: ${origin}/app/settings/emergency${footer(origin)}`,
+  }
+}
+
 /** The code that proves an address at sign-up (decisions/0037). */
 export function verifyMessage(origin: string, code: string): Omit<Message, 'to'> {
   return {

@@ -23,13 +23,14 @@ import { accountResetMessage, notify } from '../mail.js'
 import { assertNetwork } from '../networks.js'
 import { AUTH_LIMIT, enforce } from '../ratelimit.js'
 import { assertEnabled, getSettings, rememberEmail, touchLogin } from '../system.js'
+import { findToken, retireToken } from '../rotation.js'
 import { issueToken, verifyToken } from '../tokens.js'
 import { requireBase64UrlBytes, requireEmail } from '../validate.js'
 import { hashAuthKey, verifyAuthKey } from '../verifier.js'
 import { recordActivity } from './activity.js'
 import {
   DUMMY_VERIFIER, type Profile, issueSession, limitAuth, profileByEmail, requireSecondFactor, revokeAllSessions,
-  sendSignInNotice, sessionDeadline,
+  sendSignInNotice, sessionDeadline, tokenId,
 } from './auth.js'
 import { readTicket, ssoGate, useTicket } from './sso.js'
 import { limitMail, pendingById, pendingByEmail, pendingStatus, savePending } from './signup.js'
@@ -83,17 +84,27 @@ export async function issueAccountToken(app: App, userId: string, event: LambdaE
   return issueToken({ sub: userId, typ: 'account', exp, jti }, app.config.tokenKey)
 }
 
-/** The account token's record, used up: a new one replaces it each time. A
- *  token that verifies but has no record was already used: someone holds a
- *  copy, so every sign-in of this account ends. */
-async function takeAccountToken(app: App, token: unknown): Promise<{ userId: string; createdAt: string }> {
+/** The account sign-in a token belongs to. Nothing is used up yet: `replace`
+ *  does that, once the caller has decided to answer, and returns the token's
+ *  replacement. A token that verifies but was used before (and not just now,
+ *  rotation.ts) means someone holds a copy, so every sign-in ends. */
+async function accountSignIn(app: App, token: unknown): Promise<{ userId: string; createdAt: string; replace: (event: LambdaEvent) => Promise<string> }> {
   if (typeof token !== 'string') throw unauthorized()
   const payload = verifyToken(token, 'account', app.config.tokenKey, app.now())
   if (!payload?.jti) throw unauthorized()
-  const row = await app.store.get(userPk(payload.sub), `${ACCT_PREFIX}${payload.jti}`)
-  if (!row) { await revokeAllSessions(app, payload.sub); throw unauthorized() }
-  await app.store.delete(row.pk, row.sk)
-  return { userId: payload.sub, createdAt: String(row['createdAt']) }
+  const { sub: userId, jti } = payload
+  const found = await findToken(app, userPk(userId), ACCT_PREFIX, jti)
+  if (found === 'replayed') await revokeAllSessions(app, userId)
+  if (typeof found !== 'object') throw unauthorized()
+  const createdAt = String(found.row['createdAt'])
+  return {
+    userId, createdAt,
+    replace: async (event) => {
+      const next = await issueAccountToken(app, userId, event, createdAt)
+      await retireToken(app, userPk(userId), ACCT_PREFIX, jti, found, tokenId(app, next, 'account'))
+      return next
+    },
+  }
 }
 
 // ── Step 1: the account password's settings ───────────────────────────────
@@ -163,7 +174,7 @@ export async function login(app: App, event: LambdaEvent): Promise<LambdaRespons
 export async function session(app: App, event: LambdaEvent): Promise<LambdaResponse> {
   const token = parseJsonBody<{ accountToken?: unknown }>(event).accountToken
   const payload = typeof token === 'string' ? verifyToken(token, 'account', app.config.tokenKey, app.now()) : null
-  if (!payload?.jti || !(await app.store.get(userPk(payload.sub), `${ACCT_PREFIX}${payload.jti}`))) throw unauthorized()
+  if (!payload?.jti || typeof (await findToken(app, userPk(payload.sub), ACCT_PREFIX, payload.jti)) !== 'object') throw unauthorized()
   await assertEnabled(app, payload.sub)
   await assertNetwork(app, payload.sub, event.requestContext.http.sourceIp)
   const profile = (await app.store.get(userPk(payload.sub), PROFILE_SK)) as WithAccount | null
@@ -182,20 +193,22 @@ export async function unlock(app: App, event: LambdaEvent): Promise<LambdaRespon
   // Counted per account (below): it needs a valid account sign-in first, so
   // the master password cannot be guessed here by anyone without one.
   const authKey = requireBase64UrlBytes(body['authKey'], 32, 'authKey')
-  const { userId, createdAt } = await takeAccountToken(app, body['accountToken'])
+  const { userId, createdAt, replace } = await accountSignIn(app, body['accountToken'])
   const profile = (await app.store.get(userPk(userId), PROFILE_SK)) as WithAccount | null
   if (!profile) {
     // No vault yet: hand the account sign-in back unchanged in effect.
-    if (await pendingById(app, userId)) return json(409, { error: 'conflict', message: 'This account has no vault yet.', accountToken: await issueAccountToken(app, userId, event, createdAt) })
+    if (await pendingById(app, userId)) return json(409, { error: 'conflict', message: 'This account has no vault yet.', accountToken: await replace(event) })
     throw unauthorized()
   }
+  // Every refusal here comes before the token is used up: too many tries or the
+  // wrong network must not make the next try look like a stolen token.
   await enforce(app.store, 'auth-email', profile.emailDigest, AUTH_LIMIT, app.now())
   await assertEnabled(app, userId)
   await assertNetwork(app, userId, event.requestContext.http.sourceIp)
   // A session policy can end this device's account sign-in at a fixed time.
   const deadline = await sessionDeadline(app, createdAt)
   if (deadline !== undefined && deadline <= Math.floor(app.now() / 1000)) throw unauthorized()
-  const accountToken = await issueAccountToken(app, userId, event, createdAt)
+  const accountToken = await replace(event)
   if (!(await verifyAuthKey(authKey, profile.authVerifier))) {
     // A wrong master password keeps the account sign-in; the limits above count it.
     return json(401, { error: 'invalid_credentials', message: 'That master password is not right.', accountToken })
@@ -207,7 +220,10 @@ export async function unlock(app: App, event: LambdaEvent): Promise<LambdaRespon
 export async function signOut(app: App, event: LambdaEvent): Promise<LambdaResponse> {
   const token = parseJsonBody<{ accountToken?: unknown }>(event).accountToken
   const payload = typeof token === 'string' ? verifyToken(token, 'account', app.config.tokenKey, app.now()) : null
-  if (payload?.jti) await app.store.delete(userPk(payload.sub), `${ACCT_PREFIX}${payload.jti}`)
+  if (payload?.jti) {
+    const found = await findToken(app, userPk(payload.sub), ACCT_PREFIX, payload.jti)
+    if (typeof found === 'object') await app.store.delete(found.row.pk, found.row.sk)
+  }
   return json(200, { ok: true })
 }
 

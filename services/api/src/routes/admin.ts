@@ -40,6 +40,8 @@ import { bkdueSk } from '../personal-backup.js'
 import { updateStatus } from '../updates.js'
 import { applyRetention } from '../retention.js'
 import { eraseShares } from './shares.js'
+import { eraseEmergency } from './emergency.js'
+import { closeTicketsOf } from './desk.js'
 import { allowedFrom, requireNetworks } from '../networks.js'
 import { backupsEnabled } from '../backup.js'
 import { BREACH_LIMIT } from '../breach.js'
@@ -555,6 +557,8 @@ export async function deleteUser(app: App, actor: string, actorRole: Role, event
 export async function eraseAccount(app: App, id: string, emailDigest: string): Promise<void> {
   await leaveAllOrgs(app, id, false)
   await eraseShares(app, id)
+  await eraseEmergency(app, id)
+  await closeTicketsOf(app, id)
   for (const item of await app.store.query(userPk(id))) await app.store.delete(item.pk, item.sk)
   await app.store.delete(emailPk(emailDigest), EMAIL_SK)
   await app.store.delete(SYSTEM_PK, registrySk(id))
