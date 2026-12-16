@@ -59,7 +59,7 @@ test('a custom permission set: made, given, kept by the member\'s app, and kept 
     await alice.selectOption('select[aria-label="Permission set"]', { label: 'Auditor' })
     await alice.locator('.set-hint:has-text("Auditor:")').waitFor()
     await alice.getByRole('button', { name: 'Give access' }).click()
-    await alice.locator('.entity-people li', { hasText: 'Bob' }).locator('text=Auditor').waitFor()
+    assert.equal(await alice.getByLabel('What Bob may do in Finance').locator('option:checked').innerText(), 'Auditor')
     await s.menu(alice, 'Vault')
     await alice.click('.topbar .btn-primary')
     await alice.fill('#f-name', 'Ledger')

@@ -45,6 +45,7 @@ export const ERROR_CODES = {
   sso_invalid: 'The single sign-on ticket is unknown, expired, used, or for another account.',
   not_found: 'No such route or item.',
   conflict: 'The item already exists, or the change conflicts with the current state.',
+  changed_elsewhere: 'The item was changed or deleted after the client read it (`base` no longer matches); read it again before saving.',
   too_large: 'The body or a stored item exceeds its size limit.',
   rate_limited: 'Too many requests; wait `retry-after` seconds.',
   unavailable: 'The feature is not configured on this server.',

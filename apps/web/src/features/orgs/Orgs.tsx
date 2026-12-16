@@ -162,6 +162,7 @@ function MemberCard({ org, teams }: { org: OrgView; teams: Teams }) {
       <section className="settings-card org-card" aria-label={org.name}>
         <div className="settings-card-head"><IconUser size={18} /><h2>{org.name}</h2><span className="pill">Guest · ended</span></div>
         <p className="muted small">Your guest access ended{org.until ? ` on ${when(org.until)}` : ''}. Ask one of its admins if you still need it.</p>
+        <LeaveOrg org={org} teams={teams} />
       </section>
     )
   }
@@ -171,6 +172,7 @@ function MemberCard({ org, teams }: { org: OrgView; teams: Teams }) {
         <div className="settings-card-head"><IconUser size={18} /><h2>{org.name}</h2><span className="pill">Waiting</span></div>
         <p className="muted small">You have joined. An admin must confirm you — by checking your fingerprint (below) — before anything is shared with you.</p>
         <OrgRecovery org={org} teams={teams} />
+        <LeaveOrg org={org} teams={teams} />
       </section>
     )
   }
@@ -201,12 +203,26 @@ function MemberCard({ org, teams }: { org: OrgView; teams: Teams }) {
         </>
       ) : null}
       {!admin && !guest ? <details className="org-more"><summary className="small">If every owner is locked out</summary><OrgRecovery org={org} teams={teams} /></details> : null}
+      {org.role !== 'owner' ? <LeaveOrg org={org} teams={teams} /> : null}
     </section>
+  )
+}
+
+/** Leaving, confirmed where the button was. An owner cannot: they delete it,
+ *  or someone takes it over with the recovery key. */
+function LeaveOrg({ org, teams }: { org: OrgView; teams: Teams }) {
+  const toast = useToast()
+  return (
+    <p className="org-leave"><ConfirmButton className="btn btn-danger-ghost btn-sm" label="Leave" ariaLabel={`Leave ${org.name}`} confirm={`Yes, leave ${org.name}`}
+      message={org.kind === 'direct' ? `Leave ${org.name}? You can no longer open the items in it.` : `Leave ${org.name}? You lose the collections shared with you there at once, and need a new invitation to come back. Your own items stay yours.`}
+      onConfirm={async () => { await teams.leave(org.id); refreshScopes(); toast(`You left ${org.name}`) }} /></p>
   )
 }
 
 function DirectShare({ org, teams }: { org: OrgView; teams: Teams }) {
   const people = useOrgPeople(org, teams)
+  if (people.error) return <LoadFailed error={`The people in ${org.name} could not be loaded. ${people.error}`} onRetry={people.reload} />
+  if (!people.loaded) return <div className="skeleton" />
   return <OrgMembers org={org} teams={teams} selfId={session.get()?.userId ?? ''} people={people} direct />
 }
 
@@ -235,15 +251,23 @@ export function useOrgPeople(org: OrgView | undefined, teams: Teams) {
   const [members, setMembers] = useState<OrgMember[]>([])
   const [pending, setPending] = useState<OrgPending[]>([])
   const [groups, setGroups] = useState<GroupView[]>([])
-  const reload = async () => {
+  // Until the first answer, nobody may read "0 members" or "no groups yet".
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+  const read = async () => {
     if (!org || org.status !== 'confirmed') return
     const t = await session.token()
     const [r, g] = await Promise.all([api.orgs.members(t, org.id), api.orgs.groups(t, org.id)])
     setMembers(r.members); setPending(r.pending)
     setGroups(await Promise.all(g.groups.map(async (x) => ({ id: x.id, members: x.members, collections: x.collections ?? [], name: await teams.groupName(org.id, x.id, x.nameBlob) }))))
+    setLoaded(true)
+  }
+  // Never throws: what was just done is done, whether or not the list could be read again.
+  const reload = async () => {
+    try { await read(); setError('') } catch (err) { setError(err instanceof Error ? err.message : 'Could not load the people.') }
   }
   useEffect(() => { void reload() }, [org?.id, org?.status, teams.collections.length])
-  return { members, pending, groups, reload }
+  return { members, pending, groups, loaded, error, reload }
 }
 export type OrgPeople = ReturnType<typeof useOrgPeople>
 
@@ -316,9 +340,19 @@ export function OrgMembers({ org, teams, selfId, people, direct = false, onInvit
               {m.status === 'confirmed' && m.currentSigningKey && m.currentSigningKey !== m.signingPublicKey && m.userId !== selfId ? (
                 <button className="btn btn-secondary btn-sm" title="Their fingerprint changed: a signing key was added" onClick={async () => setReconfirming({ m, fp: await fingerprintOf(m.publicKey, m.currentSigningKey ?? null) })}>Re-confirm…</button>
               ) : null}
-              {m.role !== 'owner' && m.userId !== selfId ? (
+              {/* Only the owner decides who runs the organization. */}
+              {org.role === 'owner' && !direct && m.status === 'confirmed' && m.role !== 'owner' && m.userId !== selfId ? (
+                m.role === 'admin'
+                  ? <ConfirmButton className="btn btn-ghost btn-sm" label="Make member" ariaLabel={`Make ${m.label} a member`} confirm="Yes, make a member"
+                      message={`Make ${m.label} a member? They can no longer invite or confirm people or change policies. They keep the collections they were given.`}
+                      onConfirm={async () => { await teams.setRole(org.id, m.userId, 'member'); await people.reload(); toast(`${m.label} is a member now`) }} />
+                  : <ConfirmButton className="btn btn-ghost btn-sm" label="Make admin" ariaLabel={`Make ${m.label} an admin`} confirm="Yes, make an admin" danger={false}
+                      message={`Make ${m.label} an admin? They can invite, confirm and remove members, and change groups, permission sets and policies.${m.role === 'guest' ? ' They stop being a guest, with no end date.' : ''} They still open only the collections they are given.`}
+                      onConfirm={async () => { await teams.setRole(org.id, m.userId, 'admin'); await people.reload(); toast(`${m.label} is an admin now`) }} />
+              ) : null}
+              {m.role !== 'owner' && m.userId !== selfId && (m.role !== 'admin' || org.role === 'owner') ? (
                 <ConfirmButton className="icon-btn icon-danger" ariaLabel={`Remove ${m.label}`} label={<IconX size={15} />}
-                  message={`Remove ${m.label}? They lose access at once.`} confirm={`Yes, remove ${m.label}`}
+                  message={`Remove ${m.label}? They lose access at once.${onlyManaged(m, teams)}`} confirm={`Yes, remove ${m.label}`}
                   onConfirm={async () => {
                   const r = await api.orgs.removeMember(await session.token(), org.id, m.userId)
                   await people.reload(); await teams.load()
@@ -339,7 +373,11 @@ export function OrgMembers({ org, teams, selfId, people, direct = false, onInvit
         {pending.map((p) => (
           <li key={p.id} className="device-row">
             <div className="device-text"><span className="device-name">{p.label}</span><span className="muted small">invited · has not joined yet{p.groups?.length ? ` · will join ${p.groups.map((g) => groups.find((x) => x.id === g)?.name ?? 'a group').join(', ')}` : ''}</span></div>
-            <button className="btn btn-secondary btn-sm" onClick={async () => { await api.orgs.withdraw(await session.token(), org.id, p.id); await people.reload() }}>Withdraw</button>
+            <button className="btn btn-secondary btn-sm" onClick={async () => {
+              try { await api.orgs.withdraw(await session.token(), org.id, p.id); toast(`The invitation for ${p.label} is withdrawn`) }
+              catch (err) { toast(err instanceof Error ? err.message : 'Could not withdraw it.', 'error') }
+              await people.reload()
+            }}>Withdraw</button>
           </li>
         ))}
       </ul>
@@ -409,6 +447,14 @@ export function OrgMembers({ org, teams, selfId, people, direct = false, onInvit
   )
 }
 
+/** Said before removing someone: collections nobody else can manage, which
+ *  could then not be shared, renamed or re-keyed any more. */
+function onlyManaged(m: OrgMember, teams: Teams): string {
+  const names = (m.onlyManagerOf ?? []).map((id) => teams.collections.find((c) => c.id === id)?.name ?? 'a collection')
+  if (!names.length) return ''
+  return ` Nobody else can manage ${names.join(', ')}: to keep ${names.length === 1 ? 'it' : 'them'} in use, have ${m.label} give someone else the Manager permission first.`
+}
+
 /** What a permission set lets someone do, in words. */
 export function describeSet(s: PermissionSet): string {
   const level = s.level === 'view' ? 'open and use items' : s.level === 'edit' ? 'add and change items' : 'add and change items, and give access'
@@ -473,7 +519,10 @@ export function CollectionRow({ c, teams, members, groups, manageable = true, se
               {grants.map((g) => {
                 const m = members.find((x) => x.userId === g.userId)
                 return <li key={g.userId}><span>{m?.label ?? 'Member'}</span><span className="muted small">{setName(g.set)}</span>
-                  {m && m.role !== 'owner' ? <button className="icon-btn icon-sm icon-danger" aria-label={`Remove ${m.label}'s access`} onClick={async () => { await api.orgs.revoke(await session.token(), c.orgId, c.id, g.userId); await load(); await teams.load() }}><IconX size={13} /></button> : null}
+                  {m && m.role !== 'owner' ? <button className="icon-btn icon-sm icon-danger" aria-label={`Remove ${m.label}'s access`} onClick={async () => {
+                    try { await teams.revoke(c.id, g.userId) } catch (err) { toast(err instanceof Error ? err.message : 'Could not remove.', 'error') }
+                    await load().catch(() => {}); await teams.load()
+                  }}><IconX size={13} /></button> : null}
                 </li>
               })}
             </ul>
@@ -520,7 +569,7 @@ export function CollectionRow({ c, teams, members, groups, manageable = true, se
   )
 }
 
-export interface GroupView { id: string; name: string; members: string[]; collections: { collectionId: string; permission: SharePermission; hidePasswords: boolean }[] }
+export interface GroupView { id: string; name: string; members: string[]; collections: { collectionId: string; permission: SharePermission; hidePasswords: boolean; set?: string }[] }
 
 export function PolicySummary({ org }: { org: OrgView }) {
   const p = org.policies

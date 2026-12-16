@@ -6,13 +6,30 @@
 
 import { useEffect, useState } from 'react'
 
-import { type SharePermission, api } from '../../lib/api.js'
+import { type PermissionSet, type SharePermission, api } from '../../lib/api.js'
 import { when } from '../../lib/format.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconArrowLeft, IconFolder, IconPlus, IconTrash, IconUser, IconUsers, IconX } from '../../ui/icons.js'
-import { useToast } from '../../ui/kit.js'
+import { LoadFailed, useToast } from '../../ui/kit.js'
 import { type OrgPeople, PERMISSION_LABEL, Requests, describeSet, usePermissionSets } from '../orgs/Orgs.js'
-import type { OrgView, Teams } from '../orgs/model.js'
+import { type OrgView, type Teams, legacySet } from '../orgs/model.js'
+
+/** What someone, or a group, may do in a collection: changed in place. */
+function SetPicker({ label, value, sets, onChange }: { label: string; value: string; sets: PermissionSet[]; onChange: (set: string) => Promise<void> }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  return (
+    <select className="select-sm" aria-label={label} value={value} disabled={busy || !sets.length} onChange={async (e) => {
+      setBusy(true)
+      try { await onChange(e.target.value) }
+      catch (err) { toast(err instanceof Error ? err.message : 'Could not change it.', 'error') }
+      finally { setBusy(false) }
+    }}>
+      {sets.some((x) => x.id === value) ? null : <option value={value}>…</option>}
+      {sets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+    </select>
+  )
+}
 
 export type Go = (item: string | null) => void
 
@@ -176,11 +193,16 @@ function GroupPage({ org, teams, people, id, go }: { org: OrgView; teams: Teams;
         {g.collections.length === 0 ? <p className="muted small">This group opens no collection yet.</p> : (
           <ul className="entity-people">
             {g.collections.map((x) => (
-              <li key={x.collectionId}><span>{collName(x.collectionId)} <span className="muted small">· {PERMISSION_LABEL[x.permission as SharePermission]}</span></span>
+              <li key={x.collectionId}><span>{collName(x.collectionId)}</span>
+                <span className="entity-actions">
+                {colls.find((c) => c.id === x.collectionId)?.permission === 'manage' ? <>
+                <SetPicker label={`What ${g.name} may do in ${collName(x.collectionId)}`} sets={sets} value={x.set ?? legacySet(x.permission, x.hidePasswords)}
+                           onChange={async (set) => { await teams.grantGroup(x.collectionId, g.id, set); toast(`${g.name}: ${sets.find((s) => s.id === set)?.name ?? set} in ${collName(x.collectionId)}`); await after() }} />
                 <button type="button" className="btn btn-ghost btn-sm" aria-label={`Take ${collName(x.collectionId)} away from ${g.name}`} onClick={async () => {
                   try { await teams.revokeGroup(x.collectionId, g.id); toast(`${g.name} no longer opens ${collName(x.collectionId)}`); await after() }
                   catch (err) { toast(err instanceof Error ? err.message : 'Could not change it.', 'error') }
-                }}><IconX size={14} />Remove</button></li>
+                }}><IconX size={14} />Remove</button></> : <span className="muted small">{sets.find((s) => s.id === (x.set ?? legacySet(x.permission, x.hidePasswords)))?.name ?? PERMISSION_LABEL[x.permission as SharePermission]}</span>}
+                </span></li>
             ))}
           </ul>
         )}
@@ -258,12 +280,17 @@ function CollectionPage({ org, teams, people, id, go }: { org: OrgView; teams: T
   const toast = useToast()
   const { sets } = usePermissionSets(org.id)
   const c = teams.collections.find((x) => x.id === id && x.orgId === org.id)
-  const [access, setAccess] = useState<{ userId: string; set: string; permission: SharePermission; hidePasswords: boolean }[] | null>(null)
+  const [access, setAccess] = useState<{ userId: string; set: string; permission: SharePermission; hidePasswords: boolean; viaGroup?: string | null; until?: string }[] | null>(null)
+  const [accessError, setAccessError] = useState('')
   const [who, setWho] = useState('')
   const [setId, setSetId] = useState('viewer')
   const [renaming, setRenaming] = useState<string | null>(null)
-  const load = async () => { if (c?.permission === 'manage') setAccess((await api.orgs.access(await session.token(), org.id, id)).access); else setAccess([]) }
-  useEffect(() => { void load().catch(() => setAccess([])) }, [id, c?.permission, c?.keyVersion])
+  const load = async () => {
+    if (c?.permission !== 'manage') { setAccess([]); return }
+    try { setAccess((await api.orgs.access(await session.token(), org.id, id)).access); setAccessError('') }
+    catch (err) { setAccessError(err instanceof Error ? err.message : 'Could not load it.') }
+  }
+  useEffect(() => { void load() }, [id, c?.permission, c?.keyVersion])
   if (!c) return <><BackLink label="All collections" go={go} /><p className="alert alert-info"><IconAlert size={16} />That collection is gone, or still loading.</p></>
 
   const manage = c.permission === 'manage'
@@ -302,16 +329,23 @@ function CollectionPage({ org, teams, people, id, go }: { org: OrgView; teams: T
       {manage ? (
         <section className="settings-card" aria-labelledby="c-access">
           <div className="settings-card-head"><IconUser size={18} /><h2 id="c-access">Who can open it</h2></div>
-          {!access ? <div className="skeleton" /> : access.length === 0 ? <p className="muted small">Nobody yet.</p> : (
+          {accessError ? <LoadFailed error={`Who can open it could not be loaded. ${accessError}`} onRetry={load} /> : !access ? <div className="skeleton" /> : access.length === 0 ? <p className="muted small">Nobody yet.</p> : (
             <ul className="entity-people">
               {access.map((a) => {
                 const m = people.members.find((x) => x.userId === a.userId)
                 return (
-                  <li key={a.userId}><span>{m?.label ?? 'Member'} <span className="muted small">· {setName(a.set)}</span></span>
-                    {m && m.role !== 'owner' ? <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove ${m.label}'s access`} onClick={async () => {
-                      try { await api.orgs.revoke(await session.token(), c.orgId, c.id, a.userId); toast(`${m.label} can no longer open ${c.name}`); await after() }
+                  <li key={a.userId}><span>{m?.label ?? 'Member'} <span className="muted small">{a.viaGroup ? `· ${setName(a.set)} through ${people.groups.find((g) => g.id === a.viaGroup)?.name ?? 'a group'}` : a.until ? `· until ${when(a.until)}` : ''}</span></span>
+                    {a.viaGroup ? <span className="muted small">Set by the group</span> : m && m.role !== 'owner' ? <span className="entity-actions">
+                    <SetPicker label={`What ${m.label} may do in ${c.name}`} sets={sets} value={a.set}
+                               onChange={async (set) => { await teams.changeGrant(c.id, a.userId, set); toast(`${m.label}: ${setName(set)} in ${c.name}`); await after() }} />
+                    <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove ${m.label}'s access`} onClick={async () => {
+                      try {
+                        const r = await teams.revoke(c.id, a.userId)
+                        toast(r.viaGroup ? `${m.label} still opens ${c.name} through ${people.groups.find((g) => g.id === r.viaGroup)?.name ?? 'a group'}` : `${m.label} can no longer open ${c.name}`)
+                        await after()
+                      }
                       catch (err) { toast(err instanceof Error ? err.message : 'Could not remove.', 'error') }
-                    }}><IconX size={14} />Remove</button> : <span className="muted small">Owner</span>}</li>
+                    }}><IconX size={14} />Remove</button></span> : <span className="muted small">{setName(a.set)} · Owner</span>}</li>
                 )
               })}
             </ul>
@@ -322,10 +356,13 @@ function CollectionPage({ org, teams, people, id, go }: { org: OrgView; teams: T
               <ul className="entity-people">
                 {groupsWith.map((g) => (
                   <li key={g.id}><span>{g.name} <span className="muted small">· {g.members.map(label).join(', ') || 'no members'}</span></span>
+                    <span className="entity-actions">
+                    <SetPicker label={`What ${g.name} may do in ${c.name}`} sets={sets} value={(() => { const x = g.collections.find((y) => y.collectionId === c.id)!; return x.set ?? legacySet(x.permission, x.hidePasswords) })()}
+                               onChange={async (set) => { await teams.grantGroup(c.id, g.id, set); toast(`${g.name}: ${setName(set)} in ${c.name}`); await after() }} />
                     <button type="button" className="btn btn-ghost btn-sm" aria-label={`Take ${c.name} away from ${g.name}`} onClick={async () => {
                       try { await teams.revokeGroup(c.id, g.id); toast(`${g.name} no longer opens ${c.name}`); await after() }
                       catch (err) { toast(err instanceof Error ? err.message : 'Could not change it.', 'error') }
-                    }}><IconX size={14} />Remove</button></li>
+                    }}><IconX size={14} />Remove</button></span></li>
                 ))}
               </ul>
             </>

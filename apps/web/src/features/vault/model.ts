@@ -24,7 +24,7 @@ import {
   sealHistory,
 } from '@vault/crypto'
 
-import { api } from '../../lib/api.js'
+import { api, changedElsewhere } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 
 export interface Decrypted extends EntryContent {
@@ -127,9 +127,17 @@ export function useVault(vaultKey: Uint8Array) {
     return () => window.removeEventListener('online', again)
   }, [error, load])
 
-  /** Saves an entry. When an existing entry changes, its previous version is
+  /** After a save was refused because the item changed on another device: read
+   *  the vault again, so what is shown is the newest, and say so. */
+  async function refused(err: unknown): Promise<never> {
+    if (changedElsewhere(err)) await load()
+    throw err
+  }
+
+  /** Saves an entry. `base` is the version it was made from, when that may be
+   *  older than the one in the list (an editor open for a while). When an existing entry changes, its previous version is
    *  sealed into its history first, so nothing typed over is lost. */
-  async function saveEntry(input: EntryContent, id?: string, opts: { reload?: boolean; vaultId?: string | undefined } = {}): Promise<string> {
+  async function saveEntry(input: EntryContent, id?: string, opts: { reload?: boolean; vaultId?: string | undefined; base?: string | undefined } = {}): Promise<string> {
     const entryId = id ?? crypto.randomUUID()
     const previous = id ? entries.find((e) => e.id === id) : undefined
     // An existing item stays in its vault (moving is its own step); a new one
@@ -144,10 +152,13 @@ export function useVault(vaultKey: Uint8Array) {
     const blob = await sealEntry(entryId, content, key)
     if (!isWithinSizeLimit(blob)) throw new Error('That entry is too large to store. Shorten the notes.')
     const token = await session.token()
-    if (previous && !previous.unreadable && meaningfullyChanged(stripMeta(previous), content)) {
-      await api.addHistory(token, entryId, await sealHistory(entryId, stripMeta(previous), key))
-    }
-    await api.putEntry(token, entryId, blob, vaultId)
+    const base = opts.base ?? previous?.updatedAt
+    try {
+      if (previous && !previous.unreadable && meaningfullyChanged(stripMeta(previous), content)) {
+        await api.addHistory(token, entryId, await sealHistory(entryId, stripMeta(previous), key), base)
+      }
+      await api.putEntry(token, entryId, blob, vaultId, base)
+    } catch (err) { await refused(err) }
     if (opts.reload !== false) await load()
     return entryId
   }
@@ -178,7 +189,7 @@ export function useVault(vaultKey: Uint8Array) {
     }
     for (const entry of entries.filter((e) => e.folderId === id && !e.unreadable)) {
       const { folderId: _f, ...rest } = stripMeta(entry)
-      await api.putEntry(token, entry.id, await sealEntry(entry.id, { ...rest, ...(parent ? { folderId: parent } : {}) }, keyOf(entry.vaultId)), entry.vaultId)
+      await api.putEntry(token, entry.id, await sealEntry(entry.id, { ...rest, ...(parent ? { folderId: parent } : {}) }, keyOf(entry.vaultId)), entry.vaultId, entry.updatedAt).catch(refused)
     }
     await api.deleteFolder(token, id)
     await load()
@@ -210,7 +221,7 @@ export function useVault(vaultKey: Uint8Array) {
     const token = await session.token()
     const { versions } = await api.history(token, id)
     const history = await Promise.all(versions.map(async (v) => ({ at: v.at, blob: await sealHistory(id, await openHistory(id, v.blob, from), into) })))
-    await api.moveEntry(token, id, { blob: await sealEntry(id, stripMeta(entry), into), vaultId: to ?? null, history })
+    await api.moveEntry(token, id, { blob: await sealEntry(id, stripMeta(entry), into), vaultId: to ?? null, history, base: entry.updatedAt }).catch(refused)
     if (opts.reload !== false) await load()
   }
 

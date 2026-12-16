@@ -30,25 +30,35 @@ export const ORG_ACTIONS: Record<string, string> = {
   'access.grant': 'Gave access',
   'access.grant-group': 'Gave a group access',
   'access.change': 'Changed access',
+  'access.change-group': 'Changed what a group may do',
+  'access.revoke-group': 'Took a collection from a group',
   'access.revoke': 'Removed access',
   'access.expire': 'Temporary access ended',
   'access.request': 'Asked for access',
   'access.deny': 'Turned down a request',
   'collection.create': 'Created a collection',
+  'collection.rename': 'Renamed a collection',
   'collection.delete': 'Deleted a collection',
   'collection.rotate': 'Rotated a collection key',
   'member.invite': 'Invited someone',
+  'member.withdraw': 'Withdrew an invitation',
+  'member.make-admin': 'Made someone an admin',
+  'member.make-member': 'Made someone a member',
   'member.confirm': 'Confirmed a member',
   'member.reconfirm': 'Confirmed a member again',
   'member.remove': 'Removed a member',
   'member.leave': 'Left the organization',
+  'group.create': 'Created a group',
+  'group.delete': 'Deleted a group',
+  'group.add': 'Added someone to a group',
+  'group.remove': 'Took someone out of a group',
   'policies.change': 'Changed the policies',
   'recovery.set': 'Set up the recovery key',
   'recovery.refused': 'Used a wrong recovery key',
   'org.recover': 'Recovered access with the recovery key',
 }
 
-const KINDS: [string, string][] = [['item', 'Items'], ['access', 'Access'], ['collection', 'Collections'], ['member', 'People'], ['org', 'Organization']]
+const KINDS: [string, string][] = [['item', 'Items'], ['access', 'Access'], ['collection', 'Collections'], ['member', 'People'], ['group', 'Groups'], ['org', 'Organization']]
 const kindOf = (action: string) => { const k = action.split('.')[0]!; return KINDS.some(([id]) => id === k) ? k : 'org' }
 const PAGE = 50
 const LIMIT = 500
@@ -85,8 +95,9 @@ export function OrgActivity({ org, teams, members, groups }: { org: OrgView; tea
     const coll = (id: string | null) => !id ? '' : teams.collections.find((c) => c.id === id)?.name ?? 'A deleted collection'
     return (events ?? []).map((e) => {
       const detail = e.action.startsWith('item.') ? item(e.itemId)
-        : e.action === 'access.grant-group' ? groups.find((g) => g.id === e.target)?.name ?? 'A deleted group'
-        : e.action === 'org.recover' || e.action === 'member.invite' ? e.target || 'Someone'
+        : /^access\..*-group$/.test(e.action) || e.action === 'group.create' || e.action === 'group.delete' ? groups.find((g) => g.id === e.target)?.name ?? 'A deleted group'
+        : e.action === 'org.recover' || e.action === 'member.invite' || e.action === 'member.withdraw' ? e.target || 'Someone'
+        : e.action.startsWith('group.') ? `${person(e.target)} · ${groups.find((g) => g.id === e.groupId)?.name ?? 'A deleted group'}`
         : e.action.startsWith('access.') || e.action.startsWith('member.') ? person(e.target) : ''
       return { at: e.at, actor: e.actor, who: person(e.actor), action: e.action, what: ORG_ACTIONS[e.action] ?? e.action, detail, collection: coll(e.collectionId), reported: e.reported }
     })

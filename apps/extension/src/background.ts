@@ -496,6 +496,8 @@ async function answer(p: Pending): Promise<void> {
   try {
     const now = new Date().toISOString()
     if (p.kind === 'update' && p.key) {
+      // Read again first: the copy here may be older than a change made elsewhere.
+      cache = null
       const prev = (await items()).find((e) => e.key === p.key && !e.shared)
       if (!prev) return
       const id = prev.id
@@ -635,6 +637,8 @@ async function passkeyFinish(req: { requestId?: unknown; credentialId?: unknown 
   const a = api(server.url)
   const key = fromBase64Url(u.vaultKey)
   try {
+    // Read again first, so a change made elsewhere is kept.
+    cache = null
     const mine = (await items()).filter((e) => !e.shared)
     const same = mine.find((e) => e.passkeys?.some((k) => k.rpId === p.rpId && k.userHandle === p.user!.id))
       ?? mine.find((e) => matchSite(e.url, p.origin) && (e.username ?? '').toLowerCase() === p.user!.name.toLowerCase())

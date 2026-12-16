@@ -140,6 +140,12 @@ item itself — up to 20 per item.
 
 <img src="images/history.png" alt="Previous versions of an entry, with the old password and a restore button" width="820">
 
+**The same item on two devices.** If an item was changed on another device (or, in a shared
+collection, by someone else) after you opened it, saving does not overwrite that change. Vault
+says what changed there and lets you choose: save yours instead, or drop yours and see the new
+one. If it was deleted meanwhile, you can save what you typed as a new item. Leaving an editor
+with something not saved asks first: **Keep editing** or **Discard changes**.
+
 Open **History** on an item to see when it changed and what changed; open a version to see
 the old password and **Restore this version**. Restoring keeps the version it replaces, so
 nothing is lost either way.
@@ -548,6 +554,18 @@ mark goes.
 **Groups** — "Parents", "Engineering" — let you give a whole team access to a collection at
 once: create a group, add confirmed members, then in a collection's **Access** choose **Give
 access to a group**. People added to the group later get the group's collections.
+
+Change what a person or a group may do with the list beside their name; it applies to everyone in
+the group. Someone in several groups gets the most any of them gives, and access given to a person
+directly is never lowered by a group. A collection always keeps at least one lasting **Manager**:
+give the permission to someone else before the last one gives it up or leaves.
+
+**Admins.** The owner can choose **Make admin** or **Make member** beside someone under **People**.
+Admins invite, confirm and remove members, and change groups, permission sets and policies; they
+still open only the collections they are given.
+
+**Leaving.** **Leave** on an organization under My organizations ends your access at once. The owner
+cannot leave: they delete the organization, or someone takes it over with the recovery key.
 
 **Signed keys.** Every key someone shares with you in an organization is signed by its owner
 or an admin the owner trusts, and your app checks the signature before using it. A collection

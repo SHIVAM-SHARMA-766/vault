@@ -472,7 +472,7 @@ export async function setDisabled(app: App, actor: string, actorRole: Role, even
 export async function offboard(app: App, actor: string, actorRole: Role, id: string): Promise<LambdaResponse> {
   const reg = await targetUser(app, actor, actorRole, id, false)
   const { owned } = await leaveAllOrgs(app, id, true)
-  if (owned.length) throw new HttpError(409, 'conflict', `They own ${owned.length === 1 ? 'an organization' : `${owned.length} organizations`} (${owned.join(', ')}). Transfer or delete ${owned.length === 1 ? 'it' : 'them'} first.`)
+  if (owned.length) throw new HttpError(409, 'conflict', `They own ${owned.length === 1 ? 'an organization' : `${owned.length} organizations`} (${owned.join(', ')}). Delete ${owned.length === 1 ? 'it' : 'them'} first, or have a member take ${owned.length === 1 ? 'it' : 'them'} over with the recovery key.`)
   await audit(app, actor, 'user.offboard', id)
   await putRegistry(app, { ...fieldsOf(reg), disabled: true })
   await revokeAllSessions(app, id)

@@ -23,7 +23,7 @@ import { HttpError, type LambdaEvent, type LambdaResponse, badRequest, conflict,
 import { emailDigest } from '../identity.js'
 import {
   COLLECTION_PREFIX, ITEM_PREFIX, ORG_INVITE_PREFIX, ORG_MEMBER_PREFIX, ORG_META_SK, ORG_PENDING_PREFIX, PROFILE_SK, USER_ORG_PREFIX,
-  GROUP_ACCESS_PREFIX, GROUP_PREFIX, ORG_EVENT_PREFIX, STALE_PREFIX, staleSk, REQUEST_PREFIX, requestSk, EMAIL_SK, SYSTEM_ORG_PREFIX, SYSTEM_PK, orgEventSk, systemOrgSk, accessPrefix, accessSk, collectionItemsPk, legacyCollectionItemsPk, groupAccessSk, groupSk, collectionSk, emailPk, isValidId, itemSk, orgInviteSk, orgMemberSk, orgPendingSk,
+  ACCESS_PREFIX, GROUP_ACCESS_PREFIX, GROUP_PREFIX, ORG_EVENT_PREFIX, STALE_PREFIX, staleSk, REQUEST_PREFIX, requestSk, EMAIL_SK, SYSTEM_ORG_PREFIX, SYSTEM_PK, orgEventSk, systemOrgSk, accessPrefix, accessSk, collectionItemsPk, legacyCollectionItemsPk, groupAccessSk, groupSk, collectionSk, emailPk, isValidId, itemSk, orgInviteSk, orgMemberSk, orgPendingSk,
   orgPk, userOrgSk, userPk,
 } from '../keys.js'
 import { AlreadyExists, type Item } from '../store.js'
@@ -35,6 +35,7 @@ import { addNote, addNotes } from '../inbox.js'
 import { enforce, type Limit } from '../ratelimit.js'
 import { streamAudit } from '../audit-stream.js'
 import { hasSecondFactor } from '../twofactor.js'
+import { requireUnchanged } from './vault.js'
 
 /** 'guest' (decisions/0032, 2d): sees only the collections given to them, never
  *  the other members or groups, cannot ask for more, and may have an end date. */
@@ -322,13 +323,13 @@ export async function migrateItemPartitions(app: App): Promise<number> {
 /** What a member's app reports. 'fill' comes from the browser extension (decisions/0029). */
 export const CLIENT_EVENTS = ['view', 'reveal', 'copy', 'fill'] as const
 
-export async function orgEvent(app: App, orgId: string, actor: string, action: string, extra: { collectionId?: string; itemId?: string; target?: string; reported?: boolean } = {}): Promise<void> {
+export async function orgEvent(app: App, orgId: string, actor: string, action: string, extra: { collectionId?: string; itemId?: string; target?: string; groupId?: string; reported?: boolean } = {}): Promise<void> {
   const at = new Date(app.now()).toISOString()
   await app.store.put({
     pk: orgPk(orgId), sk: orgEventSk(at, randomUUID().slice(0, 8)), at, actor, action, ...extra,
     expiresAt: Math.floor(app.now() / 1000) + (await getSettings(app)).policy.auditDays * 86_400,
   })
-  streamAudit(app, { source: 'organization', at, actor, action, orgId, ...(extra.collectionId ? { collectionId: extra.collectionId } : {}), ...(extra.itemId ? { itemId: extra.itemId } : {}), ...(extra.target ? { target: extra.target } : {}) })
+  streamAudit(app, { source: 'organization', at, actor, action, orgId, ...(extra.collectionId ? { collectionId: extra.collectionId } : {}), ...(extra.itemId ? { itemId: extra.itemId } : {}), ...(extra.target ? { target: extra.target } : {}), ...(extra.groupId ? { groupId: extra.groupId } : {}) })
 }
 
 /** A member's app reports opening, revealing or copying a shared item. */
@@ -350,7 +351,7 @@ export async function events(app: App, userId: string, orgId: string): Promise<L
   const rows = await app.store.query(orgPk(orgId), ORG_EVENT_PREFIX)
   rows.sort((a, b) => String(b['at']).localeCompare(String(a['at'])))
   return json(200, { events: rows.slice(0, 500).map((r) => ({
-    at: r['at'], actor: r['actor'], action: r['action'], collectionId: r['collectionId'] ?? null, itemId: r['itemId'] ?? null, target: r['target'] ?? null, reported: !!r['reported'],
+    at: r['at'], actor: r['actor'], action: r['action'], collectionId: r['collectionId'] ?? null, itemId: r['itemId'] ?? null, target: r['target'] ?? null, groupId: r['groupId'] ?? null, reported: !!r['reported'],
   })) })
 }
 
@@ -536,6 +537,11 @@ export async function invite(app: App, userId: string, event: LambdaEvent, orgId
   }
   const role: OrgRole = b['role'] === 'admin' ? 'admin' : b['role'] === 'guest' ? 'guest' : 'member'
   if (role === 'admin' && me.role !== 'owner') throw forbidden()
+  // Someone already here: an admin sees the member list, so this tells them
+  // nothing about accounts outside it.
+  const holder = (await app.store.get(emailPk(digest), EMAIL_SK))?.['userId']
+  const already = typeof holder === 'string' ? await member(app, orgId, holder) : null
+  if (already) throw conflict(`${already.label} is already in this organization${already.status === 'accepted' ? ', waiting to be confirmed' : ''}.`)
   // A guest may be given an end date, up to a year ahead.
   let until: string | undefined
   if (role === 'guest' && b['until'] !== undefined && b['until'] !== null && b['until'] !== '') {
@@ -590,8 +596,11 @@ export async function invite(app: App, userId: string, event: LambdaEvent, orgId
 export async function withdrawInvite(app: App, userId: string, orgId: string, digest: string): Promise<LambdaResponse> {
   await requireMember(app, orgId, userId, { admin: true })
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(digest)) throw notFound()
+  const row = await app.store.get(orgPk(orgId), orgPendingSk(digest))
+  if (!row) throw notFound()
   await app.store.delete(orgPk(orgId), orgPendingSk(digest))
   await app.store.delete(emailPk(digest), orgInviteSk(orgId))
+  await orgEvent(app, orgId, userId, 'member.withdraw', { target: String(row['label'] ?? '') })
   return json(200, { ok: true })
 }
 
@@ -646,10 +655,13 @@ export async function members(app: App, userId: string, orgId: string): Promise<
   const memberRows = (rows.filter((r) => r.sk.startsWith(ORG_MEMBER_PREFIX)) as Member[])
     .filter((m) => me.role !== 'guest' || isStaff(m.role) || m.userId === userId)
   const current = new Map(await mapLimit(memberRows, async (m) => [m.userId, await signingKeyOf(app, m.userId)] as const))
+  const grants = isStaff(me.role) ? rows.filter((r) => r.sk.startsWith(ACCESS_PREFIX)) as Access[] : []
   const list = memberRows.map((m) => ({
     userId: m.userId, role: m.role, status: m.status, label: m.label, publicKey: m.publicKey, joinedAt: m.joinedAt, confirmedAt: m.confirmedAt ?? null,
     signingPublicKey: m.signingPublicKey ?? null, currentSigningKey: current.get(m.userId) ?? null, endorsement: m.endorsement ?? null,
     pendingGroups: !isStaff(me.role) ? [] : (m.pendingGroups ?? []),
+    // Collections nobody else could manage if this person went.
+    ...(isStaff(me.role) ? { onlyManagerOf: onlyManagerOf(grants, m.userId) } : {}),
     ...(m.until ? { until: m.until, ...(guestEnded(app, m) ? { ended: true } : {}) } : {}),
   }))
   const pending = !isStaff(me.role) ? [] : rows.filter((r) => r.sk.startsWith(ORG_PENDING_PREFIX))
@@ -681,22 +693,35 @@ export async function setMemberRole(app: App, userId: string, event: LambdaEvent
   const m = await member(app, orgId, target)
   if (!m) throw notFound()
   if (m.role === 'owner') throw forbidden()
+  if (m.status !== 'confirmed') throw conflict('Confirm them first, by fingerprint; then change their role.')
   const endorsement = role === 'admin' ? optSignature(body(event)['endorsement']) : undefined
-  const { endorsement: _e, ...rest } = m
+  // A guest who becomes a member has no end date any more.
+  const { endorsement: _e, until: _u, ...rest } = m
   await app.store.put({ ...rest, role, ...(endorsement ? { endorsement } : {}) })
+  if (role !== m.role) await orgEvent(app, orgId, userId, role === 'admin' ? 'member.make-admin' : 'member.make-member', { target })
   return json(200, { ok: true })
 }
 
 /** Removes a member (or lets one leave). Every collection they could read is
  *  marked for key rotation: they may have kept its key. */
 export async function removeMember(app: App, userId: string, orgId: string, target: string): Promise<LambdaResponse> {
-  const me = await requireMember(app, orgId, userId)
   const self = target === userId
+  // Leaving is always allowed: also for a guest whose time is up, or while the
+  // company is suspended.
+  const own = self && isValidId(orgId) ? await member(app, orgId, userId) : null
+  if (self && !own) throw notFound()
+  const me = own ?? await requireMember(app, orgId, userId)
   if (!self && (me.status !== 'confirmed' || !isStaff(me.role))) throw forbidden()
   const m = await member(app, orgId, target)
   if (!m) throw notFound()
   if (m.role === 'owner') throw new HttpError(409, 'conflict', 'The owner cannot be removed. Delete the organization instead.')
   if (m.role === 'admin' && me.role !== 'owner' && !self) throw forbidden()
+  // Someone leaving hands over first. Removing someone else is never held up:
+  // it may be urgent, and the admin is told which collections it concerns.
+  if (self) {
+    const left = onlyManagerOf(await accessRows(app, orgId), target)
+    if (left.length) throw conflict(`You are the only one who can manage ${left.length === 1 ? 'a collection' : `${left.length} collections`} here. Give someone else the Manager permission first, or delete ${left.length === 1 ? 'it' : 'them'}.`)
+  }
   const { rotate, stale } = await detachMember(app, orgId, m, userId, self ? 'member.leave' : 'member.remove')
   return json(200, { ok: true, rotationNeeded: rotate, passwordsToChange: stale })
 }
@@ -725,6 +750,8 @@ async function detachMember(app: App, orgId: string, m: Member, actor: string, a
   for (const g of (await app.store.query(orgPk(orgId), GROUP_PREFIX)) as Group[]) {
     if (g.members.includes(target)) await app.store.put({ ...g, members: g.members.filter((x) => x !== target) })
   }
+  // What they asked for goes with them: nobody could approve it any more.
+  for (const r of await app.store.query(orgPk(orgId), REQUEST_PREFIX)) if (r['userId'] === target) await app.store.delete(r.pk, r.sk)
   await app.store.delete(orgPk(orgId), orgMemberSk(target))
   await app.store.delete(userPk(target), userOrgSk(orgId))
   await orgEvent(app, orgId, actor, action, { target })
@@ -788,6 +815,7 @@ export async function createCollection(app: App, userId: string, event: LambdaEv
 export async function renameCollection(app: App, userId: string, event: LambdaEvent, orgId: string, collectionId: string): Promise<LambdaResponse> {
   const { c } = await requireAccess(app, orgId, collectionId, userId, 'manage')
   await app.store.put({ ...c, nameBlob: requireSealed(body(event)['nameBlob'], 'nameBlob', 4096) })
+  await orgEvent(app, orgId, userId, 'collection.rename', { collectionId })
   return json(200, { ok: true })
 }
 
@@ -795,7 +823,11 @@ export async function deleteCollection(app: App, userId: string, orgId: string, 
   const { m } = await requireAccess(app, orgId, collectionId, userId, 'manage')
   if (!isStaff(m.role)) throw forbidden()
   for (const i of await app.store.query(collectionItemsPk(orgId, collectionId))) await app.store.delete(i.pk, i.sk)
-  for (const a of await app.store.query(orgPk(orgId), accessPrefix(collectionId))) await app.store.delete(a.pk, a.sk)
+  // Everything that names it: access, what groups were given, requests, and
+  // the list of passwords to change.
+  for (const prefix of [accessPrefix(collectionId), groupAccessSk(collectionId, ''), requestSk(collectionId, ''), staleSk(collectionId, '')]) {
+    for (const r of await app.store.query(orgPk(orgId), prefix)) await app.store.delete(r.pk, r.sk)
+  }
   await app.store.delete(orgPk(orgId), collectionSk(collectionId))
   await orgEvent(app, orgId, userId, 'collection.delete', { collectionId })
   return json(200, { ok: true })
@@ -804,8 +836,11 @@ export async function deleteCollection(app: App, userId: string, orgId: string, 
 export async function collectionAccess(app: App, userId: string, orgId: string, collectionId: string): Promise<LambdaResponse> {
   await requireAccess(app, orgId, collectionId, userId, 'manage')
   const grants = (await app.store.query(orgPk(orgId), accessPrefix(collectionId))) as Access[]
+  // A signature counts while its signer runs the organization: members refuse
+  // one by a former admin, so it is reported unsigned and signed again.
+  const staff = new Set([...await managers(app, orgId)])
   const sets = [...BUILTIN_SETS, ...(await customSets(app, orgId))]
-  return json(200, { access: grants.map((a) => ({ userId: a.userId, permission: a.permission, hidePasswords: a.hidePasswords, set: rightsOf(a, sets).set, keyVersion: a.keyVersion, viaGroup: a.viaGroup ?? null, signed: Boolean(a.signature) })) })
+  return json(200, { access: grants.map((a) => ({ userId: a.userId, permission: a.permission, hidePasswords: a.hidePasswords, set: rightsOf(a, sets).set, keyVersion: a.keyVersion, viaGroup: a.viaGroup ?? null, ...(a.until ? { until: a.until } : {}), signed: Boolean(a.signature && a.signedBy && staff.has(a.signedBy)) })) })
 }
 
 /** Grants or changes a member's access. A new grant must carry the
@@ -821,13 +856,21 @@ export async function grantAccess(app: App, userId: string, event: LambdaEvent, 
   const set = b['set'] !== undefined ? await findSet(app, orgId, b['set']) : null
   if (!set && !(PERMISSIONS as readonly unknown[]).includes(b['permission'])) throw badRequest('permission must be view, edit or manage.')
   const existing = await access(app, orgId, collectionId, target)
+  // Sealed under a key that was replaced meanwhile: it would open nothing.
+  if (b['keyVersion'] !== undefined && b['keyVersion'] !== c.keyVersion) throw conflict('The collection key changed; reload and try again.')
+  const viaGroup = typeof b['viaGroup'] === 'string' && isValidId(b['viaGroup']) ? b['viaGroup'] : undefined
+  // Joining a group never takes away what someone was given directly.
+  if (viaGroup && existing && !existing.viaGroup) return json(200, { ok: true, kept: true })
+  const permissionNow = set ? set.level : b['permission'] as Permission
+  if (existing && !viaGroup && permissionNow !== 'manage') await requireAnotherManager(app, orgId, collectionId, (a) => a.userId === target)
+  if (t.role === 'owner' && userId !== target && existing && !viaGroup && RANK[permissionNow] < RANK[existing.permission]) throw forbidden()
   const keyBlob = b['keyBlob'] === undefined && existing ? existing.keyBlob : requireSharedKey(b['keyBlob'], 'keyBlob')
   const a: Access = {
     pk: orgPk(orgId), sk: accessSk(collectionId, target), collectionId, userId: target, keyBlob,
     keyVersion: b['keyBlob'] === undefined && existing ? existing.keyVersion : c.keyVersion,
-    permission: set ? set.level : b['permission'] as Permission, hidePasswords: set ? !set.reveal : b['hidePasswords'] === true,
+    permission: permissionNow, hidePasswords: set ? !set.reveal : b['hidePasswords'] === true,
     ...(set ? { set: set.id } : {}),
-    ...(typeof b['viaGroup'] === 'string' && isValidId(b['viaGroup']) ? { viaGroup: b['viaGroup'] } : existing?.viaGroup ? { viaGroup: existing.viaGroup } : {}),
+    ...(viaGroup ? { viaGroup } : existing?.viaGroup ? { viaGroup: existing.viaGroup } : {}),
     // A new key blob carries its own signature; a permission change keeps the old one.
     ...(b['keyBlob'] === undefined && existing?.signature && existing.signedBy ? { signature: existing.signature, signedBy: existing.signedBy } : signed(b['signature'], userId)),
   }
@@ -835,8 +878,14 @@ export async function grantAccess(app: App, userId: string, event: LambdaEvent, 
   if (b['hours'] !== undefined && b['hours'] !== null) {
     if (!(CHECKOUT_HOURS as readonly unknown[]).includes(b['hours'])) throw badRequest(`hours must be one of: ${CHECKOUT_HOURS.join(', ')}.`)
     a.until = new Date(app.now() + (b['hours'] as number) * 3_600_000).toISOString()
+  } else if (b['hours'] === undefined && existing?.until) {
+    // A changed permission or a new signature does not make a check-out
+    // permanent; `hours: null` does.
+    a.until = existing.until
   }
   await app.store.put(a)
+  // What a group gives is written with the group, not with each person.
+  if (a.viaGroup && await settleGroupAccess(app, orgId, collectionId, target)) throw conflict('That group no longer opens this collection; reload and try again.')
   await orgEvent(app, orgId, userId, existing ? 'access.change' : 'access.grant', { collectionId, target, ...(a.until ? { reported: false } : {}) })
   if (await app.store.get(orgPk(orgId), requestSk(collectionId, target))) {
     await app.store.delete(orgPk(orgId), requestSk(collectionId, target))
@@ -867,7 +916,10 @@ export async function requestAccess(app: App, userId: string, event: LambdaEvent
 
 export async function listRequests(app: App, userId: string, orgId: string): Promise<LambdaResponse> {
   await requireMember(app, orgId, userId, { admin: true })
-  const rows = await app.store.query(orgPk(orgId), REQUEST_PREFIX)
+  const all = await app.store.query(orgPk(orgId))
+  const has = new Set(all.map((r) => r.sk))
+  // Left over from before removal cleaned up: nobody could approve them.
+  const rows = all.filter((r) => r.sk.startsWith(REQUEST_PREFIX) && has.has(orgMemberSk(String(r['userId']))) && has.has(collectionSk(String(r['collectionId']))))
   return json(200, { requests: rows.map((r) => ({ collectionId: r['collectionId'], userId: r['userId'], label: r['label'], reason: r['reason'] ?? '', at: r['at'] })) })
 }
 
@@ -896,10 +948,64 @@ export async function revokeAccess(app: App, userId: string, orgId: string, coll
   const { c } = await requireAccess(app, orgId, collectionId, userId, 'manage')
   const a = await access(app, orgId, collectionId, target)
   if (!a) throw notFound()
+  if (target !== userId && (await member(app, orgId, target))?.role === 'owner') throw new HttpError(403, 'forbidden', 'Only the owner can give up their own access.')
+  await requireAnotherManager(app, orgId, collectionId, (x) => x.userId === target)
+  // Still in a group that opens it: they keep what the group gives.
+  const via = await bestGroupFor(app, orgId, collectionId, target)
+  if (via) {
+    if (a.viaGroup) throw conflict('They open this collection through a group. Take them out of the group, or the collection from the group.')
+    const { set: _s, until: _u, ...rest } = a
+    await app.store.put({ ...rest, ...fromGroup(via) })
+    await orgEvent(app, orgId, userId, 'access.change', { collectionId, target })
+    return json(200, { ok: true, rotationNeeded: false, viaGroup: via.groupId })
+  }
   await app.store.delete(a.pk, a.sk)
   await app.store.put({ ...c, rotationNeeded: true })
   await orgEvent(app, orgId, userId, 'access.revoke', { collectionId, target })
   return json(200, { ok: true, rotationNeeded: true })
+}
+
+// ── Who keeps a collection ────────────────────────────────────────────────
+
+const accessRows = async (app: App, orgId: string) => (await app.store.query(orgPk(orgId), ACCESS_PREFIX)) as Access[]
+
+/** Collections only this person can manage for good (a check-out ends). */
+function onlyManagerOf(grants: readonly Access[], userId: string): string[] {
+  const lasting = grants.filter((a) => a.permission === 'manage' && !a.until)
+  return lasting.filter((a) => a.userId === userId && !lasting.some((b) => b.collectionId === a.collectionId && b.userId !== userId)).map((a) => a.collectionId)
+}
+
+/** A collection whose last manager lost it could never be shared, renamed or
+ *  re-keyed again: the server holds no key to hand to someone else. `losing`
+ *  says which grants the change would take manage away from. */
+async function requireAnotherManager(app: App, orgId: string, collectionId: string, losing: (a: Access) => boolean): Promise<void> {
+  const managing = ((await app.store.query(orgPk(orgId), accessPrefix(collectionId))) as Access[]).filter((a) => a.permission === 'manage' && !a.until)
+  if (managing.some(losing) && !managing.some((a) => !losing(a))) {
+    throw conflict('Nobody else could manage this collection after that. Give someone else the Manager permission first.')
+  }
+}
+
+/** The most a person's groups give them in a collection, or null. */
+async function bestGroupFor(app: App, orgId: string, collectionId: string, userId: string): Promise<GroupAccess | null> {
+  const given = (await app.store.query(orgPk(orgId), groupAccessSk(collectionId, ''))) as GroupAccess[]
+  if (!given.length) return null
+  const mine = new Set(((await app.store.query(orgPk(orgId), GROUP_PREFIX)) as Group[]).filter((g) => g.members.includes(userId)).map((g) => g.id))
+  return given.filter((x) => mine.has(x.groupId))
+    .sort((a, b) => RANK[b.permission] - RANK[a.permission] || Number(a.hidePasswords) - Number(b.hidePasswords) || a.groupId.localeCompare(b.groupId))[0] ?? null
+}
+const fromGroup = (x: GroupAccess) => ({ viaGroup: x.groupId, permission: x.permission, hidePasswords: x.hidePasswords, ...(x.set ? { set: x.set } : {}) })
+
+/** Brings a grant that came through a group in line with the person's groups
+ *  now: what the most generous one gives, or nothing. Returns true when their
+ *  access ended, so the key is due for rotation. Direct grants are left alone. */
+async function settleGroupAccess(app: App, orgId: string, collectionId: string, userId: string): Promise<boolean> {
+  const a = (await app.store.get(orgPk(orgId), accessSk(collectionId, userId))) as Access | null
+  if (!a?.viaGroup) return false
+  const best = await bestGroupFor(app, orgId, collectionId, userId)
+  if (!best) { await app.store.delete(a.pk, a.sk); return true }
+  const { set: _s, ...rest } = a
+  await app.store.put({ ...rest, ...fromGroup(best) })
+  return false
 }
 
 /** Replaces a collection's key in one step: every current grant gets the new
@@ -958,13 +1064,15 @@ async function requireGroup(app: App, orgId: string, groupId: string): Promise<G
   return g
 }
 
-async function revokeVia(app: App, orgId: string, groupId: string, collectionId?: string, userId?: string): Promise<string[]> {
+/** After a group changed: every grant that came through it is brought in line
+ *  with what each person's groups give now. Someone another group still lets in
+ *  keeps the collection. Returns the collections that lost somebody. */
+async function settleVia(app: App, orgId: string, groupId: string, collectionId?: string, userId?: string): Promise<string[]> {
   const rotate = new Set<string>()
-  const rows = (await app.store.query(orgPk(orgId), collectionId ? accessPrefix(collectionId) : 'ACCESS#')) as Access[]
+  const rows = (await app.store.query(orgPk(orgId), collectionId ? accessPrefix(collectionId) : ACCESS_PREFIX)) as Access[]
   for (const a of rows) {
     if (a.viaGroup !== groupId || (userId && a.userId !== userId)) continue
-    await app.store.delete(a.pk, a.sk)
-    rotate.add(a.collectionId)
+    if (await settleGroupAccess(app, orgId, a.collectionId, a.userId)) rotate.add(a.collectionId)
   }
   for (const cid of rotate) {
     const c = (await app.store.get(orgPk(orgId), collectionSk(cid))) as Collection | null
@@ -973,13 +1081,22 @@ async function revokeVia(app: App, orgId: string, groupId: string, collectionId?
   return [...rotate]
 }
 
+/** Before a group loses people, a collection or itself: no collection may be
+ *  left with nobody to manage it. */
+async function requireManagersWithout(app: App, orgId: string, groupId: string, collectionId?: string, userId?: string): Promise<void> {
+  const losing = (a: Access) => a.viaGroup === groupId && (!userId || a.userId === userId)
+  const colls = new Set((await accessRows(app, orgId)).filter((a) => losing(a) && (!collectionId || a.collectionId === collectionId)).map((a) => a.collectionId))
+  for (const cid of colls) await requireAnotherManager(app, orgId, cid, losing)
+}
+
 export async function groups(app: App, userId: string, orgId: string): Promise<LambdaResponse> {
   const me = await requireMember(app, orgId, userId, { confirmed: true })
   // A guest does not see the organization's groups (2d).
   if (me.role === 'guest') return json(200, { groups: [] })
   const rows = await app.store.query(orgPk(orgId))
   const gs = rows.filter((r) => r.sk.startsWith(GROUP_PREFIX)) as Group[]
-  const ga = rows.filter((r) => r.sk.startsWith(GROUP_ACCESS_PREFIX)) as GroupAccess[]
+  const here = new Set(rows.filter((r) => r.sk.startsWith(COLLECTION_PREFIX)).map((r) => r['id']))
+  const ga = (rows.filter((r) => r.sk.startsWith(GROUP_ACCESS_PREFIX)) as GroupAccess[]).filter((x) => here.has(x.collectionId))
   return json(200, { groups: gs.map((g) => ({
     id: g.id, nameBlob: g.nameBlob, members: g.members,
     collections: ga.filter((x) => x.groupId === g.id).map((x) => ({ collectionId: x.collectionId, permission: x.permission, hidePasswords: x.hidePasswords, ...(x.set ? { set: x.set } : {}) })),
@@ -992,15 +1109,18 @@ export async function createGroup(app: App, userId: string, event: LambdaEvent, 
   const groupId = id(b['id'], 'id')
   const g: Group = { pk: orgPk(orgId), sk: groupSk(groupId), id: groupId, nameBlob: requireSealed(b['nameBlob'], 'nameBlob', 4096), members: [] }
   try { await app.store.put(g, { mustNotExist: true }) } catch (err) { if (err instanceof AlreadyExists) throw conflict('That group exists.'); throw err }
+  await orgEvent(app, orgId, userId, 'group.create', { target: groupId })
   return json(201, { id: groupId })
 }
 
 export async function deleteGroup(app: App, userId: string, orgId: string, groupId: string): Promise<LambdaResponse> {
   await requireMember(app, orgId, userId, { admin: true })
   await requireGroup(app, orgId, groupId)
-  const rotate = await revokeVia(app, orgId, groupId)
+  await requireManagersWithout(app, orgId, groupId)
   for (const r of await app.store.query(orgPk(orgId), GROUP_ACCESS_PREFIX)) if (r['groupId'] === groupId) await app.store.delete(r.pk, r.sk)
   await app.store.delete(orgPk(orgId), groupSk(groupId))
+  const rotate = await settleVia(app, orgId, groupId)
+  await orgEvent(app, orgId, userId, 'group.delete', { target: groupId })
   return json(200, { ok: true, rotationNeeded: rotate })
 }
 
@@ -1009,7 +1129,12 @@ export async function addGroupMember(app: App, userId: string, orgId: string, gr
   const g = await requireGroup(app, orgId, groupId)
   const t = await member(app, orgId, target)
   if (!t || t.status !== 'confirmed') throw new HttpError(409, 'conflict', 'Only confirmed members can join a group.')
-  if (!g.members.includes(target)) await app.store.put({ ...g, members: [...g.members, target] })
+  if (!g.members.includes(target)) {
+    await app.store.put({ ...g, members: [...g.members, target] })
+    // Already in through another group: this one may give them more.
+    for (const a of (await accessRows(app, orgId)).filter((x) => x.userId === target && x.viaGroup)) await settleGroupAccess(app, orgId, a.collectionId, target)
+    await orgEvent(app, orgId, userId, 'group.add', { target, groupId })
+  }
   if (t.pendingGroups?.includes(groupId)) await app.store.put({ ...t, pendingGroups: t.pendingGroups.filter((x) => x !== groupId) })
   // The client now seals the group's collections to them (grantAccess with viaGroup).
   const pendingCollections = ((await app.store.query(orgPk(orgId), GROUP_ACCESS_PREFIX)) as GroupAccess[]).filter((x) => x.groupId === groupId)
@@ -1019,8 +1144,12 @@ export async function addGroupMember(app: App, userId: string, orgId: string, gr
 export async function removeGroupMember(app: App, userId: string, orgId: string, groupId: string, target: string): Promise<LambdaResponse> {
   await requireMember(app, orgId, userId, { admin: true })
   const g = await requireGroup(app, orgId, groupId)
+  if (!g.members.includes(target)) throw notFound()
+  await requireManagersWithout(app, orgId, groupId, undefined, target)
   await app.store.put({ ...g, members: g.members.filter((m) => m !== target) })
-  return json(200, { ok: true, rotationNeeded: await revokeVia(app, orgId, groupId, undefined, target) })
+  const rotate = await settleVia(app, orgId, groupId, undefined, target)
+  await orgEvent(app, orgId, userId, 'group.remove', { target, groupId })
+  return json(200, { ok: true, rotationNeeded: rotate })
 }
 
 /** Grants a collection to a group: one sealed key per member who does not
@@ -1041,18 +1170,25 @@ export async function grantGroup(app: App, userId: string, event: LambdaEvent, o
   const sigs = new Map(sealed.map((x) => [String(x['userId']), signed(x['signature'], userId)]))
   const missing = need.filter((m) => !given.has(m))
   if (missing.length) throw new HttpError(409, 'conflict', 'The group\'s members changed; reload and try again.')
+  const before = await app.store.get(orgPk(orgId), groupAccessSk(collectionId, groupId))
+  if (before && permission !== 'manage') await requireManagersWithout(app, orgId, groupId, collectionId)
   await app.store.put({ pk: orgPk(orgId), sk: groupAccessSk(collectionId, groupId), collectionId, groupId, permission, hidePasswords, ...setField })
   for (const m of need) {
     await app.store.put({ pk: orgPk(orgId), sk: accessSk(collectionId, m), collectionId, userId: m, keyBlob: given.get(m)!, keyVersion: c.keyVersion, permission, hidePasswords, viaGroup: groupId, ...setField, ...sigs.get(m) } as Access)
   }
-  await orgEvent(app, orgId, userId, 'access.grant-group', { collectionId, target: groupId })
+  // People already in through a group follow what it gives now.
+  for (const m of g.members) if (!need.includes(m)) await settleGroupAccess(app, orgId, collectionId, m)
+  await orgEvent(app, orgId, userId, before ? 'access.change-group' : 'access.grant-group', { collectionId, target: groupId })
   return json(200, { ok: true, granted: need.length })
 }
 
 export async function revokeGroup(app: App, userId: string, orgId: string, collectionId: string, groupId: string): Promise<LambdaResponse> {
   await requireAccess(app, orgId, collectionId, userId, 'manage')
+  await requireManagersWithout(app, orgId, groupId, collectionId)
   await app.store.delete(orgPk(orgId), groupAccessSk(collectionId, groupId))
-  return json(200, { ok: true, rotationNeeded: await revokeVia(app, orgId, groupId, collectionId) })
+  const rotate = await settleVia(app, orgId, groupId, collectionId)
+  await orgEvent(app, orgId, userId, 'access.revoke-group', { collectionId, target: groupId })
+  return json(200, { ok: true, rotationNeeded: rotate })
 }
 
 // ── Items ─────────────────────────────────────────────────────────────────
@@ -1072,6 +1208,7 @@ export async function putItem(app: App, userId: string, event: LambdaEvent, orgI
   // still holds a rotated-away key cannot add anything readable to it.
   if (b['keyVersion'] !== c.keyVersion) throw new HttpError(409, 'conflict', 'The collection key changed; reload and try again.')
   const existing = await app.store.get(collectionItemsPk(orgId, collectionId), itemSk(itemId))
+  requireUnchanged(b['base'], existing)
   const at = now(app)
   await app.store.put({ pk: collectionItemsPk(orgId, collectionId), sk: itemSk(itemId), id: itemId, blob, keyVersion: c.keyVersion, createdAt: existing?.['createdAt'] ?? at, updatedAt: at, updatedBy: userId, ...(existing?.['sensitive'] ? { sensitive: true } : {}) })
   // A changed password clears the "someone who left could have seen it" mark.
@@ -1246,6 +1383,12 @@ export async function putPermissionSet(app: App, userId: string, event: LambdaEv
   const existing = await customSets(app, orgId)
   if (!existing.some((x) => x.id === setId) && existing.length >= MAX_SETS) throw badRequest(`At most ${MAX_SETS} permission sets.`)
   if ([...BUILTIN_SETS, ...existing].some((x) => x.id !== setId && x.name.toLowerCase() === name.toLowerCase())) throw conflict('A permission set with that name exists.')
+  // Making a set that managers hold into less: each collection keeps one.
+  if (b['level'] !== 'manage' && existing.find((x) => x.id === setId)?.level === 'manage') {
+    for (const cid of new Set((await accessRows(app, orgId)).filter((a) => a.set === setId).map((a) => a.collectionId))) {
+      await requireAnotherManager(app, orgId, cid, (a) => a.set === setId)
+    }
+  }
   const set = { id: setId, name, level: b['level'] as Permission, reveal: b['reveal'] === true, fill: b['fill'] !== false, export: b['export'] === true }
   await app.store.put({ pk: orgPk(orgId), sk: psetSk(setId), ...set })
   // Grants already given with this set follow it: level and hide-passwords.

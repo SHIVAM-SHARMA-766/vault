@@ -1705,6 +1705,13 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 .entity-people { list-style: none; margin: 0 0 6px; padding: 0; }
 .entity-people li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .entity-people li:last-child { border-bottom: 0; }
+.entity-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex: none; }
+.org-leave { margin: 14px 0 0; }
+/* Said at the foot of the editor, where the buttons are: full width, above them. */
+.editor-foot { flex-wrap: wrap; }
+.editor-notice { flex: 1 1 100%; margin: 0 0 6px; }
+.editor-notice p { margin: 0 0 8px; color: var(--text); }
+.editor-notice .btn { margin: 0 8px 0 0; }
 .entity-add { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .entity-add .field { margin: 0; flex: 1 1 200px; }
 .entity-form { max-width: 620px; }
@@ -1719,6 +1726,13 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 .inline-confirm-actions { display: inline-flex; gap: 6px; flex: none; }
 /* In a table cell the question still wraps (cells keep their text on one line). */
 .inline-confirm, .inline-confirm-text { white-space: normal; }
+.inline-confirm-plain { border-color: var(--line-strong); background: var(--surface-2); }
+/* A question asked in a person's row takes a line of its own inside the card. */
+.device-row:has(.inline-confirm) { flex-wrap: wrap; }
+.device-row:has(.inline-confirm) .device-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.device-row .inline-confirm { flex: 1 1 100%; }
+/* The other buttons come back with the answer. */
+.device-row:has(.inline-confirm) .device-actions > :not(:has(.inline-confirm)):not(.inline-confirm) { display: none; }
 td .inline-confirm { min-width: 300px; }
 
 /* Server organizations (review S1): names first, counts in words, flags as pills. */

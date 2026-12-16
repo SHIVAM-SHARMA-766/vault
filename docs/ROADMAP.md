@@ -570,6 +570,23 @@ project can do now. One item at a time, each finished in detail before the next.
   "…", searching on a phone shows the results when an item is open, and an item's warning sits
   beside its icon. Names sort as people count: *Server 2* before *Server 10*.
 
+**Sixth pass** (who may do what, checked against the server's own rules, and saves that meet a newer version)
+- [x] G1 What a group may do in a collection can be changed, and the change reaches the people in it. A
+  person's permission changes in place too, without removing them first.
+- [x] G2 Someone in two groups gets the most either gives, and losing one keeps what the other gives. A
+  group never lowers access given directly. People added by an admin without the key get it later.
+- [x] G3 A collection always keeps someone who can manage it, and a manager cannot take the owner out.
+  Removing its only manager says so first.
+- [x] G4 The owner makes a member an admin and back; a member can leave. Access signed by a former admin
+  is signed again instead of showing *Key not trusted*.
+- [x] G5 An item changed or deleted on another device, or by someone else, is never silently overwritten:
+  the editor says what changed and asks. A star or a move from an old copy is refused, not forced. The browser
+  extension reads the item again before it updates a password.
+- [x] G6 Leaving an editor with unsaved changes asks first, also for Back and closing the tab.
+- [x] G7 Activity records role changes, groups, renamed collections and withdrawn invitations.
+- [x] G8 Requests and group access go with the person or collection; someone already here is not invited
+  again; people and groups that cannot be loaded are not shown as none.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

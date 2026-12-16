@@ -52,8 +52,14 @@ export function href(route: Route): string {
 
 const EVENT = 'vault:navigate'
 
+/** Set while something typed is not saved yet: asked before this page is left.
+ *  It is given the way out, to take if the person says so. */
+let guard: ((go: () => void) => void) | null = null
+export function setLeaveGuard(g: typeof guard): void { guard = g }
+
 export function navigate(to: string, { replace = false } = {}): void {
   if (to === location.pathname) return
+  if (guard && !replace) { guard(() => { guard = null; navigate(to) }); return }
   if (replace) history.replaceState(null, '', to)
   else history.pushState(null, '', to)
   window.dispatchEvent(new Event(EVENT))
@@ -62,11 +68,19 @@ export function navigate(to: string, { replace = false } = {}): void {
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parse(location.pathname))
   useEffect(() => {
-    const update = () => setRoute(parse(location.pathname))
-    window.addEventListener('popstate', update)
+    let here = location.pathname
+    const update = () => { here = location.pathname; setRoute(parse(here)) }
+    // The browser's Back has already changed the address: put it back, and ask.
+    const popped = () => {
+      const to = location.pathname
+      if (!guard || to === here) { update(); return }
+      history.pushState(null, '', here)
+      guard(() => { guard = null; navigate(to) })
+    }
+    window.addEventListener('popstate', popped)
     window.addEventListener(EVENT, update)
     return () => {
-      window.removeEventListener('popstate', update)
+      window.removeEventListener('popstate', popped)
       window.removeEventListener(EVENT, update)
     }
   }, [])

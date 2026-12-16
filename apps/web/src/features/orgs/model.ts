@@ -13,7 +13,7 @@ import {
   sealCollectionMeta, sealOrgKey, sealOrgMeta, sealSharedItem, unwrapIdentityPrivateKey, wipe, openGroupMeta, sealGroupMeta,
 } from '@vault/crypto'
 
-import { type OrgInvitation, type OrgMember, type OrgPolicies, type OrgRole, type SharePermission, api } from '../../lib/api.js'
+import { ApiError, type OrgInvitation, type OrgMember, type OrgPolicies, type OrgRole, type SharePermission, api } from '../../lib/api.js'
 import { checkGrant, fingerprintOf, loadTrust, saveTrust, trustedSigners } from './trust.js'
 import * as session from '../../lib/session.js'
 import { features } from '../../lib/instance.js'
@@ -248,6 +248,9 @@ export function useTeams(vaultKey: Uint8Array) {
           await api.orgs.endorse(token, orgId, m.userId, await signBytes(me.signingPrivateKey!, bytes))
         }
       }
+      // Only the owner's and admins' signatures count for members.
+      if (role !== 'owner' && role !== 'admin') return
+      const { groups } = await api.orgs.groups(token, orgId)
       for (const c of colls) {
         if (!c.key || c.permission !== 'manage') continue
         const { access } = await api.orgs.access(token, orgId, c.id)
@@ -256,7 +259,18 @@ export function useTeams(vaultKey: Uint8Array) {
           const m = members.find((x) => x.userId === a.userId)
           if (!m || m.status !== 'confirmed') continue
           const keyBlob = await sealCollectionKey(fromBase64Url(m.publicKey), c.key, c.id, c.keyVersion)
-          await api.orgs.grant(token, orgId, c.id, m.userId, { set: a.set ?? legacySet(a.permission, a.hidePasswords), keyBlob, ...(a.viaGroup ? { viaGroup: a.viaGroup } : {}), ...(await signFor(orgId, c.id, c.keyVersion, m.publicKey, m.signingPublicKey, keyBlob)) })
+          await api.orgs.grant(token, orgId, c.id, m.userId, { set: a.set ?? legacySet(a.permission, a.hidePasswords), keyBlob, keyVersion: c.keyVersion, ...(a.viaGroup ? { viaGroup: a.viaGroup } : {}), ...(await signFor(orgId, c.id, c.keyVersion, m.publicKey, m.signingPublicKey, keyBlob)) })
+        }
+        // Someone added to a group by an admin who could not open this
+        // collection is still waiting for its key.
+        for (const g of groups) {
+          const gives = g.collections.find((x) => x.collectionId === c.id)
+          if (!gives) continue
+          for (const u of g.members) {
+            const m = members.find((x) => x.userId === u)
+            if (!m || m.status !== 'confirmed' || m.ended || access.some((a) => a.userId === u)) continue
+            await grant(c.id, u, m.publicKey, gives.set ?? legacySet(gives.permission, gives.hidePasswords), g.id, undefined, c)
+          }
         }
       }
     } catch { /* tried again at the next load */ }
@@ -397,15 +411,43 @@ export function useTeams(vaultKey: Uint8Array) {
   }
 
   /** Gives a member a collection, with a permission set (decisions/0032, 2b). */
-  async function grant(collectionId: string, userId: string, publicKey: string, set: string, viaGroup?: string, hours?: number) {
-    const c = coll(collectionId)
+  async function grant(collectionId: string, userId: string, publicKey: string, set: string, viaGroup?: string, hours?: number, opened?: CollectionView) {
+    const c = opened?.key ? { ...opened, key: opened.key } : coll(collectionId)
     const token = await session.token()
     const m = (await api.orgs.members(token, c.orgId)).members.find((x) => x.userId === userId)
     const keyBlob = await sealCollectionKey(fromBase64Url(publicKey), c.key, c.id, c.keyVersion)
     await api.orgs.grant(token, c.orgId, c.id, userId, {
-      set, keyBlob, ...(viaGroup ? { viaGroup } : {}), ...(hours ? { hours } : {}),
+      set, keyBlob, keyVersion: c.keyVersion, ...(viaGroup ? { viaGroup } : {}), ...(hours ? { hours } : {}),
       ...(await signFor(c.orgId, c.id, c.keyVersion, publicKey, m?.signingPublicKey, keyBlob)),
     })
+  }
+
+  /** Changes what a person may do, keeping the key they already have. */
+  async function changeGrant(collectionId: string, userId: string, set: string) {
+    const c = coll(collectionId)
+    await api.orgs.grant(await session.token(), c.orgId, c.id, userId, { set })
+  }
+
+  /** Ends a person's access. The collection is re-keyed when they really lost
+   *  it: someone a group still lets in keeps what the group gives. */
+  async function revoke(collectionId: string, userId: string): Promise<{ viaGroup?: string }> {
+    const c = coll(collectionId)
+    return api.orgs.revoke(await session.token(), c.orgId, c.id, userId)
+  }
+
+  /** Makes a member an admin, or an admin a member (owner only). The next load
+   *  endorses a new admin's key, so what they share is trusted. */
+  async function setRole(orgId: string, userId: string, role: 'admin' | 'member') {
+    await api.orgs.setRole(await session.token(), orgId, userId, role)
+    await load()
+  }
+
+  /** Leaves an organization. */
+  async function leave(orgId: string) {
+    const me = session.get()?.userId
+    if (!me) throw new Error('Unlock the vault first.')
+    await api.orgs.removeMember(await session.token(), orgId, me)
+    await load()
   }
 
   async function renameCollection(collectionId: string, name: string) {
@@ -512,7 +554,7 @@ export function useTeams(vaultKey: Uint8Array) {
     await load()
   }
 
-  async function saveShared(collectionId: string, content: EntryContent, id?: string): Promise<string> {
+  async function saveShared(collectionId: string, content: EntryContent, id?: string, base?: string): Promise<string> {
     const c = coll(collectionId)
     const itemId = id ?? crypto.randomUUID()
     const { folderId: _f, exposed: _x, sensitive: _s, ...rest } = content as EntryContent & { exposed?: unknown; sensitive?: unknown }
@@ -521,7 +563,9 @@ export function useTeams(vaultKey: Uint8Array) {
     // A new password clears the "someone who left could have seen it" mark (B9).
     const previous = id ? shared.find((e) => e.id === id) : undefined
     const passwordChanged = !!previous && (previous.password ?? '') !== (content.password ?? '') && !!content.password
-    await api.orgs.putItem(await session.token(), c.orgId, c.id, itemId, blob, c.keyVersion, passwordChanged)
+    await api.orgs.putItem(await session.token(), c.orgId, c.id, itemId, blob, c.keyVersion, passwordChanged, base ?? previous?.updatedAt)
+      // Changed by someone else, or the collection was re-keyed: read it again.
+      .catch(async (err) => { if (err instanceof ApiError && err.status === 409) await load(); throw err })
     await load()
     return itemId
   }
@@ -532,7 +576,7 @@ export function useTeams(vaultKey: Uint8Array) {
     await load()
   }
 
-  return { loaded, orgs, collections, shared, invitations, identity, error, load, shareWithPerson, grantDirect, createOrg, makeRecoveryKey, recoverWithKey, createCollection, confirm, grant, rotate, saveShared, deleteShared, createGroup, groupName, grantGroup, addToGroup, renameCollection, deleteCollection, deleteGroup, revokeGroup }
+  return { loaded, orgs, collections, shared, invitations, identity, error, load, shareWithPerson, grantDirect, createOrg, makeRecoveryKey, recoverWithKey, createCollection, confirm, grant, rotate, saveShared, deleteShared, createGroup, groupName, grantGroup, addToGroup, renameCollection, deleteCollection, deleteGroup, revokeGroup, changeGrant, revoke, setRole, leave }
 }
 
 export type Teams = ReturnType<typeof useTeams>
