@@ -202,6 +202,14 @@ export async function rememberEmail(app: App, userId: string, email: string): Pr
   } catch { /* the address is kept next time */ }
 }
 
+/** An account's address, from its registry entry; null when not kept yet. */
+export async function addressOf(app: App, userId: string): Promise<string | null> {
+  try {
+    const sealed = (await getRegistry(app, userId))?.emailSealed
+    return sealed ? openEmail(app.config.pepper, sealed) : null
+  } catch { return null }
+}
+
 export async function getRegistry(app: App, userId: string): Promise<RegistryEntry | null> {
   return (await app.store.get(SYSTEM_PK, registrySk(userId))) as RegistryEntry | null
 }

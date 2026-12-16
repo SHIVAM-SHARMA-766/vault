@@ -21,10 +21,10 @@ import { PROFILE_SK, userPk } from '../keys.js'
 import { assertNetwork } from '../networks.js'
 import { AUTH_LIMIT, enforce } from '../ratelimit.js'
 import { AlreadyExists } from '../store.js'
-import { assertEnabled, getSettings, touchLogin } from '../system.js'
+import { addressOf, assertEnabled, getSettings, touchLogin } from '../system.js'
 import { requireSealed } from '../validate.js'
 import { recordActivity } from './activity.js'
-import { type Profile, issueSession, profileWithPassword } from './auth.js'
+import { type Profile, issueSession, profileWithPassword, sendSignInNotice } from './auth.js'
 import { ssoGate, useTicket } from './sso.js'
 import type { WebauthnCredential } from './webauthn.js'
 
@@ -190,6 +190,11 @@ export async function login(app: App, event: LambdaEvent): Promise<LambdaRespons
   })
   await touchLogin(app, profile.userId, profile)
   await recordActivity(app, profile.userId, 'passkey-login', event)
+  // The sign-in email, for those who turned it on, covers this way in too.
+  if (app.config.mail.signInNotices && profile['signInAlerts'] === true) {
+    const email = await addressOf(app, profile.userId)
+    if (email) sendSignInNotice(app, email, event, false)
+  }
   return json(200, {
     credentialId: key.id,
     wrappedVaultKey: key.wrappedVaultKey,

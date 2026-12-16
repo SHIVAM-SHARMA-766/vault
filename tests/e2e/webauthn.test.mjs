@@ -27,9 +27,10 @@ test('add a security key, sign in with it, then remove it', async () => {
     await page.fill('#key-pw', PASSWORD)
     await page.fill('#key-name', 'YubiKey 5')
     await page.locator('form:has(#key-name)').getByRole('button', { name: 'Continue' }).click()
-    await page.waitForSelector('text=Save these recovery codes')
+    await page.waitForSelector('text=Save these now')
     assert.equal(await page.locator('#s-keys ~ * .codes li, section[aria-labelledby=s-keys] .codes li').count(), 10)
-    await page.getByRole('button', { name: 'I have saved them' }).click()
+    await page.getByLabel('I have saved these recovery codes somewhere safe.').check()
+    await page.getByRole('button', { name: 'Done' }).click()
     await page.waitForSelector('section[aria-labelledby=s-keys] .device-row:has-text("YubiKey 5")')
 
     // Sign in again: the key is asked for, and answers.

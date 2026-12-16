@@ -81,6 +81,7 @@ export async function register(app: App, userId: string, event: LambdaEvent): Pr
   if (!result.verified || !result.registrationInfo) throw badRequest('The key could not be verified.')
   const c = result.registrationInfo.credential
   const keys = profile.webauthn ?? []
+  if (keys.length >= MAX_KEYS) throw new HttpError(409, 'conflict', `At most ${MAX_KEYS} keys. Remove one first.`)
   if (keys.some((k) => k.id === c.id)) throw new HttpError(409, 'conflict', 'That key is already added.')
   const first = !hasSecondFactor(profile)
   const codes = first ? newRecoveryCodes() : null

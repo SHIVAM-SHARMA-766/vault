@@ -14,7 +14,7 @@ import { newKdfCost } from '../../lib/kdf.js'
 
 import { ApiError, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
-import { href, navigate } from '../../lib/router.js'
+import { href, navigate, useStay } from '../../lib/router.js'
 import { IconAlert, IconArrowLeft, IconCheck, IconDownload, IconKey, IconLock, IconShield, IconSliders, IconUser, IconUsers } from '../../ui/icons.js'
 import { LoadFailed, Check, CopyButton, PasswordInput, StrengthMeter, useToast } from '../../ui/kit.js'
 import { SectionChips } from '../../ui/SectionChips.js'
@@ -33,6 +33,7 @@ import { PasskeyUnlock, type UnlockPasskey } from './PasskeyUnlock.js'
 import { SecurityKeys } from './SecurityKeys.js'
 import { Travel } from './Travel.js'
 import { Preferences } from './Preferences.js'
+import { RecoveryCodes } from './RecoveryCodes.js'
 import { TwoFactor, type TwoFactorStatus } from './TwoFactor.js'
 import { day } from '../../lib/format.js'
 import { t } from '../../lib/i18n.js'
@@ -50,7 +51,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id']
 
 export function Settings({ state, tab: requested, page = null }: { state: session.Unlocked; tab: string | null; page?: 'new' | null }) {
-  const [me, setMe] = useState<{ createdAt: string; fingerprint: string | null; twoFactor: TwoFactorStatus; passkeys: UnlockPasskey[]; account: { set: boolean; setAt?: string }; policy: { minPasswordScore: number }; policyGap: string | null } | null>(null)
+  const [me, setMe] = useState<{ createdAt: string; fingerprint: string | null; twoFactor: TwoFactorStatus; passkeys: UnlockPasskey[]; account: { set: boolean; setAt?: string }; policy: { minPasswordScore: number; requireTwoFactor: boolean }; policyGap: string | null } | null>(null)
   const [meError, setMeError] = useState('')
   const [version, setVersion] = useState(0)
   // Emergency access needs a second account (decisions/0030).
@@ -109,7 +110,7 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
 
           {tab === 'account' ? <>
             <ProfileCard state={state} me={me} />
-            <ChangePassword state={state} minScore={me?.policy.minPasswordScore ?? 0} />
+            <ChangePassword state={state} minScore={me?.policy.minPasswordScore ?? 0} passkeys={me?.passkeys.length ?? 0} />
             <RotateRecovery state={state} />
             <SecretKey state={state} />
             <section className="settings-card" aria-labelledby="s-identity">
@@ -123,15 +124,16 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
                 {me?.fingerprint ? <CopyButton value={me.fingerprint} label="Fingerprint" /> : null}
               </div>
             </section>
-            <DeleteAccount state={state} twoFactor={me?.twoFactor.enabled ?? false} />
+            <DeleteAccount state={state} status={me?.twoFactor ?? null} />
           </> : null}
 
           {tab === 'security' ? <>
             <AccountPassword state={state} status={me?.account ?? null} reload={() => setVersion((v) => v + 1)} />
             <KdfUpgrade state={state} />
             <PasskeyUnlock state={state} passkeys={me?.passkeys ?? null} reload={() => setVersion((v) => v + 1)} />
-            <TwoFactor state={state} status={me?.twoFactor ?? null} reload={() => setVersion((v) => v + 1)} />
-            <SecurityKeys state={state} status={me?.twoFactor ?? null} reload={() => setVersion((v) => v + 1)} />
+            <TwoFactor state={state} status={me?.twoFactor ?? null} required={me?.policy.requireTwoFactor ?? false} reload={() => setVersion((v) => v + 1)} />
+            <SecurityKeys state={state} status={me?.twoFactor ?? null} required={me?.policy.requireTwoFactor ?? false} reload={() => setVersion((v) => v + 1)} />
+            <RecoveryCodes state={state} status={me?.twoFactor ?? null} reload={() => setVersion((v) => v + 1)} />
             <Devices />
             <Travel state={state} />
             <ShareLinks vaultKey={state.vaultKey} />
@@ -148,7 +150,7 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
   )
 }
 
-function ChangePassword({ state, minScore }: { state: session.Unlocked; minScore: number }) {
+function ChangePassword({ state, minScore, passkeys }: { state: session.Unlocked; minScore: number; passkeys: number }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [current, setCurrent] = useState('')
@@ -208,7 +210,8 @@ function ChangePassword({ state, minScore }: { state: session.Unlocked; minScore
   return (
     <form className="settings-card" onSubmit={submit} aria-labelledby="s-password">
       <div className="settings-card-head"><IconLock size={18} /><h2 id="s-password">Master password</h2></div>
-      <p className="muted small">Changing it signs out every other device. Your entries are not re-encrypted, so it takes a moment, not minutes.</p>
+      <p className="muted small">Changing it signs out every other device. Your entries are not re-encrypted, so it takes a moment, not minutes. Choose something different from your account password.</p>
+      {passkeys ? <p className="hint">{passkeys === 1 ? 'Your passkey still unlocks' : `Your ${passkeys} passkeys still unlock`} the vault after this. If someone may have had one, remove it under Security.</p> : null}
       <div className="field">
         <label htmlFor="cp-current">Current master password</label>
         <PasswordInput id="cp-current" autoComplete="current-password" required value={current} onChange={setCurrent} />
@@ -242,6 +245,8 @@ function RotateRecovery({ state }: { state: session.Unlocked }) {
   const [error, setError] = useState('')
   const [issued, setIssued] = useState('')
   const [saved, setSaved] = useState(false)
+  const toast = useToast()
+  useStay(issued !== '', () => toast('Save your new recovery key first, then choose Done.', 'error'))
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()

@@ -330,14 +330,26 @@ used, presenting it again replaces its successor instead, because an answer can 
 Only one of two holders then has a token that works, and the other's next use ends every sign-in, so
 a theft is noticed a little later, not missed. The account password can be reset
 by email, which therefore protects the account step only; the vault still needs the master
-password, which nobody can reset.
+password, which nobody can reset. A new account password, however it was set, ends every reset link
+sent before it.
+
+**A stolen vault session** (an access token) does not allow guessing either password through
+Settings: every route that asks for one again shares a limit of 20 tries per account in 15 minutes.
+Each change to who can get in (passwords, recovery key, secret key, second factors, passkeys) is
+emailed to the owner, so one made by someone else does not pass unseen.
+
+A passkey that unlocks the vault holds its own wrapped copy of the vault key. It is not ended by a
+new master password or a reset with the recovery key; the app says so where the password is changed.
+
+An address that has an account but no vault yet cannot be registered by anyone who does not hold
+that account. The one exception is single sign-on, where the provider vouches for the address.
 
 ### A21a2 — Email addresses are kept (decisions/0037)
 
 Since [0037](../decisions/0037-account-first.md) the email address is the username. It is shown to
 the person and to staff, and it is used to send sign-up codes, approvals and reset links. It is
 kept on the account, sealed with AES-256-GCM under a key derived from SERVER_PEPPER, which lives
-outside the database. A database dump alone does not reveal addresses; the dump plus the pepper
+outside the database. It is opened to show it to staff and to write to its owner. A database dump alone does not reveal addresses; the dump plus the pepper
 does. Before 0037 only a keyed digest was stored. Vault contents are untouched by this: they
 remain readable only with each person's master password.
 

@@ -378,7 +378,7 @@ export function ResetAccountPassword({ email, code, onDone }: { email: string; c
     try {
       // The check that it is not the master password needs its settings.
       const { kdf } = await api.prelogin(email)
-      await api.account.reset(email, code, await accountPasswordPayload(pw, kdf))
+      await api.account.reset(email, code, await accountPasswordPayload(email, pw, kdf))
       forgetAccount()
       setDone(true)
     } catch (err) { setError(rateLimited(err) ?? (err instanceof Error ? err.message : 'Could not reset it.')) } finally { setBusy(false) }
@@ -394,6 +394,7 @@ export function ResetAccountPassword({ email, code, onDone }: { email: string; c
   }
   return (
     <form onSubmit={(e) => void submit(e)}>
+      <button type="button" className="back-link" onClick={onDone}><IconArrowLeft size={16} />{t('Back to sign in')}</button>
       <h1 className="auth-title">{t('New account password')}</h1>
       <p className="auth-sub">For <strong>{email}</strong>. Different from your master password.</p>
       <div className="field"><label htmlFor="reset-account">{t('Account password')}</label><PasswordInput id="reset-account" autoComplete="new-password" required autoFocus value={pw} onChange={setPw} /></div>

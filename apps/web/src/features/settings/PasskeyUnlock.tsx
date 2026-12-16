@@ -26,8 +26,9 @@ export function PasskeyUnlock({ state, passkeys, reload }: { state: session.Unlo
   useEffect(() => { void passkeysOffered().then(setOffered) }, [])
   const reset = () => { setAdding(false); setRemoving(null); setPassword(''); setName(''); setError('') }
 
-  if (!offered) return null
+  // A browser that cannot use passkeys can still see them and remove a lost one.
   const list = passkeys ?? []
+  if (!offered && !list.length) return null
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -60,7 +61,7 @@ export function PasskeyUnlock({ state, passkeys, reload }: { state: session.Unlo
     <section className="settings-card" aria-labelledby="s-passkeys">
       <div className="settings-card-head"><IconFingerprint size={18} /><h2 id="s-passkeys">Unlock with a passkey</h2>
         {passkeys ? <span className={`pill ${list.length ? 'pill-ok' : ''}`}>{list.length ? `${list.length} added` : 'Off'}</span> : null}</div>
-      <p className="muted small">Sign in with Touch ID, Windows Hello, your phone or a security key instead of typing your master password. The passkey opens the vault in this browser; the server never sees what unlocks it. Your master password keeps working.</p>
+      <p className="muted small">Sign in with Touch ID, Windows Hello, your phone or a security key instead of typing your master password. The passkey opens the vault in this browser; the server never sees what unlocks it. Your master password keeps working, and a passkey keeps working after you change it: remove any you no longer trust.</p>
       {list.length ? (
         <ul className="device-list">
           {list.map((k) => (
@@ -96,7 +97,8 @@ export function PasskeyUnlock({ state, passkeys, reload }: { state: session.Unlo
       ) : (
         <>
           {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
-          <div className="settings-actions"><button className="btn btn-secondary" disabled={!passkeys} onClick={() => { setRemoving(null); setAdding(true) }}>Add a passkey to unlock</button></div>
+          {offered ? <div className="settings-actions"><button className="btn btn-secondary" disabled={!passkeys} onClick={() => { setRemoving(null); setAdding(true) }}>Add a passkey to unlock</button></div>
+            : <p className="hint">This browser cannot add a passkey.</p>}
         </>
       )}
     </section>

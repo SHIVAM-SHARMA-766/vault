@@ -4,16 +4,18 @@
 
 import { useState } from 'react'
 
-import { ApiError, type SecondFactor, type SecondFactorOffer, api } from '../../lib/api.js'
+import { ApiError, api } from '../../lib/api.js'
 import { when } from '../../lib/format.js'
 import * as session from '../../lib/session.js'
-import { createCredential, getAssertion, webauthnSupported } from '../../lib/webauthn.js'
+import { createCredential, webauthnSupported } from '../../lib/webauthn.js'
 import { IconAlert, IconKey } from '../../ui/icons.js'
-import { CopyButton, PasswordInput, useToast } from '../../ui/kit.js'
+import { PasswordInput, useToast } from '../../ui/kit.js'
 import { proveCurrent } from './prove.js'
-import type { TwoFactorStatus } from './TwoFactor.js'
+import { NewCodes } from './RecoveryCodes.js'
+import { secondFactorError, withSecondFactor } from './second.js'
+import { LastFactor, type TwoFactorStatus } from './TwoFactor.js'
 
-export function SecurityKeys({ state, status, reload }: { state: session.Unlocked; status: TwoFactorStatus | null; reload: () => void }) {
+export function SecurityKeys({ state, status, required = false, reload }: { state: session.Unlocked; status: TwoFactorStatus | null; required?: boolean; reload: () => void }) {
   const toast = useToast()
   const [step, setStep] = useState<{ kind: 'idle' } | { kind: 'add' } | { kind: 'remove'; id: string; name: string } | { kind: 'codes'; codes: string[] }>({ kind: 'idle' })
   const [password, setPassword] = useState('')
@@ -24,7 +26,9 @@ export function SecurityKeys({ state, status, reload }: { state: session.Unlocke
   const keys = status?.keys ?? []
   const reset = () => { setStep({ kind: 'idle' }); setPassword(''); setName(''); setCode(''); setError('') }
 
-  if (!webauthnSupported()) return null
+  // A browser that cannot use keys can still see them and remove a lost one.
+  const supported = webauthnSupported()
+  if (!supported && !keys.length) return null
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -49,22 +53,11 @@ export function SecurityKeys({ state, status, reload }: { state: session.Unlocke
     setBusy(true); setError('')
     try {
       const authKey = await proveCurrent(state, password)
-      const typed = code.replace(/\s/g, '')
-      let second: SecondFactor | undefined = typed ? (/^\d{6}$/.test(typed) ? { totpCode: typed } : { recoveryCode: code.trim() }) : undefined
-      try {
-        await api.twoFactor.removeKey(await session.token(), id, authKey, second)
-      } catch (err) {
-        // Without a typed code, prove a second factor with a key now.
-        const offer = err instanceof ApiError && err.code === 'two_factor_required' ? (err.details as SecondFactorOffer | undefined) : undefined
-        if (!offer?.webauthn || second) throw err
-        second = { webauthn: await getAssertion(offer.webauthn) }
-        await api.twoFactor.removeKey(await session.token(), id, authKey, second)
-      }
+      await withSecondFactor(code, async (second) => api.twoFactor.removeKey(await session.token(), id, authKey, second))
       toast('Key removed')
       reset(); reload()
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'invalid_credentials' ? 'The master password is wrong.'
-        : err instanceof ApiError ? err.message : err instanceof DOMException ? 'The key did not answer.' : 'Could not remove the key.')
+      setError(secondFactorError(err, 'Could not remove the key.'))
     } finally { setBusy(false) }
   }
 
@@ -79,14 +72,15 @@ export function SecurityKeys({ state, status, reload }: { state: session.Unlocke
             <li key={k.id} className="device-row">
               <div className="device-text"><span className="device-name">{k.name}</span>
                 <span className="muted small">added {when(k.createdAt)}{k.lastUsedAt ? ` · last used ${when(k.lastUsedAt)}` : ''}</span></div>
-              <div className="device-actions"><button className="btn btn-danger-ghost btn-sm" aria-label={`Remove ${k.name}`} onClick={() => setStep({ kind: 'remove', id: k.id, name: k.name })}>Remove</button></div>
+              <div className="device-actions"><button className="btn btn-danger-ghost btn-sm" aria-label={`Remove ${k.name}`} onClick={() => { reset(); setStep({ kind: 'remove', id: k.id, name: k.name }) }}>Remove</button></div>
             </li>
           ))}
         </ul>
       ) : null}
 
       {step.kind === 'idle' ? (
-        <div className="settings-actions"><button className="btn btn-secondary" disabled={!status} onClick={() => setStep({ kind: 'add' })}>Add a passkey or security key</button></div>
+        supported ? <div className="settings-actions"><button className="btn btn-secondary" disabled={!status} onClick={() => setStep({ kind: 'add' })}>Add a passkey or security key</button></div>
+          : <p className="hint">This browser cannot add a key. You can still remove one with a code.</p>
       ) : step.kind === 'add' ? (
         <form onSubmit={add}>
           <div className="grid-2">
@@ -102,6 +96,7 @@ export function SecurityKeys({ state, status, reload }: { state: session.Unlocke
       ) : step.kind === 'remove' ? (
         <form onSubmit={(e) => void remove(e, step.id)}>
           <p><strong>Remove {step.name}?</strong> Prove it is you: your master password, then a key, or a code from your authenticator app or a recovery code.</p>
+          {keys.length === 1 && !status?.totp ? <LastFactor required={required} /> : null}
           <div className="grid-2">
             <div className="field"><label htmlFor="rk-pw">Master password</label><PasswordInput id="rk-pw" autoComplete="current-password" required value={password} onChange={setPassword} /></div>
             <div className="field"><label htmlFor="rk-code">Code (optional: leave empty to use a key)</label><input id="rk-code" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} /></div>
@@ -113,11 +108,7 @@ export function SecurityKeys({ state, status, reload }: { state: session.Unlocke
           </div>
         </form>
       ) : (
-        <div>
-          <p className="alert alert-warn"><IconAlert size={16} /><span>Save these recovery codes somewhere safe. Each works once, if you lose your keys. They are shown only now.</span></p>
-          <ul className="codes">{step.codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
-          <div className="settings-actions"><CopyButton value={step.codes.join('\n')} label="Recovery codes" /><button className="btn btn-primary" onClick={reset}>I have saved them</button></div>
-        </div>
+        <NewCodes codes={step.codes} onDone={reset} />
       )}
     </section>
   )

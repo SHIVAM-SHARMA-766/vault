@@ -10,7 +10,10 @@ import { useState } from 'react'
 
 import { UnsealError, changePassword, deriveRecoveryProof, unlockWithRecoveryKey } from '@vault/crypto'
 
-import { ApiError, type SecondFactor, api } from '../../lib/api.js'
+import { belowMinimum } from '@vault/core'
+
+import { ApiError, type SecondFactor, type SecondFactorOffer, api } from '../../lib/api.js'
+import { useInstance } from '../../lib/instance.js'
 import { newKdfCost } from '../../lib/kdf.js'
 import * as session from '../../lib/session.js'
 import { loadSecretKey } from '../../lib/secretkey.js'
@@ -22,13 +25,16 @@ const MIN_LENGTH = 12
 
 type Step =
   | { kind: 'key' }
-  | { kind: 'second'; proof: string; key: string }
-  | { kind: 'password'; vaultKey: Uint8Array; proof: string; token: string }
+  | { kind: 'second'; proof: string; key: string; offer: SecondFactorOffer | null }
+  | { kind: 'password'; vaultKey: Uint8Array; proof: string; token: string; /** The reset will turn the account's secret key off. */ dropsSecretKey: boolean }
+
+const offerOf = (err: ApiError) => (err.details as SecondFactorOffer | undefined) ?? null
 
 export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: { ticket: string; email: string } | null }) {
   const [step, setStep] = useState<Step>({ kind: 'key' })
   const [email, setEmail] = useState(sso?.email ?? '')
   const [recoveryKey, setRecoveryKey] = useState('')
+  const instance = useInstance()
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,7 +51,10 @@ export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: 
   async function open(proof: string, key: string, second?: SecondFactor) {
     const res = await api.recoveryLogin(email, proof, second, sso?.ticket)
     const vaultKey = await unlockWithRecoveryKey(key, res.wrappedVaultKeyForRecovery)
-    setStep({ kind: 'password', vaultKey, proof, token: res.accessToken })
+    const held = res.kdf?.version === 2 ? await loadSecretKey(email) : null
+    const dropsSecretKey = res.kdf?.version === 2 && !held
+    held?.fill(0)
+    setStep({ kind: 'password', vaultKey, proof, token: res.accessToken, dropsSecretKey })
     setRecoveryKey('')
   }
 
@@ -64,7 +73,7 @@ export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: 
         await open(proof, recoveryKey.trim())
       } catch (err) {
         if (err instanceof ApiError && err.code === 'two_factor_required') {
-          setStep({ kind: 'second', proof, key: recoveryKey.trim() })
+          setStep({ kind: 'second', proof, key: recoveryKey.trim(), offer: offerOf(err) })
           return
         }
         throw err
@@ -84,6 +93,12 @@ export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: 
       await open(step.proof, step.key, second)
     } catch (err) {
       explain(err)
+      // A key's challenge works once: ask for a fresh one for the next try.
+      if ('webauthn' in second) {
+        try { await open(step.proof, step.key) } catch (again) {
+          if (again instanceof ApiError && again.code === 'two_factor_required') setStep({ ...step, offer: offerOf(again) })
+        }
+      }
     } finally {
       setBusy(false)
     }
@@ -94,6 +109,8 @@ export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: 
     if (step.kind !== 'password') return
     setError('')
     if (next.length < MIN_LENGTH) return setError(`The new master password must be at least ${MIN_LENGTH} characters.`)
+    const weak = belowMinimum(next, instance?.minPasswordScore ?? 0)
+    if (weak) return setError(weak)
     if (next !== confirm) return setError('The two passwords do not match.')
     setBusy(true)
     try {
@@ -117,7 +134,7 @@ export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: 
   }
 
   if (step.kind === 'second') {
-    return <SecondFactorStep onSubmit={submitSecond} onCancel={() => { setStep({ kind: 'key' }); setError('') }} busy={busy} error={error} />
+    return <SecondFactorStep onSubmit={submitSecond} onCancel={() => { setStep({ kind: 'key' }); setError('') }} busy={busy} error={error} offer={step.offer} />
   }
 
   if (step.kind === 'password') {
@@ -125,7 +142,8 @@ export function Recover({ onCancel, sso = null }: { onCancel: () => void; sso?: 
       <form onSubmit={setPassword}>
         <span className="step">Step 2 of 2</span>
         <h1 className="auth-title">Choose a new master password</h1>
-        <p className="auth-sub">Your vault is open in this browser. Set the password you will use from now on — every other device has been signed out.</p>
+        <p className="auth-sub">Your vault is open in this browser. Set the password you will use from now on — every other device has been signed out. Make it different from your account password.</p>
+        {step.dropsSecretKey ? <p className="alert alert-warn"><IconAlert size={16} /><span>This account uses a secret key, and this browser does not hold it. Setting a new password turns the secret key off; you can add a new one in Account settings.</span></p> : null}
         <div className="field">
           <label htmlFor="rc-new">New master password</label>
           <PasswordInput id="rc-new" autoComplete="new-password" required autoFocus value={next} onChange={setNext} />

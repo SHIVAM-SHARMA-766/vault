@@ -1,17 +1,19 @@
 // Two-factor sign-in settings: turn on with an authenticator app (QR code or
-// key typed in), keep recovery codes, issue new ones, turn off. Every change
-// re-proves the master password, and turning off or replacing codes also
-// needs a current code — checked by the server (decisions/0011).
+// key typed in), or turn it off. Every change re-proves the master password,
+// and turning off also needs a second factor — checked by the server
+// (decisions/0011). Recovery codes have their own card (RecoveryCodes).
 
 import { useMemo, useState } from 'react'
 
 import { encodeQr, qrPath } from '@vault/core'
 
-import { ApiError, type SecondFactor, api } from '../../lib/api.js'
+import { api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
-import { IconAlert, IconCheck, IconCopy, IconShield } from '../../ui/icons.js'
-import { Check, PasswordInput, useToast } from '../../ui/kit.js'
+import { IconAlert, IconShield } from '../../ui/icons.js'
+import { PasswordInput, useToast } from '../../ui/kit.js'
 import { proveCurrent } from './prove.js'
+import { NewCodes } from './RecoveryCodes.js'
+import { secondFactorError, withSecondFactor } from './second.js'
 
 export interface TwoFactorStatus {
   /** Any second factor: the authenticator app or a key. */
@@ -24,11 +26,11 @@ export interface TwoFactorStatus {
 
 type View =
   | { kind: 'idle' }
-  | { kind: 'password'; then: 'setup' | 'disable' | 'codes' }
+  | { kind: 'password'; then: 'setup' | 'disable' }
   | { kind: 'scan'; secret: string }
   | { kind: 'codes'; codes: string[] }
 
-export function TwoFactor({ state, status, reload }: { state: session.Unlocked; status: TwoFactorStatus | null; reload: () => void }) {
+export function TwoFactor({ state, status, required = false, reload }: { state: session.Unlocked; status: TwoFactorStatus | null; /** This server asks everyone for a second factor. */ required?: boolean; reload: () => void }) {
   const toast = useToast()
   const [view, setView] = useState<View>({ kind: 'idle' })
   const [password, setPassword] = useState('')
@@ -39,31 +41,24 @@ export function TwoFactor({ state, status, reload }: { state: session.Unlocked; 
   const reset = () => { setView({ kind: 'idle' }); setPassword(''); setCode(''); setError('') }
   // The app in particular; keys have their own card (SecurityKeys).
   const app = status ? (status.totp ?? status.enabled) : false
+  const hasKeys = (status?.keys ?? []).length > 0
 
   function explain(err: unknown) {
-    setError(err instanceof ApiError && err.status === 401 && err.code === 'invalid_credentials' ? 'The master password is wrong.'
-      : err instanceof ApiError && err.code === 'invalid_two_factor' ? err.message
-      : err instanceof Error ? err.message : 'That did not work.')
+    setError(secondFactorError(err, 'That did not work.'))
   }
 
-  async function withPassword(then: 'setup' | 'disable' | 'codes') {
+  async function withPassword(then: 'setup' | 'disable') {
     setError('')
     setBusy(true)
     try {
       const authKey = await proveCurrent(state, password)
-      const second: SecondFactor = code.replace(/\s/g, '').length === 6 && /^\d+$/.test(code.replace(/\s/g, ''))
-        ? { totpCode: code.replace(/\s/g, '') } : { recoveryCode: code.trim() }
       if (then === 'setup') {
         const { secret } = await api.twoFactor.setup(await session.token(), authKey)
         setView({ kind: 'scan', secret })
-      } else if (then === 'disable') {
-        await api.twoFactor.disable(await session.token(), authKey, second)
-        toast('Two-factor sign-in is off')
-        reset()
-        reload()
       } else {
-        const { recoveryCodes } = await api.twoFactor.recoveryCodes(await session.token(), authKey, second)
-        setView({ kind: 'codes', codes: recoveryCodes })
+        await withSecondFactor(code, async (second) => api.twoFactor.disable(await session.token(), authKey, second))
+        toast(hasKeys ? 'Authenticator app removed. Your keys still protect your sign-in.' : 'Two-factor sign-in is off')
+        reset()
         reload()
       }
       setPassword('')
@@ -101,18 +96,12 @@ export function TwoFactor({ state, status, reload }: { state: session.Unlocked; 
         <>
           <p className="muted small">
             {app
-              ? `Signing in can use a code from your authenticator app. ${status!.recoveryCodesLeft} recovery code${status!.recoveryCodesLeft === 1 ? '' : 's'} left.`
-              : 'Ask for a code from an authenticator app (such as Aegis, Google Authenticator or 2FAS) as well as your master password when signing in. Someone who learns your password still cannot get in.'}
+              ? 'Signing in asks for a code from your authenticator app after your account password.'
+              : 'Ask for a code from an authenticator app (such as Aegis, Google Authenticator or 2FAS) after your account password. Someone who learns your passwords still cannot sign in on a new device.'}
           </p>
-          {status?.enabled && status.recoveryCodesLeft <= 3 ? (
-            <p className="alert alert-warn"><IconAlert size={16} /><span>You are running low on recovery codes. Issue new ones.</span></p>
-          ) : null}
           <div className="settings-actions">
             {app ? (
-              <>
-                <button className="btn btn-secondary" onClick={() => setView({ kind: 'password', then: 'codes' })}>New recovery codes</button>
-                <button className="btn btn-danger-ghost" onClick={() => setView({ kind: 'password', then: 'disable' })}>Turn off</button>
-              </>
+              <button className="btn btn-danger-ghost" onClick={() => setView({ kind: 'password', then: 'disable' })}>Turn off</button>
             ) : (
               <button className="btn btn-primary" disabled={!status} onClick={() => setView({ kind: 'password', then: 'setup' })}>Turn on</button>
             )}
@@ -123,25 +112,24 @@ export function TwoFactor({ state, status, reload }: { state: session.Unlocked; 
       {view.kind === 'password' ? (
         <form onSubmit={(e) => { e.preventDefault(); void withPassword(view.then) }}>
           <p className="muted small">
-            {view.then === 'setup' ? 'Confirm it is you to begin.'
-              : view.then === 'disable' ? 'Turning it off needs your master password and a current code.'
-              : 'New codes replace all the old ones. Confirm with your master password and a current code.'}
+            {view.then === 'setup' ? 'Confirm it is you to begin.' : 'Turning it off needs your master password and your second factor.'}
           </p>
+          {view.then === 'disable' && !hasKeys ? <LastFactor required={required} /> : null}
           <div className="field">
             <label htmlFor="tf-password">Master password</label>
             <PasswordInput id="tf-password" autoComplete="current-password" required autoFocus value={password} onChange={setPassword} />
           </div>
           {view.then !== 'setup' ? (
             <div className="field">
-              <label htmlFor="tf-current">Code from your app, or a recovery code</label>
-              <input id="tf-current" autoComplete="one-time-code" spellCheck={false} required value={code} onChange={(e) => setCode(e.target.value)} />
+              <label htmlFor="tf-current">{hasKeys ? 'Code from your app, or a recovery code (leave empty to use a key)' : 'Code from your app, or a recovery code'}</label>
+              <input id="tf-current" autoComplete="one-time-code" spellCheck={false} required={!hasKeys} value={code} onChange={(e) => setCode(e.target.value)} />
             </div>
           ) : null}
           {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
           <div className="settings-actions">
             <button type="button" className="btn btn-secondary" onClick={reset}>Cancel</button>
-            <button type="submit" className={`btn ${view.then === 'disable' ? 'btn-danger' : 'btn-primary'}`} disabled={busy || !password || (view.then !== 'setup' && !code)}>
-              {busy ? <span className="spinner" /> : null}{view.then === 'setup' ? 'Continue' : view.then === 'disable' ? 'Turn off' : 'Issue new codes'}
+            <button type="submit" className={`btn ${view.then === 'disable' ? 'btn-danger' : 'btn-primary'}`} disabled={busy || !password || (view.then !== 'setup' && !hasKeys && !code)}>
+              {busy ? <span className="spinner" /> : null}{view.then === 'setup' ? 'Continue' : 'Turn off'}
             </button>
           </div>
         </form>
@@ -152,8 +140,16 @@ export function TwoFactor({ state, status, reload }: { state: session.Unlocked; 
               onConfirm={confirmScan} onCancel={reset} />
       ) : null}
 
-      {view.kind === 'codes' ? <RecoveryCodes codes={view.codes} onDone={reset} /> : null}
+      {view.kind === 'codes' ? <NewCodes codes={view.codes} onDone={reset} /> : null}
     </section>
+  )
+}
+
+/** Said before the last second factor goes. */
+export function LastFactor({ required }: { required: boolean }) {
+  return (
+    <p className="alert alert-warn"><IconAlert size={16} /><span>This is your only second factor. Without it, your account password and master password are enough to sign in, and your recovery codes stop working.
+      {required ? ' This server asks everyone to use two-factor sign-in.' : ''}</span></p>
   )
 }
 
@@ -196,35 +192,5 @@ function Scan({ secret, email, code, setCode, busy, error, onConfirm, onCancel }
         </button>
       </div>
     </form>
-  )
-}
-
-function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
-  const toast = useToast()
-  const [saved, setSaved] = useState(false)
-  const text = `Vault recovery codes for ${location.hostname}\nEach code works once.\n\n${codes.join('\n')}\n`
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'vault-recovery-codes.txt'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  }
-  return (
-    <div>
-      <p className="alert alert-warn"><IconAlert size={16} /><span>Save these now — they are shown once. Each lets you sign in once without your phone.</span></p>
-      <ul className="codes">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
-      <div className="settings-actions settings-actions-left">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
-          try { await navigator.clipboard.writeText(text); toast('Recovery codes copied') } catch { toast('The browser refused clipboard access', 'error') }
-        }}><IconCopy size={15} />Copy</button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={download}>Download .txt</button>
-      </div>
-      <Check checked={saved} onChange={setSaved}>I have saved these recovery codes somewhere safe.</Check>
-      <div className="settings-actions">
-        <button className="btn btn-primary" disabled={!saved} onClick={onDone}><IconCheck size={16} />Done</button>
-      </div>
-    </div>
   )
 }

@@ -506,7 +506,7 @@ function VaultRequests({ canWrite }: { canWrite: boolean }) {
                 <span className="muted small">asked {when(r.requestedAt)}{r.note ? ` · “${r.note}”` : ''}</span></div>
               {canWrite ? (
                 <div className="device-actions">
-                  <button className="btn btn-secondary btn-sm" onClick={async () => { if (await run(toast, (t) => api.admin.decideVaultRequest(t, r.userId, false), 'Request declined')) await load() }}>Decline</button>
+                  <button className="btn btn-secondary btn-sm" onClick={async () => { if (await run(toast, (t) => api.admin.decideVaultRequest(t, r.userId, false), `Request declined${r.email ? `; ${r.email} was told` : ''}`)) await load() }}>Decline</button>
                   <button className="btn btn-primary btn-sm" aria-label={`Approve ${r.email}`} onClick={async () => { if (await run(toast, (t) => api.admin.decideVaultRequest(t, r.userId, true), `Approved; ${r.email} was emailed`)) await load() }}>Approve</button>
                 </div>
               ) : null}
