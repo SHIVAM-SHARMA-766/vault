@@ -195,15 +195,17 @@ Open **Import & export** from the account menu (top right).
 | A Vault encrypted export | As downloaded; you will be asked for its password |
 | Anything else | A CSV with recognisable column names (name/title, url, username, password…) |
 
-Options: **skip items already in the vault** (same name, username and website), and put
-everything in a new folder named for today. Folders in the file are recreated, or reused if
+Options: **skip items already in the vault** (same name, username and website; for cards, notes
+and anything else without those, the same contents), and put everything in a new folder named for
+today. From a Vault export or backup, **Import into** offers **The vaults they were in**: vaults you do
+not have yet are created. Or choose one vault for everything. Folders in the file are recreated, or reused if
 you already have one with the same name. **Delete the export file afterwards** — it holds
 your passwords in plain text.
 
 **Export**
 
-- **Encrypted export** — a backup of every item and folder, locked with a password you choose
-  there (12+ characters). It can be imported on any Vault server. Keep the password apart
+- **Encrypted export** — every item, folder and vault of yours, locked with a password you choose
+  there (12+ characters). The page says what is not in the file, such as attached files. It can be imported on any Vault server. Keep the password apart
   from the file.
 - **Plain CSV** — for moving to another password manager. Asks for your master password and
   an acknowledgement, because the file is not encrypted.
@@ -296,7 +298,11 @@ your master password, older backups still need the old one.
 
 **To restore**, download a copy (or take it from your bucket or folder), then Import & export →
 choose the file → enter that master password. Items are added to your vault; nothing is
-replaced. Duplicates are skipped if you leave that option on.
+replaced. Duplicates are skipped if you leave that option on. Attached files come back with their
+items; any that cannot be stored are named at the end.
+
+**While travel mode keeps a vault away**, backups are still made and still hold every vault. You
+cannot download or test a copy, or change these settings, until travel mode is off.
 
 For S3 or WebDAV, the server keeps the secret key or password encrypted so it can back up while
 you are away. Create one that can write only to that bucket or folder.
@@ -461,6 +467,8 @@ times it can be opened (once, 2, 5, 10, or no limit), then **Create link** and c
 - The person opens it in any browser and chooses **Open it**. A chat app's preview does not use
   up a view.
 - They get a copy of the item as it was when you shared it. Later edits are not in the copy.
+- Attached files and passkeys are not in the copy; the form says so when the item has any.
+- If your account is disabled, your links stop opening until it is enabled again.
 - **Settings → Security → Share links** shows each link (live, used up, expired, revoked) and how
   often it was opened, with **Revoke** for live ones. Every open also shows in your activity.
 - Anyone who has the whole link can open it, so send it over a channel you trust.
@@ -824,8 +832,10 @@ On a hosted server, Admin console → **Tenants** lists the companies. **Manage*
   no limit.
 - **Domains.** Add the company's domain (for example `acme.com`) and the panel shows a DNS TXT
   record, `_vault-verify.acme.com` with a `vault-verify=…` value. Once it is added at the
-  domain's DNS, **Verify** checks it. A verified domain belongs to that company only.
-  - People who sign up with an address at it get their vault without waiting for approval.
+  domain's DNS, **Verify** checks it. A verified domain belongs to that company only, until it is
+  removed or the company is deleted.
+  - People who sign up with an address at it get their vault without waiting for approval, unless
+    the company is suspended.
   - They are listed in the panel for the company's admins to invite.
   - Joining the company itself still needs an invitation and a fingerprint check: the server
     cannot hand anyone the company's keys.

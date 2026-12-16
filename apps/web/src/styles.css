@@ -1258,7 +1258,11 @@ table.data thead th { position: sticky; top: 0; background: var(--surface); z-in
 .report-view { margin-top: 4px; }
 .reauth-backdrop { z-index: 60; }
 .domain-row { display: grid; gap: 8px; }
-.dns-record .recovery-key code { font-size: 12px; word-break: break-all; }
+.dns-fields { display: grid; gap: 4px; margin: 8px 0 0; }
+.dns-fields > div { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 8px; }
+.dns-fields dt { color: var(--muted); font-size: 13px; }
+.dns-fields dd { margin: 0; display: flex; align-items: center; gap: 6px; min-height: 32px; min-width: 0; }
+.dns-fields code { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
 .inline-form input[type=number] { width: 140px; }
 .pill-plain { text-transform: none; }
 .admin-detail .plain-list + .inline-form, .admin-detail .muted + .inline-form { margin-top: 10px; }

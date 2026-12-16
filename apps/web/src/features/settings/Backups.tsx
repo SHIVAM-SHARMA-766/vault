@@ -4,7 +4,7 @@
 // "Test restore" fetches the newest copy back and opens it here, in this
 // browser, without importing anything.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { UnsealError } from '@vault/crypto'
 
@@ -40,6 +40,11 @@ export function Backups() {
   const toast = useToast()
   const [data, setData] = useState<BackupState | null>(null)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  // The form was changed and not saved: reading the page again leaves it alone.
+  const [edited, setEditedState] = useState(false)
+  const editedNow = useRef(false)
+  const setEdited = useCallback((v: boolean) => { editedNow.current = v; setEditedState(v) }, [])
   const [schedule, setSchedule] = useState<BackupSchedule | null>(null)
   const [dest, setDest] = useState<DestForm>({ type: 'server' })
   const [busy, setBusy] = useState<'' | 'save' | 'run' | 'connect'>('')
@@ -59,21 +64,23 @@ export function Backups() {
     catch (err) { setError(err instanceof Error ? err.message : 'Could not start connecting.'); setBusy('') }
   }
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (form = true) => {
     try {
       const d = await api.backups.get(await session.token())
       setData(d)
+      setLoadError('')
+      if (!form) return
+      setEdited(false)
       setSchedule(d.schedule.frequency === 'off' && !d.runs.length
         ? { ...d.schedule, tzOffsetMinutes: -new Date().getTimezoneOffset() } : d.schedule)
       setDest(d.destination.type === 'server' ? { type: 'server' }
         : d.destination.type === 's3' ? { ...d.destination, secretKey: '', hasSecret: true }
         : d.destination.type === 'webdav' ? { ...d.destination, password: '', hasSecret: true }
         : { type: d.destination.type, account: d.destination.account, connected: true })
-      setError('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load your backups.')
+      setLoadError(err instanceof Error ? err.message : 'Could not load your backups.')
     }
-  }, [])
+  }, [setEdited])
   useEffect(() => { void load() }, [load])
 
   async function save(e: React.FormEvent) {
@@ -103,19 +110,23 @@ export function Backups() {
       const { run } = await api.backups.run(await session.token())
       toast(`Backed up ${run.entries} item${run.entries === 1 ? '' : 's'}`)
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 429 ? 'You have backed up several times this hour. Try again later.'
+      // A run that failed at its destination is in the status and the history, with why.
+      if (err instanceof ApiError && err.code === 'destination') toast('The backup failed', 'error')
+      else setError(err instanceof ApiError && err.status === 429 ? 'You have backed up several times this hour. Try again later.'
         : err instanceof Error ? `The backup failed: ${err.message}` : 'The backup failed.')
     } finally {
+      await load(!editedNow.current)
       setBusy('')
-      await load()
     }
   }
 
   if (!data || !schedule) {
-    return <section className="settings-card">{error ? <LoadFailed error={error} onRetry={load} /> : <p className="muted small">Loading…</p>}</section>
+    return <section className="settings-card">{loadError ? <LoadFailed error={loadError} onRetry={() => load()} /> : <p className="muted small">Loading…</p>}</section>
   }
   const last = data.runs[0]
-  const set = (p: Partial<BackupSchedule>) => setSchedule({ ...schedule, ...p })
+  const set = (p: Partial<BackupSchedule>) => { setSchedule({ ...schedule, ...p }); setEdited(true) }
+  const pickDest = (d: DestForm) => { setDest(d); setEdited(true) }
+  const away = data.away === true
 
   return (
     <>
@@ -127,9 +138,11 @@ export function Backups() {
           <div><dt>Where</dt><dd>{where(data.destination.type === 'server' ? 'server' : data.destination.type === 's3' ? `s3:${data.destination.endpoint.replace(/^https?:\/\//, '')}/${data.destination.bucket}/${data.destination.prefix}` : data.destination.type === 'webdav' ? `webdav:${data.destination.url.replace(/^https?:\/\//, '')}` : `${data.destination.type}:${data.destination.account}`)}</dd></div>
         </dl>
         {last && !last.ok ? <p className="alert alert-warn"><IconAlert size={16} /><span>The last backup failed: {last.error}</span></p> : null}
-        {error ? <p className="alert alert-error"><IconAlert size={16} /><span>{error}</span></p> : null}
+        {error || loadError ? <p className="alert alert-error"><IconAlert size={16} /><span>{error || loadError}</span></p> : null}
+        {away ? <p className="alert alert-warn"><IconAlert size={16} /><span>Travel mode is on. Backups are still made and still hold every vault, so copies cannot be downloaded or tested, and these settings cannot be changed, until you turn it off in Settings → Security.</span></p> : null}
+        {edited ? <p className="hint">You have changed the settings below and not saved them. <strong>Back up now</strong> uses the saved ones.</p> : null}
         <div className="settings-actions">
-          <TestRestore />
+          {away ? null : <TestRestore />}
           <button className="btn btn-primary" onClick={() => void runNow()} disabled={busy !== ''}>
             {busy === 'run' ? <><span className="spinner" />Backing up…</> : <><IconUpload size={16} />Back up now</>}
           </button>
@@ -176,17 +189,17 @@ export function Backups() {
 
         <fieldset className="dest-choice">
           <legend>Where to keep them</legend>
-          <label className="radio"><input type="radio" name="dest" checked={dest.type === 'server'} onChange={() => setDest({ type: 'server' })} />
+          <label className="radio"><input type="radio" name="dest" checked={dest.type === 'server'} onChange={() => pickDest({ type: 'server' })} />
             <span><strong>On this server</strong><span className="muted small">Download any copy below. Protects against deleting items by mistake, not against losing the server.</span></span></label>
-          <label className="radio"><input type="radio" name="dest" disabled={!data.remoteAllowed} checked={dest.type === 's3'} onChange={() => setDest(dest.type === 's3' ? dest : emptyS3())} />
+          <label className="radio"><input type="radio" name="dest" disabled={!data.remoteAllowed} checked={dest.type === 's3'} onChange={() => pickDest(dest.type === 's3' ? dest : emptyS3())} />
             <span><strong>My S3-compatible bucket</strong><span className="muted small">AWS S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO…</span></span></label>
-          <label className="radio"><input type="radio" name="dest" disabled={!data.remoteAllowed} checked={dest.type === 'webdav'} onChange={() => setDest(dest.type === 'webdav' ? dest : emptyDav())} />
+          <label className="radio"><input type="radio" name="dest" disabled={!data.remoteAllowed} checked={dest.type === 'webdav'} onChange={() => pickDest(dest.type === 'webdav' ? dest : emptyDav())} />
             <span><strong>My WebDAV folder</strong><span className="muted small">Nextcloud, ownCloud, a NAS</span></span></label>
           {/* Google Drive and OneDrive, offered when the operator registered their apps (decisions/0024). */}
           {(['gdrive', 'onedrive'] as const).filter((p) => data.cloud?.[p]).map((p) => (
             <label key={p} className="radio">
               <input type="radio" name="dest" disabled={!data.remoteAllowed} checked={dest.type === p}
-                     onChange={() => setDest(data.destination.type === p ? { type: p, account: data.destination.account, connected: true } : { type: p, account: '', connected: false })} />
+                     onChange={() => pickDest(data.destination.type === p ? { type: p, account: data.destination.account, connected: true } : { type: p, account: '', connected: false })} />
               <span><strong>{CLOUD_NAMES[p]}</strong><span className="muted small">{p === 'gdrive' ? 'Vault sees only the files it creates, in a "Vault backups" folder.' : 'Vault sees only its own app folder (Apps → Vault).'}</span></span>
             </label>
           ))}
@@ -196,24 +209,24 @@ export function Backups() {
 
         {dest.type === 's3' ? (
           <div className="grid-2">
-            <Text id="b-s3-endpoint" label="Endpoint" placeholder="https://s3.eu-central-1.amazonaws.com" value={dest.endpoint} onChange={(v) => setDest({ ...dest, endpoint: v })} required />
-            <Text id="b-s3-region" label="Region" placeholder="us-east-1 (auto for R2)" value={dest.region} onChange={(v) => setDest({ ...dest, region: v })} />
-            <Text id="b-s3-bucket" label="Bucket" value={dest.bucket} onChange={(v) => setDest({ ...dest, bucket: v })} required />
-            <Text id="b-s3-prefix" label="Folder in the bucket" value={dest.prefix} onChange={(v) => setDest({ ...dest, prefix: v })} />
-            <Text id="b-s3-access" label="Access key ID" value={dest.accessKey} onChange={(v) => setDest({ ...dest, accessKey: v })} required />
+            <Text id="b-s3-endpoint" label="Endpoint" placeholder="https://s3.eu-central-1.amazonaws.com" value={dest.endpoint} onChange={(v) => pickDest({ ...dest, endpoint: v })} required />
+            <Text id="b-s3-region" label="Region" placeholder="us-east-1 (auto for R2)" value={dest.region} onChange={(v) => pickDest({ ...dest, region: v })} />
+            <Text id="b-s3-bucket" label="Bucket" value={dest.bucket} onChange={(v) => pickDest({ ...dest, bucket: v })} required />
+            <Text id="b-s3-prefix" label="Folder in the bucket" value={dest.prefix} onChange={(v) => pickDest({ ...dest, prefix: v })} />
+            <Text id="b-s3-access" label="Access key ID" value={dest.accessKey} onChange={(v) => pickDest({ ...dest, accessKey: v })} required />
             <div className="field">
               <label htmlFor="b-s3-secret">Secret access key</label>
-              <PasswordInput id="b-s3-secret" autoComplete="off" required={!dest.hasSecret} placeholder={dest.hasSecret ? 'Saved — leave empty to keep it' : ''} value={dest.secretKey} onChange={(v) => setDest({ ...dest, secretKey: v })} />
+              <PasswordInput id="b-s3-secret" autoComplete="off" required={!dest.hasSecret} placeholder={dest.hasSecret ? 'Saved — leave empty to keep it' : ''} value={dest.secretKey} onChange={(v) => pickDest({ ...dest, secretKey: v })} />
             </div>
           </div>
         ) : null}
         {dest.type === 'webdav' ? (
           <div className="grid-2">
-            <Text id="b-dav-url" label="Folder address" placeholder="https://cloud.example.com/remote.php/dav/files/me/Vault/" value={dest.url} onChange={(v) => setDest({ ...dest, url: v })} required />
-            <Text id="b-dav-user" label="User name" value={dest.username} onChange={(v) => setDest({ ...dest, username: v })} required />
+            <Text id="b-dav-url" label="Folder address" placeholder="https://cloud.example.com/remote.php/dav/files/me/Vault/" value={dest.url} onChange={(v) => pickDest({ ...dest, url: v })} required />
+            <Text id="b-dav-user" label="User name" value={dest.username} onChange={(v) => pickDest({ ...dest, username: v })} required />
             <div className="field">
               <label htmlFor="b-dav-pw">Password or app password</label>
-              <PasswordInput id="b-dav-pw" autoComplete="off" required={!dest.hasSecret} placeholder={dest.hasSecret ? 'Saved — leave empty to keep it' : ''} value={dest.password} onChange={(v) => setDest({ ...dest, password: v })} />
+              <PasswordInput id="b-dav-pw" autoComplete="off" required={!dest.hasSecret} placeholder={dest.hasSecret ? 'Saved — leave empty to keep it' : ''} value={dest.password} onChange={(v) => pickDest({ ...dest, password: v })} />
             </div>
           </div>
         ) : null}
@@ -233,7 +246,7 @@ export function Backups() {
         ) : null}
 
         <div className="settings-actions">
-          <button className="btn btn-primary" type="submit" disabled={busy !== ''}>{busy === 'save' ? <><span className="spinner" />Saving…</> : 'Save'}</button>
+          <button className="btn btn-primary" type="submit" disabled={busy !== '' || away}>{busy === 'save' ? <><span className="spinner" />Saving…</> : 'Save'}</button>
         </div>
       </form>
 
@@ -244,12 +257,12 @@ export function Backups() {
             {data.copies.map((c) => (
               <li key={c.id} className="device-row">
                 <div className="device-text"><span className="device-name">{when(c.at)}</span><span className="muted small">{c.name} · {size(c.bytes)}</span></div>
-                <button className="btn btn-secondary btn-sm" onClick={async () => {
-                  try { const f = await api.backups.copy(await session.token(), c.id); download(f.name, f.body, 'application/json') } catch { toast('Could not download that copy', 'error') }
+                <button className="btn btn-secondary btn-sm" disabled={away} onClick={async () => {
+                  try { const f = await api.backups.copy(await session.token(), c.id); download(f.name, f.body, 'application/json') } catch (err) { toast(err instanceof Error ? `Could not download that copy: ${err.message}` : 'Could not download that copy', 'error') }
                 }}><IconDownload size={15} />Download</button>
                 <ConfirmButton className="icon-btn" ariaLabel={`Delete the copy from ${when(c.at)}`} label={<IconTrash size={15} />}
                                message="Delete this copy? It cannot be undone." confirm="Yes, delete"
-                               onConfirm={async () => { try { await api.backups.deleteCopy(await session.token(), c.id); await load() } catch { toast('Could not delete that copy', 'error') } }} />
+                               onConfirm={async () => { try { await api.backups.deleteCopy(await session.token(), c.id); await load(!editedNow.current); toast('Copy deleted') } catch (err) { toast(err instanceof Error ? `Could not delete that copy: ${err.message}` : 'Could not delete that copy', 'error') } }} />
               </li>
             ))}
           </ul>
@@ -264,7 +277,7 @@ export function Backups() {
             {data.runs.map((r) => (
               <li key={r.id}>
                 {r.ok ? <IconCheck size={15} /> : <IconAlert size={15} />}
-                <span><strong>{r.ok ? 'Backed up' : 'Failed'}</strong> · {when(r.at)} · {where(r.destination)}{r.ok ? ` · ${r.entries} items, ${size(r.bytes)}` : ''}{r.reason === 'manual' ? ' · manual' : ''}
+                <span><strong>{r.ok ? 'Backed up' : 'Failed'}</strong> · {when(r.at)} · {where(r.destination)}{r.ok ? ` · ${r.entries} item${r.entries === 1 ? '' : 's'}, ${size(r.bytes)}` : ''}{r.reason === 'manual' ? ' · manual' : ''}
                   {r.error ? <span className="muted small"> — {r.error}</span> : null}</span>
               </li>
             ))}

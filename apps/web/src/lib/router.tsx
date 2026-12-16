@@ -8,7 +8,7 @@
 // Addresses are real (/app/settings, /app/admin/users), so reload, back and
 // bookmarks behave; Caddy serves the shell for any /app/* path.
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 
 export type Route =
   | { name: 'vault' }
@@ -56,6 +56,20 @@ const EVENT = 'vault:navigate'
  *  It is given the way out, to take if the person says so. */
 let guard: ((go: () => void) => void) | null = null
 export function setLeaveGuard(g: typeof guard): void { guard = g }
+
+/** While `active`, leaving this page (a link, Back, closing the tab) is
+ *  stopped: `onLeave` says why. For work that must not be cut short. */
+export function useStay(active: boolean, onLeave: () => void): void {
+  const told = useRef(onLeave)
+  told.current = onLeave
+  useEffect(() => {
+    if (!active) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    setLeaveGuard(() => told.current())
+    window.addEventListener('beforeunload', warn)
+    return () => { window.removeEventListener('beforeunload', warn); setLeaveGuard(null) }
+  }, [active])
+}
 
 export function navigate(to: string, { replace = false } = {}): void {
   if (to === location.pathname) return

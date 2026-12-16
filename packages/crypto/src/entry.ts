@@ -131,7 +131,11 @@ export async function openEntry(
   blob: string,
   vaultKey: Uint8Array,
 ): Promise<EntryContent> {
-  return unsealJson<EntryContent>(vaultKey, blob, entryAad(id))
+  // Which vault an entry is in is said beside it, never inside it. Exports made
+  // before 2026-12-16 carried the old vault's id in the content, and an item
+  // imported from one would seem to be in a vault it is not in.
+  const { vaultId: _stale, ...content } = await unsealJson<EntryContent & { vaultId?: unknown }>(vaultKey, blob, entryAad(id))
+  return content
 }
 
 export async function sealFolder(

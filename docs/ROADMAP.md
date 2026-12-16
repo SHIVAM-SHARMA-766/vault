@@ -604,6 +604,24 @@ project can do now. One item at a time, each finished in detail before the next.
   asks for the master password as it does in Users.
 - [x] H8 A new master password keeps the device's name; every notification has its own words.
 
+**Eighth pass** (what leaves the vault and comes back: links, backups, import and export; and the company page)
+- [x] I1 An imported item can always be edited. Exports used to carry the old vault's id inside each
+  item, so after an import it seemed to be in a vault it was not in. Items already imported are put right too.
+- [x] I2 Export and restore keep which vault an item was in, and the links between related items. The
+  person may still put everything into one vault.
+- [x] I3 Two cards or notes with the same name are two items, not a duplicate. An item restored beside
+  its original gets its own copy of any attached file, so deleting one leaves the other whole.
+- [x] I4 A file that cannot be stored no longer stops a restore; it is named at the end. Backups with
+  many attached files (up to 160 MB) can be opened. Leaving the page during an import is stopped.
+- [x] I5 Exports and share links say what they leave out. An organization backup holds only collections
+  whose permission set allows backups.
+- [x] I6 The Backups page keeps unsaved settings and shows why connecting a drive failed. While travel
+  mode keeps a vault away, backups go on but no copy can be downloaded, tested or sent elsewhere.
+- [x] I7 Used and revoked links no longer count towards the limit of 100. A disabled account's links
+  are shut. Revoking asks first, and a reloaded link says what happened.
+- [x] I8 Deleting a company lets its domains go, and a suspended company's domain approves nobody.
+  Changes made while a domain is being checked are kept. The DNS record is shown field by field.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

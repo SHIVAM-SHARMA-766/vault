@@ -7,7 +7,7 @@ import { type ShareRow, api } from '../../lib/api.js'
 import { openLabel } from '../../lib/share.js'
 import * as session from '../../lib/session.js'
 import { IconLink } from '../../ui/icons.js'
-import { LoadFailed, useToast } from '../../ui/kit.js'
+import { ConfirmButton, LoadFailed, useToast } from '../../ui/kit.js'
 import { when } from '../../lib/format.js'
 
 const STATUS: Record<ShareRow['status'], [string, string]> = {
@@ -46,10 +46,10 @@ export function ShareLinks({ vaultKey }: { vaultKey: Uint8Array }) {
                 <div className="device-text">
                   <span className="device-name">{r.name}<span className={`pill ${cls}`}>{label}</span></span>
                   <span className="muted small">
-                    Opened {r.views}{r.maxViews ? ` of ${r.maxViews}` : ''} {r.views === 1 && !r.maxViews ? 'time' : 'times'} · made {when(r.createdAt)} · {r.status === 'live' ? 'expires' : 'expired'} {when(r.expiresAt)}
+                    Opened {r.views}{r.maxViews ? ` of ${r.maxViews}` : ''} {r.views === 1 && !r.maxViews ? 'time' : 'times'} · made {when(r.createdAt)} · {r.status === 'live' ? `expires ${when(r.expiresAt)}` : r.status === 'expired' ? `expired ${when(r.expiresAt)}` : 'opens nothing now'}
                   </span>
                 </div>
-                {r.status === 'live' ? <div className="device-actions"><button className="btn btn-danger-ghost btn-sm" onClick={() => void revoke(r)} aria-label={`Revoke link to ${r.name}`}>Revoke</button></div> : null}
+                {r.status === 'live' ? <div className="device-actions"><ConfirmButton className="btn btn-danger-ghost btn-sm" label="Revoke" ariaLabel={`Revoke link to ${r.name}`} message={`Revoke the link to ${r.name}? Whoever has it can no longer open it.`} confirm="Yes, revoke" onConfirm={() => revoke(r)} /></div> : null}
               </li>
             )
           })}

@@ -18,7 +18,8 @@ import { when } from '../../lib/format.js'
 export function ShareView() {
   const link = parseLink(location.pathname, location.hash)
   const [state, setState] = useState<{ item: SharedItem; sharedAt: string; viewsLeft: number | null; expiresAt: string } | null>(null)
-  const [error, setError] = useState(link ? '' : 'This link is incomplete. Ask for it to be sent again, whole — including the part after #.')
+  // Reloaded after it was opened here: the key was taken out of the address then.
+  const [error, setError] = useState(link ? '' : (history.state as { opened?: boolean } | null)?.opened ? 'You have opened this link here already, and its key is no longer in the address. If it has views left, open it again from the message it came in.' : 'This link is incomplete. Ask for it to be sent again, whole — including the part after #.')
   // Expired, used up or revoked: trying again cannot help.
   const [gone, setGone] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -31,7 +32,7 @@ export function ShareView() {
       const opened = await openShareBlob(link.id, link.key, res.blob)
       setState({ ...opened, viewsLeft: res.viewsLeft, expiresAt: res.expiresAt })
       // The key has done its job; keep it out of history and screenshots of the address bar.
-      history.replaceState(null, '', location.pathname)
+      history.replaceState({ opened: true }, '', location.pathname)
     } catch (err) {
       setGone(err instanceof ApiError && err.status === 404)
       setError(err instanceof ApiError && err.status === 404 ? 'This link has expired, was used up, or was revoked.'

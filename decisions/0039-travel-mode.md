@@ -24,8 +24,11 @@ the server knows which entries belong together, so it can do the same.
 - **Turning it on, or hiding more, is free.** Turning it off, or marking another vault safe while
   it is on, needs the master password within the last ten minutes (the sudo window). A device that
   is merely signed in therefore cannot undo it.
-- **Personal backups and emergency access are unchanged.** Backups go to the person's own storage,
-  not to a device in hand. Emergency access is a separate person's decision, with its own wait.
+- **Personal backups go on being made, whole.** They go to the person's own storage. But nothing may
+  bring one to the device in hand (amended 2026-12-16): while a vault is away, the server refuses to
+  download or test a copy, and to change where backups go. The names on share links are left out too,
+  since one may be of an item that is away.
+- **Emergency access is unchanged.** It is a separate person's decision, with its own wait.
 - **Folders stay visible.** They are account-wide and sealed under the account key. A folder name
   could hint at what is away, so the setting's text says to keep folder names plain.
 

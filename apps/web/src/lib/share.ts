@@ -23,13 +23,25 @@ export function toShared(e: EntryContent): SharedItem {
   return out
 }
 
+/** What of an item a link does not carry, in words; null when it carries all. */
+export function leftOut(e: EntryContent): string | null {
+  const files = e.attachments?.length ?? 0
+  const keys = e.passkeys?.length ?? 0
+  const parts = [files ? `${files} attached file${files === 1 ? '' : 's'}` : '', keys ? `${keys} passkey${keys === 1 ? '' : 's'}` : ''].filter(Boolean)
+  return parts.length ? parts.join(' and ') : null
+}
+
+/** The most a link can carry, sealed (services/api/src/routes/shares.ts). */
+const SHARE_MAX_SEALED = 64 * 1024
+
 /** Seals an item for a new link. `vaultKey` seals only the name, for the
  *  owner's own list of links. */
 export async function sealShare(item: SharedItem, vaultKey: Uint8Array) {
   const id = toBase64Url(randomBytes(16))
   const key = randomBytes(32)
   const blob = await sealJson<Payload>(key, { v: 1, item, sharedAt: new Date().toISOString() }, aad(id))
-  const labelBlob = await sealJson(vaultKey, { name: item.name }, labelAad(id))
+  if (blob.length > SHARE_MAX_SEALED) throw new Error('This item is too long to share by link. Shorten its notes, or share only the part that is needed.')
+  const labelBlob = await sealJson(vaultKey, { name: item.name.slice(0, 200) }, labelAad(id))
   return { id, key: toBase64Url(key), blob, labelBlob }
 }
 
@@ -49,6 +61,7 @@ export async function openShareBlob(id: string, key: string, blob: string): Prom
   return { item: p.item, sharedAt: p.sharedAt }
 }
 
-export async function openLabel(id: string, labelBlob: string, vaultKey: Uint8Array): Promise<string> {
+export async function openLabel(id: string, labelBlob: string | null, vaultKey: Uint8Array): Promise<string> {
+  if (!labelBlob) return 'An item (name hidden in travel mode)'
   try { return (await unsealJson<{ name: string }>(vaultKey, labelBlob, labelAad(id))).name } catch { return 'An item' }
 }

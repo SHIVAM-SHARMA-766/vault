@@ -37,6 +37,12 @@ test('an entry round-trips with every field intact', async () => {
   assert.deepEqual(await openEntry('entry-1', blob, vaultKey), content)
 })
 
+test('a vault id left inside the content by an old export is not believed', async () => {
+  const vaultKey = generateVaultKey()
+  const blob = await sealEntry('entry-1', { ...sample(), vaultId: 'vault-of-another-account' } as ReturnType<typeof sample>, vaultKey)
+  assert.deepEqual(await openEntry('entry-1', blob, vaultKey), sample())
+})
+
 test('the blob leaks nothing about the entry', async () => {
   // The name, the URL, and the tags are as sensitive as the password: together
   // they say which services the user holds accounts for.
