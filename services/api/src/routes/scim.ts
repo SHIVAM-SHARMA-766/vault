@@ -7,7 +7,8 @@
 // Zero knowledge shapes what provisioning can mean. The server cannot make a
 // vault (only its owner's master password can), so:
 //   create              an invitation is emailed; the user is "active" and
-//                       becomes the account once they sign up with it
+//                       becomes the account once they sign up with it, under
+//                       the same id (RFC 7643: an id never changes)
 //   active: false       the account is disabled and signed out everywhere
 //   active: true        enabled again
 //   delete              offboarded: disabled, signed out, out of every
@@ -23,7 +24,7 @@ import { HttpError, type LambdaEvent, type LambdaResponse } from '../http.js'
 import { emailDigest } from '../identity.js'
 import { SYSTEM_PK } from '../keys.js'
 import { inviteMessage, notify } from '../mail.js'
-import { type RegistryEntry, audit, createInvite, deleteInvite, listRegistry } from '../system.js'
+import { type RegistryEntry, audit, createInvite, deleteInvite, listInvites, listRegistry } from '../system.js'
 import { type ApiToken, authenticateToken, requireScope } from '../apitokens.js'
 import { emailOf, offboard, setAccountDisabled } from './admin.js'
 
@@ -62,14 +63,18 @@ export function scimRoute(app: App, fn: (token: ApiToken, event: LambdaEvent, pa
 const actorOf = (t: ApiToken) => `token:${t.id}`
 const base = (app: App) => `${app.config.origin}/api/scim/v2`
 
-interface Invited { id: string; email: string; inviteId: string; createdAt: string; externalId?: string }
+/** Someone the directory invited. Kept once they have an account, with its
+ *  userId, so the id and externalId the directory knows go on working. */
+interface Invited { id: string; email: string; inviteId: string; createdAt: string; externalId?: string; userId?: string }
+interface Account { r: RegistryEntry; email: string; sent?: Invited }
 
-function accountResource(app: App, r: RegistryEntry, email: string) {
+function accountResource(app: App, { r, email, sent }: Account) {
+  const id = sent?.id ?? r.userId
   return {
-    schemas: [USER], id: r.userId, userName: email, active: !r.disabled,
+    schemas: [USER], id, userName: email, active: !r.disabled, ...(sent?.externalId ? { externalId: sent.externalId } : {}),
     emails: [{ value: email, primary: true, type: 'work' }],
     ...(r.label ? { displayName: r.label } : {}),
-    meta: { resourceType: 'User', created: r.createdAt, lastModified: r.lastLoginAt ?? r.createdAt, location: `${base(app)}/Users/${r.userId}` },
+    meta: { resourceType: 'User', created: r.createdAt, lastModified: r.lastLoginAt ?? r.createdAt, location: `${base(app)}/Users/${id}` },
   }
 }
 
@@ -82,23 +87,45 @@ function invitedResource(app: App, i: Invited) {
 }
 
 /** Every user the directory can see: accounts with an address, and the
- *  invitations it sent that are not accounts yet. */
-async function everyone(app: App) {
-  const accounts = (await listRegistry(app)).map((r) => ({ r, email: emailOf(app, r) })).filter((x): x is { r: RegistryEntry; email: string } => !!x.email)
-  const byEmail = new Set(accounts.map((a) => a.email.toLowerCase()))
+ *  invitations it sent that are not accounts yet. An invitation that staff
+ *  withdrew, or that ran out unused, is nobody: forgotten here, so the
+ *  directory finds no such user and can invite them again. */
+async function everyone(app: App): Promise<{ accounts: Account[]; invited: Invited[] }> {
+  const registry = new Map((await listRegistry(app)).map((r) => [r.userId, r]))
+  const accounts = new Map<string, Account>()
+  for (const r of registry.values()) { const email = emailOf(app, r); if (email) accounts.set(r.userId, { r, email }) }
+  const byEmail = new Map([...accounts.values()].map((a) => [a.email.toLowerCase(), a.r.userId]))
+  const invites = new Map((await listInvites(app)).map((i) => [i.id, i]))
   const invited: Invited[] = []
   for (const row of await app.store.query(SYSTEM_PK, INV)) {
     const i = row as unknown as Invited & { pk: string; sk: string }
-    // Signed up since: the account stands for them now.
-    if (byEmail.has(i.email.toLowerCase())) { await app.store.delete(i.pk, i.sk); continue }
+    const invite = invites.get(i.inviteId)
+    // The account it became: noted before, the one that used the code (with
+    // whatever address they chose), or one with the address.
+    const userId = i.userId ?? invite?.usedBy ?? byEmail.get(i.email.toLowerCase())
+    const r = userId ? registry.get(userId) : undefined
+    if (r) {
+      if (!i.userId) await app.store.put({ ...row, userId: r.userId })
+      // To the directory they are the address it sent.
+      if (!accounts.get(r.userId)?.sent) accounts.set(r.userId, { r, email: i.email, sent: { ...i, userId: r.userId } })
+      continue
+    }
+    if (i.userId || !invite || invite.usedAt || Date.parse(invite.expiresAt) <= app.now()) { await app.store.delete(i.pk, i.sk); continue }
     invited.push(i)
   }
-  return { accounts, invited }
+  return { accounts: [...accounts.values()], invited }
+}
+
+/** Staff sent a directory's invitation again: it follows the fresh code, so
+ *  the directory can still withdraw it. */
+export async function moveScimInvite(app: App, from: string, to: string): Promise<void> {
+  for (const row of await app.store.query(SYSTEM_PK, INV)) if (row['inviteId'] === from) await app.store.put({ ...row, inviteId: to })
 }
 
 async function find(app: App, id: string) {
   const { accounts, invited } = await everyone(app)
-  const a = accounts.find((x) => x.r.userId === id)
+  // By the account's own id too, as an account not made by the directory has.
+  const a = accounts.find((x) => x.sent?.id === id || x.r.userId === id)
   if (a) return { kind: 'account' as const, a }
   const i = invited.find((x) => x.id === id)
   if (i) return { kind: 'invited' as const, i }
@@ -158,7 +185,7 @@ export async function listUsers(app: App, _t: ApiToken, event: LambdaEvent): Pro
   }
   const { accounts, invited } = await everyone(app)
   const all = [
-    ...accounts.filter((a) => !match || match(a.email)).map((a) => accountResource(app, a.r, a.email)),
+    ...accounts.filter((a) => !match || match(a.email, a.sent?.externalId)).map((a) => accountResource(app, a)),
     ...invited.filter((i) => !match || match(i.email, i.externalId)).map((i) => invitedResource(app, i)),
   ]
   const page = all.slice(startIndex - 1, startIndex - 1 + count)
@@ -167,21 +194,21 @@ export async function listUsers(app: App, _t: ApiToken, event: LambdaEvent): Pro
 
 export async function getUser(app: App, _t: ApiToken, _e: LambdaEvent, [id]: string[]): Promise<LambdaResponse> {
   const f = await find(app, id!)
-  return scim(200, f.kind === 'account' ? accountResource(app, f.a.r, f.a.email) : invitedResource(app, f.i))
+  return scim(200, f.kind === 'account' ? accountResource(app, f.a) : invitedResource(app, f.i))
 }
 
 export async function createUser(app: App, token: ApiToken, event: LambdaEvent): Promise<LambdaResponse> {
   const b = body(event)
   const email = emailFrom(b)
   const { accounts, invited } = await everyone(app)
-  if (accounts.some((a) => a.email.toLowerCase() === email) || invited.some((i) => i.email === email)) {
+  if (accounts.some((a) => a.email.toLowerCase() === email || emailOf(app, a.r) === email) || invited.some((i) => i.email === email)) {
     throw new ScimError(409, `A user with userName ${email} already exists.`, 'uniqueness')
   }
   if (b['active'] === false) throw new ScimError(400, 'A new user is created active: it is an invitation to sign up.', 'invalidValue')
+  await audit(app, actorOf(token), 'scim.create', undefined, email)
   const { code, invite } = await createInvite(app, actorOf(token), email, INVITE_DAYS)
   const i: Invited = { id: `inv_${randomBytes(9).toString('hex')}`, email, inviteId: invite.id, createdAt: new Date(app.now()).toISOString(), ...(typeof b['externalId'] === 'string' ? { externalId: b['externalId'].slice(0, 200) } : {}) }
   await app.store.put({ pk: SYSTEM_PK, sk: `${INV}${emailDigest(email, app.config.pepper)}`, ...i })
-  await audit(app, actorOf(token), 'scim.create', undefined, email)
   void notify(app, { to: email, ...inviteMessage(app.config.origin, code, email, invite.expiresAt) })
   return scim(201, invitedResource(app, i))
 }
@@ -203,21 +230,25 @@ function wantedActive(event: LambdaEvent, put: boolean): boolean | undefined {
   return active
 }
 
+async function withdraw(app: App, token: ApiToken, i: Invited): Promise<void> {
+  await audit(app, actorOf(token), 'scim.withdraw', undefined, i.email)
+  await deleteInvite(app, i.inviteId)
+  await app.store.delete(SYSTEM_PK, `${INV}${emailDigest(i.email, app.config.pepper)}`)
+}
+
 async function setActive(app: App, token: ApiToken, id: string, active: boolean | undefined): Promise<LambdaResponse> {
   const f = await find(app, id)
   if (f.kind === 'invited') {
     if (active === false) {
       // Not an account yet: withdrawing the invitation is all there is.
-      await deleteInvite(app, f.i.inviteId)
-      await app.store.delete(SYSTEM_PK, `${INV}${emailDigest(f.i.email, app.config.pepper)}`)
-      await audit(app, actorOf(token), 'scim.withdraw', undefined, f.i.email)
+      await withdraw(app, token, f.i)
       return scim(200, { ...invitedResource(app, f.i), active: false })
     }
     return scim(200, invitedResource(app, f.i))
   }
   if (active !== undefined) await setAccountDisabled(app, actorOf(token), 'admin', f.a.r.userId, !active, 'scim')
-  const after = (await find(app, id)) as { kind: 'account'; a: { r: RegistryEntry; email: string } }
-  return scim(200, accountResource(app, after.a.r, after.a.email))
+  const after = await find(app, id)
+  return scim(200, after.kind === 'account' ? accountResource(app, after.a) : invitedResource(app, after.i))
 }
 
 export const patchUser = (app: App, token: ApiToken, event: LambdaEvent, [id]: string[]) => setActive(app, token, id!, wantedActive(event, false))
@@ -226,9 +257,7 @@ export const putUser = (app: App, token: ApiToken, event: LambdaEvent, [id]: str
 export async function deleteUser(app: App, token: ApiToken, _e: LambdaEvent, [id]: string[]): Promise<LambdaResponse> {
   const f = await find(app, id!)
   if (f.kind === 'invited') {
-    await deleteInvite(app, f.i.inviteId)
-    await app.store.delete(SYSTEM_PK, `${INV}${emailDigest(f.i.email, app.config.pepper)}`)
-    await audit(app, actorOf(token), 'scim.withdraw', undefined, f.i.email)
+    await withdraw(app, token, f.i)
     return scim(204, null)
   }
   // Offboarded, never erased: a directory cannot delete someone's vault.

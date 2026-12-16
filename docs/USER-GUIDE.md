@@ -382,8 +382,10 @@ These are always sent:
 - a note each time something that **decides who can get in** changes: either password, the recovery
   key, the secret key, the authenticator app, a security key, a passkey or the recovery codes. If it
   was not you, the email says what to do;
-- to owners and admins, a note when someone changes a role, the policies or registration, or
-  deletes an account.
+- a note when the **people who run the server** change your account: two-factor turned off, the
+  account password cleared, your role, disabled, enabled or deleted;
+- to owners and admins, a note when someone changes a role, the policies or registration, deletes
+  an account, makes or revokes an API token, or invites someone to join as staff.
 
 An email on every sign-in is **off** unless you turn it on (Settings → Preferences → *Email me
 when my account signs in on a device*). The weekly admin summary is off unless an owner turns it
@@ -466,7 +468,7 @@ in your browser, and the server never sees it. Your master password keeps workin
   device**. **Sign out everywhere** signs out all of them, this one included.
 - **Locking** — the Lock button, the auto-lock (15 minutes idle unless you change it in
   Preferences), or closing the tab — signs this browser out on the server too.
-- **Security activity** shows sign-ins and account changes from the last 90 days (your server's administrator can change how long).
+- **Security activity** shows sign-ins and account changes, also those made by an administrator, from the last 90 days (your server's administrator can change how long).
 
 If you see a device you do not recognise: sign it out, then change your master password.
 
@@ -820,7 +822,7 @@ staff actions; vault contents never appear, because the server cannot read them.
 
 - **Confirm it is you.** Some actions ask for your master password before they run:
   - changing a role;
-  - deleting or offboarding an account;
+  - disabling, deleting or offboarding an account;
   - resetting someone's two-factor sign-in or account password;
   - bulk changes;
   - changing server settings;
@@ -831,9 +833,11 @@ staff actions; vault contents never appear, because the server cannot read them.
 - **Staff must use two-factor sign-in** (Overview → Policies). Staff accounts without it
   cannot open the admin console until they turn it on in Settings → Security; their own vault
   still works. You can only turn it on once your own account has two-factor sign-in.
-- **Change alerts.** When someone changes a role, the policies or registration, or deletes an
-  account, every other owner and admin gets an email. Check the audit log if it was not
-  expected.
+- **Change alerts.** Every other owner and admin gets an email when someone changes a role, the
+  policies or registration, deletes an account, makes or revokes an API token, or invites someone
+  to join as staff. Check the audit log if it was not expected.
+- **The person is told too.** Whoever the change is about gets an email and an entry in their
+  security activity. It says an administrator did it, not which one; the audit log has the name.
 </details>
 
 <details>
@@ -900,8 +904,10 @@ token. Vault cannot make a vault for anyone (only their master password can), so
 
 - **A new user** gets an emailed invitation, and is the account once they sign up with it. The
   username is the email address.
+  They keep the same SCIM id after they join. An invitation lasts 30 days; after that, or when
+  staff withdraw it, the directory finds no such user and can create them again.
 - **Deactivated** (`active: false`) disables the account and signs it out everywhere;
-  reactivated enables it.
+  reactivated enables it. Someone who has not joined yet has their invitation withdrawn.
 - **Deleted** offboards the account: disabled, signed out, out of every organization. The vault
   itself is kept; staff delete accounts in the console.
 - **Groups** are not provisioned. Joining an organization needs its admins' fingerprint check.
@@ -915,7 +921,8 @@ quick on a server with thousands of people.
 
 - **Search** by email, label or account id.
 - **Status chips** with counts: Active, Disabled, *Inactive 90 days* and *Never signed in*.
-- **Filters** by role and by two-factor sign-in, and sort by newest, last sign-in or email.
+- **Filters** by role (or any staff role), by two-factor sign-in and by who misses the server
+  policy, and sort by newest, last sign-in or email.
 - **Select** rows (or a whole page) to disable, enable, sign out everywhere or reset two-factor
   sign-in for all of them at once. Each one is checked and recorded in the audit log as if it
   were done alone; the toast says which ones could not be done and why.
@@ -925,8 +932,9 @@ quick on a server with thousands of people.
   The account's actions are there too: label, role, sign out everywhere, reset two-factor, reset
   the account password, disable, offboard and delete.
 
-**Audit log** has the same kind of search, plus a filter by action and a date range; CSV and
-JSON still download the whole log.
+**Audit log** has the same kind of search, plus a filter by action and a date range. CSV and
+JSON download what the search and filters match, or the whole log without them. Each download is
+itself recorded.
 </details>
 
 <details>
@@ -960,7 +968,8 @@ Admin console → **System**:
   the last one ran) and has **Back up now**. The settings themselves (`BACKUP_PASSPHRASE`,
   `BACKUP_DIR`, `BACKUP_S3_*`) stay on the host, because a backup contains this database and must
   not hold its own key. Back up now is picked up by the server within a minute.
-- **Email templates**: for the invitation and the new sign-in notice, set your own subject and
+- **Email templates**: for the sign-up code, the invitation, an approved vault request, the
+  account password reset link and the new sign-in notice, set your own subject and
   a message that goes above the standard text, such as a welcome or who to ask. Links, codes and
   security advice are always included. `{server}` becomes the server's name. Use **Preview**
   to check, and **Use the standard email** to undo.

@@ -121,6 +121,14 @@ export function securityNotice(origin: string, what: string, device: string, ip:
   }
 }
 
+/** The people who run the server changed this person's account. */
+export function staffNotice(origin: string, what: string, next: string, at: string): Omit<Message, 'to'> {
+  return {
+    subject: `Vault: ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
+    text: `${what} by the people who run the Vault server at ${origin}.\n\nWhen: ${at}\n${next ? `\n${next}\n` : ''}\nNobody who runs the server can open your vault. If you did not expect this, ask them.\n\n— Vault at ${origin}`,
+  }
+}
+
 /** A reset was asked for, but the account has no account password to reset. */
 export function noAccountPasswordMessage(origin: string): Omit<Message, 'to'> {
   return {

@@ -358,15 +358,18 @@ remain readable only with each person's master password.
 An access token taken from an administrator's browser lets the thief act as that administrator
 until the session ends. Three things limit what it can do:
 
-- **Sensitive actions need the master password recently.** These are role changes, deleting or
-  offboarding accounts, resetting someone's two-factor or account password, bulk changes,
+- **Sensitive actions need the master password recently.** These are role changes, disabling,
+  deleting or offboarding accounts, resetting someone's two-factor or account password, bulk changes,
   server settings and deleting an organization. They need the master password's proof from
   that device in the last ten minutes. A sign-in counts; a refresh does not. The proof is
   checked like a sign-in and is rate-limited per account.
 - **`requireStaffTwoFactor`** keeps any staff account without two-factor sign-in out of the
   console, so a phished password alone does not reach it.
-- **Changes are announced.** A role change, a policy or registration change and a deletion are
-  emailed to the other owners and admins, so a quiet takeover is noticed.
+- **Changes are announced.** A role change, a policy or registration change, a deletion, an API
+  token made or revoked and an invitation to join as staff are emailed to the other owners and
+  admins, so a quiet takeover is noticed. The person whose account was changed is told as well, by
+  email and in their own activity list.
+- **Taking the audit log away is recorded.** Each download is an entry in it, with its filters.
 
 The audit log remains the record. Admins still cannot read vault contents with any of this.
 
@@ -401,7 +404,9 @@ bound it:
 
 A stolen token with `users.write` could disable or offboard accounts, which is disruptive but
 does not read anything and is in the audit log under the token's name. Through SCIM, a
-directory can only invite, disable, enable and offboard. It cannot delete a vault.
+directory can only invite, disable, enable and offboard. It cannot delete a vault. Its withdrawal of
+an invitation reaches the code that works now, also when staff sent a fresh one, and the account
+made with it, whatever address that account uses.
 
 ### A21a7 — Website icons (design refresh, 2026-11-27)
 

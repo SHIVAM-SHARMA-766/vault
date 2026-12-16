@@ -275,13 +275,14 @@ export async function register(app: App, event: LambdaEvent): Promise<LambdaResp
   let label: string | undefined
   let role: string | undefined
   let company = false
-  // A company invitation is claimed even while registration is open, so the
-  // grant it carries is not lost (decisions/0033).
   if (viaSso && !(await provisionTicket(app, ssoTicket, email))) {
     await app.store.delete(emailPk(digest), EMAIL_SK)
     throw registrationRefused()
   }
-  if ((!open && !viaSso && !approved) || (usable && pending!['company'] === true)) {
+  // A good code is claimed however the person may join, even while registration
+  // is open: otherwise the role or company it carries (decisions/0033) is lost,
+  // and the code still works for someone else.
+  if ((!open && !viaSso && !approved) || usable) {
     const invite = await claimInvite(app, inviteCode, userId)
     if (!invite) {
       // Lost a race for the same code. Give the address back.

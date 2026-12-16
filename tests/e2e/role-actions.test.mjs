@@ -23,7 +23,8 @@ test('an admin, support and a viewer see no action the server would refuse', asy
     for (const [who, role] of [['ada', 'admin'], ['amir', 'admin'], ['sam', 'support'], ['vera', 'viewer']]) {
       await open(owner, who)
       await owner.selectOption('.admin-detail select[aria-label="Role"]', role)
-      await owner.waitForFunction((v) => document.querySelector('.admin-detail select[aria-label="Role"]')?.value === v, role)
+      await owner.getByRole('button', { name: 'Change role' }).click()
+      await owner.getByRole('button', { name: 'Change role' }).waitFor({ state: 'detached' })
       await shut(owner)
     }
     // An invitation to join as staff, which only an owner may send again.

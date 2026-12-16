@@ -21,6 +21,7 @@ test('the owner sees each role, what it may do, and who holds it; support does n
     await side(owner, 'Users').click()
     await owner.getByRole('button', { name: 'Open sam@example.test' }).click()
     await owner.selectOption('.admin-detail select[aria-label="Role"]', 'support')
+    await owner.getByRole('button', { name: 'Change role' }).click()
     await owner.waitForSelector('text=Role set to Support', { state: 'attached' })
     await owner.locator('.admin-detail .role-help').getByRole('link', { name: 'What each role may do' }).click()
 

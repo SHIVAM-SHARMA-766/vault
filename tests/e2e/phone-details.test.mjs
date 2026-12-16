@@ -65,8 +65,8 @@ test('phone: one main heading on every page, and actions beside what they act on
     await page.fill('#inv-label', 'Eve')
     await page.getByRole('button', { name: 'Create invitation' }).click()
     const middle = async (name) => { const b = await page.getByRole('button', { name }).boundingBox(); return b.y + b.height / 2 }
-    await page.getByRole('button', { name: 'Revoke invitation' }).waitFor()
-    assert.ok(Math.abs(await middle('Send the invitation for Eve again') - await middle('Revoke invitation')) <= 1)
+    await page.getByRole('button', { name: 'Revoke the invitation for Eve' }).waitFor()
+    assert.ok(Math.abs(await middle('Send the invitation for Eve again') - await middle('Revoke the invitation for Eve')) <= 1)
     assert.deepEqual(s.errors, [])
   } finally {
     await s.stop()

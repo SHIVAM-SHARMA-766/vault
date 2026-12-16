@@ -55,10 +55,10 @@ test('reports come as JSON or CSV; a cell that looks like a formula is defused',
   const csv = await dispatch(h.app, { rawPath: '/api/admin/reports/two-factor', rawQueryString: 'format=csv', headers: { 'x-vault-auth': `Bearer ${owner}` }, requestContext: { http: { method: 'GET', sourceIp: '203.0.113.7' } } })
   assert.equal(csv.statusCode, 200)
   assert.match(String(csv.headers?.['content-type']), /text\/csv/)
-  assert.match(csv.body, /^account,role,status,two_factor,last_sign_in\n/)
-  assert.equal(csv.body.split('\n').length, 5)
+  assert.match(csv.body, /^account,role,status,two_factor,last_sign_in\r\n/)
+  assert.equal(csv.body.split('\r\n').length, 5)
   assert.equal((await h.request('GET', '/api/admin/reports/nope', { token: owner })).status, 404)
-  assert.equal(toCsv({ columns: ['a'], rows: [['=HYPERLINK("x")'], ['+1'], ['plain']] }), 'a\n"\'=HYPERLINK(""x"")"\n"\'+1"\nplain')
+  assert.equal(toCsv({ columns: ['a'], rows: [['=HYPERLINK("x")'], ['+1'], ['plain']] }), 'a\r\n"\'=HYPERLINK(""x"")"\r\n"\'+1"\r\nplain')
 })
 
 test('the weekly digest goes to owners and admins once a week, and can be turned off', async () => {

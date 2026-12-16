@@ -13,6 +13,7 @@ import { HttpError, type LambdaEvent, type LambdaResponse, badRequest, json, not
 import { SYSTEM_PK } from './keys.js'
 import { enforce, API_LIMIT } from './ratelimit.js'
 import type { Permission } from './roles.js'
+import { alertStaff } from './routes/admin.js'
 import { audit } from './system.js'
 
 export const TOKEN_SCOPES = ['overview.read', 'users.read', 'users.write', 'invites.read', 'invites.write', 'audit.read', 'scim'] as const
@@ -86,16 +87,18 @@ export async function createToken(app: App, actor: string, event: LambdaEvent): 
   const at = new Date(app.now()).toISOString()
   const scopes = [...new Set(b.scopes as TokenScope[])]
   const expiresAt = days === null ? null : new Date(app.now() + (days as number) * 86_400_000).toISOString()
+  await audit(app, actor, 'token.create', `token:${id}`, `${name} (${scopes.join(' ')}${expiresAt ? '' : ', no expiry'})`)
   await app.store.put({ pk: SYSTEM_PK, sk: tokenSk(id), id, name, scopes, createdBy: actor, createdAt: at, expiresAt, secretHash: hash(secret).toString('base64url') }, { mustNotExist: true })
-  await audit(app, actor, 'token.create', `token:${id}`, `${name} (${scopes.join(' ')})`)
+  void alertStaff(app, actor, `made the API token "${name}" (${scopes.join(', ')})`)
   return json(201, { token: `vault_pat_${id}.${secret}`, info: { id, name, scopes, createdBy: actor, createdAt: at, expiresAt } })
 }
 
 export async function revokeToken(app: App, actor: string, id: string): Promise<LambdaResponse> {
   const row = await app.store.get(SYSTEM_PK, tokenSk(id))
   if (!row) throw notFound()
-  await app.store.delete(SYSTEM_PK, tokenSk(id))
   await audit(app, actor, 'token.revoke', `token:${id}`, String(row['name']))
+  await app.store.delete(SYSTEM_PK, tokenSk(id))
+  void alertStaff(app, actor, `revoked the API token "${String(row['name'])}"`)
   return json(200, { ok: true })
 }
 

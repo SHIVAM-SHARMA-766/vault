@@ -18,6 +18,8 @@ export const ACTIONS: Record<string, string> = {
   'settings.profile': 'Changed the server profile',
   'settings.templates': 'Changed email templates',
   'mail.test': 'Sent a test email',
+  'mail.digest': 'Sent the weekly summary now',
+  'audit.export': 'Exported the audit log',
   'invite.create': 'Created invitation',
   'invite.bulk': 'Invited people in bulk',
   'invite.resend': 'Resent an invitation',
@@ -88,8 +90,8 @@ export function Audit() {
     <Section title="Audit log" sub="Every admin action, kept as long as the audit retention policy says. Written before the action runs, so nothing here happens unrecorded."
              actions={<>
                {(['csv', 'json'] as const).map((f) => (
-                 <button key={f} className="btn btn-secondary btn-sm" onClick={async () => {
-                   try { download(`vault-audit-${new Date().toISOString().slice(0, 10)}.${f}`, await api.admin.auditExport(await session.token(), f), f === 'csv' ? 'text/csv' : 'application/json') }
+                 <button key={f} className="btn btn-secondary btn-sm" title={`Download ${filtered ? 'what the filters match' : 'the whole log'} as ${f.toUpperCase()}`} onClick={async () => {
+                   try { download(`vault-audit-${new Date().toISOString().slice(0, 10)}.${f}`, await api.admin.auditExport(await session.token(), f, query), f === 'csv' ? 'text/csv' : 'application/json') }
                    catch (err) { toast(err instanceof Error ? err.message : 'Could not export.', 'error') }
                  }}><IconDownload size={15} />{f.toUpperCase()}</button>
                ))}

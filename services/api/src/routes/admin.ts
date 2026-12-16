@@ -1,10 +1,11 @@
 // The operator's routes. Everything here manages accounts and the service; none
-// of it can read a vault. The server holds no key for entry content and stores
-// addresses only as digests, so the most an admin can learn about an account is
-// when it was created, when it last signed in, and how many items it holds.
+// of it can read a vault: the server holds no key for entry content. What staff
+// can learn about an account is its address (its username, decisions/0037),
+// its devices and when it signed in, the organizations it is in, and how many
+// items it holds.
 //
 // Access is by account and role: owners are the addresses in ADMIN_EMAILS, and
-// owners grant admin, marketing and viewer to other accounts. Each route names
+// owners grant the other staff roles to accounts. Each route names
 // the permission it needs; roles.ts maps roles to permissions. See
 // decisions/0006-admin-panel.md and 0007-roles-and-site-editing.md.
 
@@ -48,7 +49,12 @@ import { BREACH_LIMIT } from '../breach.js'
 import { PUBLIC_LIMIT } from './desk.js'
 import { RUN_LIMIT } from './backups.js'
 import { CREATE_LIMIT, OPEN_LIMIT } from './shares.js'
-import { API_LIMIT, AUTH_LIMIT, SSO_LIMIT, enforce, type Limit } from '../ratelimit.js'
+import { API_LIMIT, AUTH_LIMIT, PROOF_LIMIT, SSO_LIMIT, STAFF_MAIL_LIMIT, enforce, type Limit } from '../ratelimit.js'
+import { INACTIVE_DAYS } from '../stats.js'
+import { toCsv } from './insights.js'
+import { moveScimInvite } from './scim.js'
+import { MAIL_LIMIT } from './signup.js'
+import { tellPerson } from '../staff-notice.js'
 import {
   ALL_PERMISSIONS,
   ALL_ROLES,
@@ -107,19 +113,19 @@ export async function guard(app: App, userId: string, permission: Permission): P
 }
 
 /** Tells the other owners and admins about a change to who runs this server
- *  or how (phase 3): a role, a policy, registration, a deleted account. Best
- *  effort, after the change; the audit log is the record. */
-export async function alertStaff(app: App, actor: string, what: string): Promise<void> {
+ *  or how (phase 3): a role, a policy, registration, a deleted account, an API
+ *  token. Whoever it is `about` has a message of their own. Best effort, after the change; the audit log is the record. */
+export async function alertStaff(app: App, actor: string, what: string, about?: string): Promise<void> {
   if (!app.mailer) return
   try {
     const registry = await listRegistry(app)
     const by = registry.find((r) => r.userId === actor)
-    const who = (by && (emailOf(app, by) ?? by.label)) || 'An administrator'
+    const who = (by && (emailOf(app, by) ?? by.label)) || (actor.startsWith('token:') && (await tokenLabels(app)).get(actor)) || 'An administrator'
     const { profile } = await getSettings(app)
     const name = profile.name || 'Vault'
-    const text = `${who} ${what} on ${name} (${app.config.origin}) at ${new Date(app.now()).toUTCString()}.\n\nIf you did not expect this, check Admin console → Audit log, and the account that did it.\n\nSent to every owner and admin of this server.`
+    const text = `${who} ${what} on ${name} (${app.config.origin}) at ${new Date(app.now()).toUTCString()}.\n\nIf you did not expect this, check Admin console → Audit log, and the account that did it.\n\nSent to the owners and admins of this server.`
     for (const r of registry) {
-      if (r.userId === actor || r.disabled) continue
+      if (r.userId === actor || r.userId === about || r.disabled) continue
       const role = roleFromDigest(app, r.emailDigest, r.role)
       if (role !== 'owner' && role !== 'admin') continue
       const to = emailOf(app, r)
@@ -161,9 +167,6 @@ async function summarize(app: App, reg: RegistryEntry, policy: ServerPolicy): Pr
     policyGap: serverPolicyGap(policy, profile ?? null) !== null,
   }
 }
-
-/** Not signed in for this long: "inactive" in the list and the overview. */
-export const INACTIVE_DAYS = 90
 
 /** Counts that read every vault (items, sessions) and shared collection: kept
  *  for a few minutes, so opening the overview is cheap; Refresh there asks for
@@ -246,7 +249,8 @@ export async function overview(app: App, event: LambdaEvent): Promise<LambdaResp
 export async function testMail(app: App, actor: string, event: LambdaEvent): Promise<LambdaResponse> {
   if (!app.mailer) throw new HttpError(503, 'unavailable', 'Mail is not set up on this server (SMTP_HOST).')
   const to = requireEmail(parseJsonBody<{ to?: unknown }>(event).to)
-  await audit(app, actor, 'mail.test')
+  await enforce(app.store, 'staff-mail', actor, STAFF_MAIL_LIMIT, app.now())
+  await audit(app, actor, 'mail.test', undefined, to)
   try {
     await app.mailer.send({ to, subject: 'Vault test message', text: `This is a test message from the Vault server at ${app.config.origin}. Mail is working.` })
   } catch (err) {
@@ -265,17 +269,21 @@ export async function deleteOrgAsOperator(app: App, actor: string, orgId: string
 }
 
 const USER_SORTS = ['created', 'lastLogin', 'email'] as const
+/** A role in the list's filter that stands for every staff role. */
+const STAFF_FILTER = 'staff'
 const USER_STATUSES = ['active', 'disabled', 'inactive', 'never'] as const
 
 /** The users list (Phase 1 of the admin console): searched, filtered, sorted
  *  and paged on the server, so a server with thousands of accounts sends one
- *  page. Query: q, role, status, twoFactor (on|off), sort, dir, offset, limit. */
+ *  page. Query: q, role (or staff), status, twoFactor (on|off), policy (miss),
+ *  sort, dir, offset, limit. */
 export async function listUsers(app: App, event: LambdaEvent): Promise<LambdaResponse> {
   const q = Object.fromEntries(new URLSearchParams(event.rawQueryString ?? '')) as Record<string, string>
   const text = (q['q'] ?? '').trim().toLowerCase().slice(0, 200)
   const role = q['role'] ?? ''
   const status = (USER_STATUSES as readonly string[]).includes(q['status'] ?? '') ? q['status']! : ''
   const twoFactor = q['twoFactor'] === 'on' || q['twoFactor'] === 'off' ? q['twoFactor'] : ''
+  const misses = q['policy'] === 'miss'
   const sort = (USER_SORTS as readonly string[]).includes(q['sort'] ?? '') ? q['sort']! : 'created'
   const dir = q['dir'] === 'asc' ? 1 : -1
   const offset = Math.max(0, Math.floor(Number(q['offset'] ?? 0)) || 0)
@@ -283,34 +291,37 @@ export async function listUsers(app: App, event: LambdaEvent): Promise<LambdaRes
 
   const [registry, { policy }] = await Promise.all([listRegistry(app), getSettings(app)])
   const since = inactiveSince(app)
-  const inactive = (r: RegistryEntry) => !r.disabled && (!r.lastLoginAt || Date.parse(r.lastLoginAt) < since)
+  // As "Needs attention" counts them: someone who never signed in is not
+  // inactive, and a disabled account is neither.
+  const inactive = (r: RegistryEntry) => !r.disabled && !!r.lastLoginAt && Date.parse(r.lastLoginAt) < since
+  const never = (r: RegistryEntry) => !r.disabled && !r.lastLoginAt
   const counts = {
     all: registry.length,
     active: registry.filter((r) => !r.disabled).length,
     disabled: registry.filter((r) => r.disabled).length,
     inactive: registry.filter(inactive).length,
-    never: registry.filter((r) => !r.lastLoginAt).length,
+    never: registry.filter(never).length,
   }
   const rows = registry.map((r) => ({ r, email: emailOf(app, r), role: roleFromDigest(app, r.emailDigest, r.role) }))
   let matched = rows.filter(({ r, email, role: rr }) => {
     if (text && !(email ?? '').toLowerCase().includes(text) && !(r.label ?? '').toLowerCase().includes(text) && !r.userId.startsWith(text)) return false
-    if (role && rr !== role) return false
+    if (role && (role === STAFF_FILTER ? rr === 'user' : rr !== role)) return false
     if (status === 'active' && r.disabled) return false
     if (status === 'disabled' && !r.disabled) return false
     if (status === 'inactive' && !inactive(r)) return false
-    if (status === 'never' && r.lastLoginAt) return false
+    if (status === 'never' && !never(r)) return false
     return true
   })
   const key = (x: (typeof rows)[number]) => sort === 'email' ? (x.email ?? x.r.label ?? '~').toLowerCase() : sort === 'lastLogin' ? x.r.lastLoginAt ?? '' : x.r.createdAt
   matched.sort((a, b) => dir * key(a).localeCompare(key(b)) || a.r.userId.localeCompare(b.r.userId))
 
-  // Two-factor lives in each profile: a filter on it reads the matched
+  // Two-factor and the policy live in each profile: a filter on them reads the matched
   // profiles (one read each), a page reads only its own.
   let users: UserSummary[]
   let total: number
-  if (twoFactor) {
+  if (twoFactor || misses) {
     const all = await mapLimit(matched, (x) => summarize(app, x.r, policy))
-    const kept = all.filter((u) => u.twoFactor === (twoFactor === 'on'))
+    const kept = all.filter((u) => (!twoFactor || u.twoFactor === (twoFactor === 'on')) && (!misses || u.policyGap))
     total = kept.length
     users = kept.slice(offset, offset + limit)
   } else {
@@ -372,16 +383,12 @@ export async function bulkUsers(app: App, actor: string, actorRole: Role, event:
   for (const id of new Set(body.ids as string[])) {
     try {
       if (action === 'disable' || action === 'enable') {
-        const reg = await targetUser(app, actor, actorRole, id, false)
-        if ((action === 'disable') !== (reg.disabled === true)) {
-          await audit(app, actor, action === 'disable' ? 'user.disable' : 'user.enable', id, 'bulk')
-          await putRegistry(app, { ...fieldsOf(reg), disabled: action === 'disable' })
-          if (action === 'disable') await revokeAllSessions(app, id)
-        }
+        await setAccountDisabled(app, actor, actorRole, id, action === 'disable', 'bulk')
       } else if (action === 'signout') {
         await targetUser(app, actor, actorRole, id, false)
         await audit(app, actor, 'user.revoke-sessions', id, 'bulk')
         await revokeAllSessions(app, id)
+        await tellPerson(app, id, 'staff-signed-out')
       } else {
         await resetTwoFactor(app, actor, actorRole, id)
       }
@@ -430,6 +437,8 @@ async function targetUser(app: App, actor: string, actorRole: Role, id: string, 
   return reg
 }
 
+const aRole = (role: string): string => ({ user: 'a plain user', admin: 'an admin', support: 'support staff', marketing: 'marketing staff', viewer: 'a viewer' })[role] ?? role
+
 export async function setRole(app: App, actor: string, actorRole: Role, event: LambdaEvent, id: string): Promise<LambdaResponse> {
   const reg = await targetUser(app, actor, actorRole, id, false)
   if (app.adminDigests.has(reg.emailDigest)) throw badRequest('Owners are set in the host configuration, not here.')
@@ -438,10 +447,15 @@ export async function setRole(app: App, actor: string, actorRole: Role, event: L
     throw badRequest(`role must be one of: ${GRANTABLE_ROLES.join(', ')}.`)
   }
   const role = body.role as GrantableRole
-  await audit(app, actor, 'user.role', id, role)
+  const before = roleFromDigest(app, reg.emailDigest, reg.role)
+  if (role === before) return json(200, { ok: true })
+  await audit(app, actor, 'user.role', id, `${before} → ${role}`)
   const { role: _old, ...rest } = fieldsOf(reg)
   await putRegistry(app, { ...rest, ...(role !== 'user' ? { role } : {}) })
-  void alertStaff(app, actor, `made ${emailOf(app, reg) ?? reg.label ?? 'an account'} ${role === 'user' ? 'a plain user' : `${/^[aeiou]/.test(role) ? 'an' : 'a'} ${role}`}`)
+  void alertStaff(app, actor, `made ${emailOf(app, reg) ?? reg.label ?? 'an account'} ${aRole(role)}`, id)
+  await tellPerson(app, id, 'staff-role', { next: role === 'user'
+    ? 'You no longer work the admin console. Your own vault is unchanged.'
+    : `You are now ${aRole(role)}. Open the admin console from the account menu: ${app.config.origin}/app/console` })
   return json(200, { ok: true })
 }
 
@@ -450,6 +464,7 @@ export async function setLabel(app: App, actor: string, actorRole: Role, event: 
   const body = parseJsonBody<{ label?: unknown }>(event)
   if (typeof body.label !== 'string' || body.label.length > 80) throw badRequest('label must be a string of at most 80 characters.')
   const label = body.label.trim()
+  if (label === (reg.label ?? '')) return json(200, { ok: true })
   await audit(app, actor, 'user.label', id, label)
   const { label: _old, ...rest } = fieldsOf(reg)
   await putRegistry(app, { ...rest, ...(label ? { label } : {}) })
@@ -457,12 +472,9 @@ export async function setLabel(app: App, actor: string, actorRole: Role, event: 
 }
 
 export async function setDisabled(app: App, actor: string, actorRole: Role, event: LambdaEvent, id: string): Promise<LambdaResponse> {
-  const reg = await targetUser(app, actor, actorRole, id, false)
   const body = parseJsonBody<{ disabled?: unknown }>(event)
   if (typeof body.disabled !== 'boolean') throw badRequest('disabled must be true or false.')
-  await audit(app, actor, body.disabled ? 'user.disable' : 'user.enable', id)
-  await putRegistry(app, { ...fieldsOf(reg), disabled: body.disabled })
-  if (body.disabled) await revokeAllSessions(app, id)
+  await setAccountDisabled(app, actor, actorRole, id, body.disabled)
   return json(200, { ok: true })
 }
 
@@ -479,23 +491,30 @@ export async function offboard(app: App, actor: string, actorRole: Role, id: str
   await putRegistry(app, { ...fieldsOf(reg), disabled: true })
   await revokeAllSessions(app, id)
   await leaveAllOrgs(app, id, false)
+  forgetHeavyStats(app)
+  if (!reg.disabled) await tellPerson(app, id, 'staff-disabled')
   return json(200, { ok: true })
 }
 
-/** Disables or enables an account, checked and audited as from the console
- *  (for SCIM, phase 5). Disabling signs it out everywhere. */
+/** Disables or enables an account: from the console, for many at once, and for
+ *  SCIM (phase 5). Disabling signs it out everywhere. An account already so is
+ *  left alone, with nothing in the audit log. */
 export async function setAccountDisabled(app: App, actor: string, actorRole: Role, id: string, disabled: boolean, detail?: string): Promise<void> {
   const reg = await targetUser(app, actor, actorRole, id, false)
   if ((reg.disabled === true) === disabled) return
   await audit(app, actor, disabled ? 'user.disable' : 'user.enable', id, detail)
   await putRegistry(app, { ...fieldsOf(reg), disabled })
   if (disabled) await revokeAllSessions(app, id)
+  forgetHeavyStats(app)
+  await tellPerson(app, id, disabled ? 'staff-disabled' : 'staff-enabled')
 }
 
 export async function revokeSessions(app: App, actor: string, actorRole: Role, id: string): Promise<LambdaResponse> {
   await targetUser(app, actor, actorRole, id, true)
   await audit(app, actor, 'user.revoke-sessions', id)
   await revokeAllSessions(app, id)
+  forgetHeavyStats(app)
+  if (id !== actor) await tellPerson(app, id, 'staff-signed-out')
   return json(200, { ok: true })
 }
 
@@ -505,9 +524,11 @@ export async function resetTwoFactor(app: App, actor: string, actorRole: Role, i
   await targetUser(app, actor, actorRole, id, false)
   const profile = await app.store.get(userPk(id), PROFILE_SK)
   if (!profile) throw notFound()
+  if (!hasSecondFactor(profile)) return json(200, { ok: true })
   await audit(app, actor, 'user.reset-2fa', id)
   const { totp: _t, recoveryCodes: _r, pendingTotp: _p, webauthn: _w, pendingWebauthn: _pw, webauthnLogin: _wl, ...rest } = profile
   await app.store.put(rest as typeof profile)
+  await tellPerson(app, id, 'staff-reset-2fa')
   return json(200, { ok: true })
 }
 
@@ -518,6 +539,7 @@ export async function resetAccountPassword(app: App, actor: string, actorRole: R
   await targetUser(app, actor, actorRole, id, false)
   await audit(app, actor, 'user.reset-account-password', id)
   await clearPassword(app, id)
+  await tellPerson(app, id, 'staff-reset-account-password')
   return json(200, { ok: true })
 }
 
@@ -543,9 +565,13 @@ export async function deleteUser(app: App, actor: string, actorRole: Role, event
   if (body.confirm !== id) throw badRequest('Send the user id as "confirm" to delete an account.')
   const { owned } = await leaveAllOrgs(app, id, true)
   if (owned.length) throw new HttpError(409, 'conflict', `This account owns ${owned.length} organization(s) (${owned.join(', ')}). Delete them first under Organizations.`)
-  await audit(app, actor, 'user.delete', id, reg.label)
-  const gone = emailOf(app, reg) ?? reg.label ?? 'an account'
+  const to = emailOf(app, reg)
+  const gone = to ?? reg.label ?? 'an account'
+  // Its page is gone afterwards, so the record keeps who it was.
+  await audit(app, actor, 'user.delete', id, [...new Set([to, reg.label])].filter(Boolean).join(' · ') || undefined)
   await eraseAccount(app, id, reg.emailDigest)
+  forgetHeavyStats(app)
+  await tellPerson(app, id, 'staff-deleted', { to })
   void alertStaff(app, actor, `deleted the account ${gone}`)
   return json(200, { ok: true })
 }
@@ -575,50 +601,60 @@ export async function putSettingsRoute(app: App, actor: string, event: LambdaEve
     throw badRequest('Send registration, profile, policy or templates.')
   }
   const current = await getSettings(app)
-  let registration = current.registration
+  const patch: Partial<Settings> = {}
   if (body.registration !== undefined) {
     if (!featuresOf(app.config.edition).invitations) throw badRequest('A personal Vault has one account; there is no registration to change.')
     if (!REGISTRATION_MODES.includes(body.registration as RegistrationMode)) {
       throw badRequest(`registration must be one of: ${REGISTRATION_MODES.join(', ')}.`)
     }
-    registration = body.registration as RegistrationMode
-    await audit(app, actor, 'settings.registration', undefined, registration)
+    if (body.registration !== current.registration) patch.registration = body.registration as RegistrationMode
   }
-  let profile = current.profile
   if (body.profile !== undefined) {
-    profile = requireProfile(body.profile)
-    await audit(app, actor, 'settings.profile', undefined, profile.supportEmail || undefined)
+    const profile = requireProfile(body.profile, current.profile)
+    if (changed(current.profile, profile).length) patch.profile = profile
   }
-  let policy = current.policy
   if (body.policy !== undefined) {
-    policy = requirePolicy(body.policy)
-    // A list that shuts out the person saving it would lock them out at their next refresh.
+    const policy = requirePolicy(body.policy, current.policy)
+    const diff = changed(current.policy, policy)
+    // A list that shuts out the person saving it would lock them out at their
+    // next refresh. Only when the list changes: an owner, who may sign in from
+    // anywhere, can still save the other policies from outside it.
     const ip = event.requestContext.http.sourceIp
-    if (!allowedFrom(policy.allowedNetworks, ip)) throw badRequest(`Your own address (${ip}) is not in the sign-in list. Add it first, or you would be signed out.`)
-    if (policy.requireSso && !ssoOf(app)) throw badRequest('Single sign-on is not set up on this server (OIDC_ISSUER or SAML_IDP_SSO_URL), so it cannot be required.')
+    if (diff.includes('allowedNetworks') && !allowedFrom(policy.allowedNetworks, ip)) throw badRequest(`Your own address (${ip}) is not in the sign-in list. Add it first, or you would be signed out.`)
+    if (diff.includes('requireSso') && policy.requireSso && !ssoOf(app)) throw badRequest('Single sign-on is not set up on this server (OIDC_ISSUER or SAML_IDP_SSO_URL), so it cannot be required.')
     if (policy.requireStaffTwoFactor && !current.policy.requireStaffTwoFactor && !hasSecondFactor(await app.store.get(userPk(actor), PROFILE_SK))) {
       throw badRequest('Turn on two-factor sign-in for your own account first (Settings → Security), or this policy would shut you out of the admin console.')
     }
-    await audit(app, actor, 'settings.policy', undefined, describePolicy(policy))
+    if (diff.length) patch.policy = policy
   }
-  let templates = current.templates
   if (body.templates !== undefined) {
-    templates = requireTemplates(body.templates)
-    await audit(app, actor, 'settings.templates', undefined, Object.keys(templates).join(',') || 'defaults')
+    const templates = requireTemplates(body.templates, current.templates)
+    if (JSON.stringify(templates) !== JSON.stringify(current.templates)) patch.templates = templates
   }
-  await putSettings(app, { registration, profile, policy, templates, updatedAt: new Date(app.now()).toISOString() })
-  if (registration !== current.registration) void alertStaff(app, actor, `changed registration to "${registration}"`)
-  if (body.policy !== undefined && describePolicy(policy) !== describePolicy(current.policy)) void alertStaff(app, actor, `changed the server policies (${describePolicy(policy)})`)
+  // Everything is checked by now, so a refused request leaves no record.
+  if (patch.registration) await audit(app, actor, 'settings.registration', undefined, `${current.registration} → ${patch.registration}`)
+  if (patch.profile) await audit(app, actor, 'settings.profile', undefined, changed(current.profile, patch.profile).map((k) => PROFILE_WORDS[k]).join(', '))
+  if (patch.policy) await audit(app, actor, 'settings.policy', undefined, describePolicy(patch.policy))
+  if (patch.templates) await audit(app, actor, 'settings.templates', undefined, Object.keys(patch.templates).join(',') || 'defaults')
+  // Read again: a card another administrator saved meanwhile is not undone.
+  if (Object.keys(patch).length) await putSettings(app, { ...(await getSettings(app)), ...patch, updatedAt: new Date(app.now()).toISOString() })
+  if (patch.registration) void alertStaff(app, actor, `changed registration to "${patch.registration}"`)
+  if (patch.policy) void alertStaff(app, actor, `changed the server policies (${describePolicy(patch.policy)})`)
   // A shortened retention period takes effect now, not at the next pass.
-  if (policy.activityDays < current.policy.activityDays || policy.auditDays < current.policy.auditDays) await applyRetention(app)
+  if (patch.policy && (patch.policy.activityDays < current.policy.activityDays || patch.policy.auditDays < current.policy.auditDays)) await applyRetention(app)
   return json(200, { ok: true })
 }
 
-/** The server policy, as an admin sends it: every field must be one of the
- *  offered choices, so a typo is refused rather than silently defaulted. */
-export function requirePolicy(value: unknown): ServerPolicy {
+/** The fields that differ between two settings of the same shape. */
+const changed = <T extends object>(a: T, b: T): (keyof T)[] => (Object.keys(b) as (keyof T)[]).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+const PROFILE_WORDS: Record<keyof InstanceProfile, string> = { name: 'name', supportEmail: 'support email', supportUrl: 'help page', accent: 'accent color', logo: 'logo' }
+
+/** The server policy, as an admin sends it: the fields to change, the others
+ *  staying as they are. Each must be one of the offered choices, so a typo is
+ *  refused rather than silently defaulted. */
+export function requirePolicy(value: unknown, current: ServerPolicy): ServerPolicy {
   if (!value || typeof value !== 'object') throw badRequest('policy must be an object.')
-  const v = value as Record<string, unknown>
+  const v: Record<string, unknown> = { ...current, ...value }
   for (const k of ['requireTwoFactor', 'shareLinks']) if (typeof v[k] !== 'boolean') throw badRequest(`policy.${k} must be true or false.`)
   requireNetworks(v['allowedNetworks'] ?? [])
   for (const k of Object.keys(POLICY_CHOICES) as (keyof typeof POLICY_CHOICES)[]) {
@@ -645,10 +681,11 @@ function describePolicy(p: ServerPolicy): string {
   ].filter(Boolean).join(' ')
 }
 
-/** The instance profile, as an admin sends it. Every field may be empty. */
-export function requireProfile(value: unknown): InstanceProfile {
+/** The instance profile, as an admin sends it: the fields to change, the others
+ *  staying as they are. Every field may be empty. */
+export function requireProfile(value: unknown, current: InstanceProfile): InstanceProfile {
   if (!value || typeof value !== 'object') throw badRequest('profile must be an object.')
-  const v = value as Record<string, unknown>
+  const v: Record<string, unknown> = { ...current, ...value }
   const text = (k: string, max: number) => {
     const x = v[k] ?? ''
     if (typeof x !== 'string') throw badRequest(`profile.${k} must be text.`)
@@ -718,13 +755,26 @@ async function closedWarning(app: App): Promise<{ warning?: string }> {
   return registration === 'closed' ? { warning: 'Registration is closed, so these invitations will not work until you set it to Invite only (Overview → Registration).' } : {}
 }
 
+/** An invitation creates an account, so it is no use to someone who has one. */
+const hasAccount = async (app: App, email: string) => !!(await app.store.get(emailPk(emailDigest(email, app.config.pepper)), EMAIL_SK))
+const ALREADY = 'already has an account here'
+async function refuseExisting(app: App, email: string): Promise<void> {
+  if (email && await hasAccount(app, email)) throw new HttpError(409, 'conflict', `${email} ${ALREADY}, so an invitation would not work. Ask them to sign in.`)
+}
+
+/** Joining as staff is a change to who runs the server: the others are told. */
+function alertStaffInvite(app: App, actor: string, who: string, role: unknown): void {
+  if (role !== 'user') void alertStaff(app, actor, `invited ${who} to join as ${aRole(String(role))}`)
+}
+
 /** At most this many invitations in one request. */
 export const BULK_INVITE_MAX = 100
 
 /** Many invitations at once: a list of people (an address, and a name the
  *  admin will recognise), one role and one lifetime. Each address is used to
  *  send and dropped, as with a single invitation; without mail the codes come
- *  back for the admin to hand out. Validated whole before anything is made. */
+ *  back for the admin to hand out. Validated whole before anything is made;
+ *  someone who has an account already is passed over, and said so. */
 export async function bulkInviteRoute(app: App, actor: string, actorRole: Role, event: LambdaEvent): Promise<LambdaResponse> {
   const body = parseJsonBody<{ people?: unknown; days?: unknown; role?: unknown }>(event)
   if (!Array.isArray(body.people) || body.people.length === 0) throw badRequest('people must be a non-empty list.')
@@ -747,9 +797,15 @@ export async function bulkInviteRoute(app: App, actor: string, actorRole: Role, 
     return { email, label: name || `Invitation ${i + 1}` }
   })
 
-  await audit(app, actor, 'invite.bulk', undefined, `${people.length} (${role as string})`)
+  const known = new Set<string>()
+  for (const p of people) if (await hasAccount(app, p.email)) known.add(p.email)
+  if (known.size < people.length) {
+    await audit(app, actor, 'invite.bulk', undefined, `${people.length - known.size} (${role as string})`)
+    alertStaffInvite(app, actor, `${people.length - known.size} people`, role)
+  }
   const results = []
   for (const p of people) {
+    if (known.has(p.email)) { results.push({ email: p.email, label: p.label, emailed: false, skipped: ALREADY }); continue }
     const { code, invite } = await createInvite(app, actor, p.label, days, role as string)
     const emailed = await notify(app, { to: p.email, ...inviteMessage(app.config.origin, code, p.label, invite.expiresAt) })
     results.push({ email: p.email, label: p.label, emailed, expiresAt: invite.expiresAt, ...(emailed ? {} : { code }) })
@@ -757,8 +813,10 @@ export async function bulkInviteRoute(app: App, actor: string, actorRole: Role, 
   return json(201, { results, mail: Boolean(app.mailer), ...(await closedWarning(app)) })
 }
 
-export async function listInvitesRoute(app: App): Promise<LambdaResponse> {
+export async function listInvitesRoute(app: App, role: Role): Promise<LambdaResponse> {
   const now = app.now()
+  const names = new Map((await listRegistry(app)).map((r) => [r.userId, emailOf(app, r) ?? r.label ?? null]))
+  const tokens = await tokenLabels(app)
   const invites = (await listInvites(app))
     .map((i) => ({
       id: i.id,
@@ -767,6 +825,9 @@ export async function listInvitesRoute(app: App): Promise<LambdaResponse> {
       expiresAt: i.expiresAt,
       usedAt: i.usedAt ?? null,
       usedBy: i.usedBy ?? null,
+      // Who joined with it, for those who may see accounts.
+      usedByLabel: i.usedBy && can(role, 'users.read') ? names.get(i.usedBy) ?? null : null,
+      createdByLabel: names.get(i.createdBy) ?? tokens.get(i.createdBy) ?? null,
       role: i.role ?? 'user',
       ...(i.company ? { company: true } : {}),
       status: i.usedAt ? 'used' : Date.parse(i.expiresAt) <= now ? 'expired' : 'active',
@@ -791,7 +852,9 @@ export async function createInviteRoute(app: App, actor: string, actorRole: Role
   if (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > 30) {
     throw badRequest('days must be a whole number from 1 to 30.')
   }
+  await refuseExisting(app, email)
   await audit(app, actor, 'invite.create', undefined, role === 'user' ? label : `${label} (${role})`)
+  alertStaffInvite(app, actor, label, role)
   const { code, invite } = await createInvite(app, actor, label, days, role as string)
   // The address is used to send and then dropped; only the label is kept.
   const emailed = email ? await notify(app, { to: email, ...inviteMessage(app.config.origin, code, label, invite.expiresAt) }) : false
@@ -810,15 +873,16 @@ export async function createCompanyInviteRoute(app: App, actor: string, event: L
   if (!label || label.length > 80) throw badRequest('label (the company) is required, at most 80 characters.')
   const days = body.days === undefined ? 14 : body.days
   if (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > 30) throw badRequest('days must be a whole number from 1 to 30.')
+  await refuseExisting(app, email)
   await audit(app, actor, 'invite.company', undefined, label)
   const { code, invite } = await createInvite(app, actor, label, days, 'user', { company: true })
   const emailed = email ? await notify(app, { to: email, ...inviteMessage(app.config.origin, code, label, invite.expiresAt) }) : false
-  return json(201, { code, emailed, invite: { id: invite.id, label, expiresAt: invite.expiresAt, company: true } })
+  return json(201, { code, emailed, invite: { id: invite.id, label, expiresAt: invite.expiresAt, company: true }, ...(await closedWarning(app)) })
 }
 
 /** Sends an unused invitation again (B2). Codes are stored only as hashes,
  *  so the old one cannot be re-sent: a fresh code replaces it, with the same
- *  label and role and a new expiry, and the old one stops working. */
+ *  label, role and company grant and a new expiry, and the old one stops working. */
 export async function resendInviteRoute(app: App, actor: string, actorRole: Role, event: LambdaEvent, id: string): Promise<LambdaResponse> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(id)) throw badRequest('Invalid invite id.')
   const old = (await listInvites(app)).find((i) => i.id === id)
@@ -830,16 +894,24 @@ export async function resendInviteRoute(app: App, actor: string, actorRole: Role
   if (email && !app.mailer) throw new HttpError(503, 'unavailable', 'Mail is not set up on this server (SMTP_HOST). Copy the new code and send it yourself.')
   const days = b.days === undefined ? 7 : b.days
   if (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > 30) throw badRequest('days must be a whole number from 1 to 30.')
+  await refuseExisting(app, email)
   await audit(app, actor, 'invite.resend', id, old.label)
-  const { code, invite } = await createInvite(app, actor, old.label, days, role)
+  const { code, invite } = await createInvite(app, actor, old.label, days, role, { company: old.company === true })
+  // A directory that sent it can still withdraw it (routes/scim.ts).
+  await moveScimInvite(app, id, invite.id)
   await deleteInvite(app, id)
   const emailed = email ? await notify(app, { to: email, ...inviteMessage(app.config.origin, code, old.label, invite.expiresAt) }) : false
   return json(201, { code, emailed, invite: { id: invite.id, label: old.label, expiresAt: invite.expiresAt, role }, ...(await closedWarning(app)) })
 }
 
-export async function deleteInviteRoute(app: App, actor: string, id: string): Promise<LambdaResponse> {
+export async function deleteInviteRoute(app: App, actor: string, actorRole: Role, id: string): Promise<LambdaResponse> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(id)) throw badRequest('Invalid invite id.')
-  await audit(app, actor, 'invite.delete', id)
+  const invite = (await listInvites(app)).find((i) => i.id === id)
+  if (!invite) throw notFound()
+  if (invite.usedAt) throw new HttpError(409, 'conflict', 'This invitation was used already: the account exists. Disable or delete it under Users.')
+  // As for making one: an invitation to join as staff is an owner's.
+  if ((invite.role ?? 'user') !== 'user' && !can(actorRole, 'roles.write')) throw forbidden()
+  await audit(app, actor, 'invite.delete', id, invite.label)
   await deleteInvite(app, id)
   return json(200, { ok: true })
 }
@@ -849,17 +921,24 @@ export async function deleteInviteRoute(app: App, actor: string, id: string): Pr
  *  in a label, address or detail), from and to (dates), offset, limit. */
 export async function auditRoute(app: App, event?: LambdaEvent): Promise<LambdaResponse> {
   const q = Object.fromEntries(new URLSearchParams(event?.rawQueryString ?? '')) as Record<string, string>
+  const offset = Math.max(0, Math.floor(Number(q['offset'] ?? 0)) || 0)
+  const limit = Math.min(500, Math.max(1, Math.floor(Number(q['limit'] ?? 100)) || 100))
+  const { records, actions } = await auditRecords(app, q)
+  return json(200, { records: records.slice(offset, offset + limit), total: records.length, offset, limit, actions })
+}
+
+/** The records a query asks for, newest first, with names for the ids: the
+ *  page and the export read the log the same way. */
+async function auditRecords(app: App, q: Record<string, string>) {
   const actor = q['actor'] ?? ''
   const action = (q['action'] ?? '').slice(0, 60)
   const text = (q['q'] ?? '').trim().toLowerCase().slice(0, 200)
   const from = q['from'] && !Number.isNaN(Date.parse(q['from'])) ? new Date(q['from']).toISOString() : ''
   const to = q['to'] && !Number.isNaN(Date.parse(q['to'])) ? new Date(Date.parse(q['to']) + (q['to'].length <= 10 ? 86_400_000 : 0)).toISOString() : ''
-  const offset = Math.max(0, Math.floor(Number(q['offset'] ?? 0)) || 0)
-  const limit = Math.min(500, Math.max(1, Math.floor(Number(q['limit'] ?? 100)) || 100))
   // Ids mean nothing to a person reading the log; labels and addresses do.
-  // Deleted accounts keep their id, and their label survives in the delete
+  // Deleted accounts keep their id, and who they were survives in the delete
   // record's detail.
-  const labels = new Map<string, string | null>([...(await listRegistry(app)).map((r) => [r.userId, r.label ?? emailOf(app, r)] as [string, string | null]), ...(await tokenLabels(app))])
+  const labels = new Map<string, string | null>([...(await listRegistry(app)).map((r) => [r.userId, r.label ?? emailOf(app, r)] as [string, string | null]), ...(await tokenLabels(app)), ['system', 'Vault'], ['host', 'The server host']])
   const all = (await listAudit(app, 100_000)).map((r) => ({
     at: r.at, actor: r.actor, action: r.action, target: r.target ?? null, detail: r.detail ?? null,
     actorLabel: labels.get(r.actor) ?? null,
@@ -873,8 +952,7 @@ export async function auditRoute(app: App, event?: LambdaEvent): Promise<LambdaR
     if (text && ![r.actorLabel, r.targetLabel, r.detail, r.action].some((v) => (v ?? '').toLowerCase().includes(text))) return false
     return true
   })
-  const actions = [...new Set(all.map((r) => r.action))].sort()
-  return json(200, { records: records.slice(offset, offset + limit), total: records.length, offset, limit, actions })
+  return { records, actions: [...new Set(all.map((r) => r.action))].sort() }
 }
 
 // ── Server backups (C7) ─────────────────────────────────────────────────────
@@ -919,7 +997,8 @@ export function limitsRoute(): LambdaResponse {
   return json(200, {
     limits: [
       row('Sign-in attempts', 'address and account', AUTH_LIMIT, 'Counted for each network address and for each account, separately.'),
-      row('Sign-up codes and reset links', 'address', { max: 20, windowSeconds: 900 }, 'Also at most 5 to any one inbox in 15 minutes (decisions/0037).'),
+      row('Sign-up codes and reset links', 'address', MAIL_LIMIT, 'Also at most 5 to any one inbox in 15 minutes (decisions/0037).'),
+      row('Confirming a password while signed in', 'account', PROOF_LIMIT, 'Changing a password, two-factor, passkeys or keys asks for it again.'),
       row('Single sign-on round trips', 'address', SSO_LIMIT, 'Going to the identity provider and back; the sign-in that follows counts as a sign-in attempt.'),
       row('Requests while signed in', 'account', API_LIMIT, 'Every vault, settings and sharing request.'),
       row('Admin panel requests', 'staff account', ADMIN_LIMIT, ''),
@@ -928,6 +1007,7 @@ export function limitsRoute(): LambdaResponse {
       row('Share links opened', 'address', OPEN_LIMIT, 'Wrong or expired links count too.'),
       row('Personal backups run by hand, and test restores', 'account', RUN_LIMIT, 'Scheduled backups are not counted.'),
       row('Breach-check lookups', 'account', BREACH_LIMIT, 'One per distinct password prefix.'),
+      row('Test messages and summaries sent by hand', 'staff account', STAFF_MAIL_LIMIT, ''),
       row('Server backups asked for in the panel', 'staff account', BACKUP_NOW_LIMIT, ''),
     ],
   })
@@ -935,12 +1015,13 @@ export function limitsRoute(): LambdaResponse {
 
 // ── Email templates (G6) ────────────────────────────────────────────────────
 
-/** Admin-written subject and message per template; both plain text. A
- *  template with both fields empty is removed (the default returns). */
-export function requireTemplates(value: unknown): Settings['templates'] {
+/** Admin-written subject and message per template; both plain text. The
+ *  templates not sent stay as they are; one with both fields empty is removed
+ *  (the default returns). */
+export function requireTemplates(value: unknown, current: Settings['templates'] = {}): Settings['templates'] {
   if (!value || typeof value !== 'object') throw badRequest('templates must be an object.')
   const v = value as Record<string, unknown>
-  const out: Settings['templates'] = {}
+  const out: Settings['templates'] = { ...current }
   for (const [k, raw] of Object.entries(v)) {
     if (!(TEMPLATE_KINDS as readonly string[]).includes(k)) throw badRequest(`templates.${k} is not a template. Use: ${TEMPLATE_KINDS.join(', ')}.`)
     const t = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -949,6 +1030,7 @@ export function requireTemplates(value: unknown): Settings['templates'] {
     if (subject.length > 120 || /[\u0000-\u001f]/.test(subject)) throw badRequest(`templates.${k}.subject must be one line of at most 120 characters.`)
     if (message.length > 1000 || /[\u0000-\u0009\u000b-\u001f]/.test(message)) throw badRequest(`templates.${k}.message must be at most 1000 characters of plain text.`)
     if (subject || message) out[k as TemplateKind] = { subject, message }
+    else delete out[k as TemplateKind]
   }
   return out
 }
@@ -971,24 +1053,19 @@ export async function previewTemplate(app: App, event: LambdaEvent): Promise<Lam
 }
 
 /** The audit log as a file (B7): `?format=csv` (default) or `json`, newest
- *  first, with the labels the panel shows. Every export is itself audited. */
-export async function auditExport(app: App, event: LambdaEvent): Promise<LambdaResponse> {
-  const format = new URLSearchParams(event.rawQueryString ?? '').get('format') === 'json' ? 'json' : 'csv'
-  const labels = new Map((await listRegistry(app)).map((r) => [r.userId, r.label ?? '']))
-  const rows = (await listAudit(app, 100_000)).map((r) => ({
-    at: r.at, actor: r.actor, actorLabel: labels.get(r.actor) ?? '', action: r.action,
-    target: r.target ?? '', targetLabel: r.target ? labels.get(r.target) ?? '' : '', detail: r.detail ?? '',
-  }))
+ *  first, with the names and the filters of the page. Every export is itself
+ *  audited: it takes the record of what staff did off the server. */
+export async function auditExport(app: App, actor: string, event: LambdaEvent): Promise<LambdaResponse> {
+  const q = Object.fromEntries(new URLSearchParams(event.rawQueryString ?? '')) as Record<string, string>
+  const format = q['format'] === 'json' ? 'json' : 'csv'
+  const { records } = await auditRecords(app, q)
+  const filters = ['action', 'q', 'from', 'to', 'actor'].filter((k) => q[k]).map((k) => `${k}=${q[k]!.slice(0, 60)}`)
+  await audit(app, actor, 'audit.export', undefined, [`${records.length} as ${format.toUpperCase()}`, ...filters].join(' · '))
   const stamp = new Date(app.now()).toISOString().slice(0, 10)
-  if (format === 'json') {
-    return { statusCode: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="vault-audit-${stamp}.json"`, 'cache-control': 'no-store' }, body: JSON.stringify({ exportedAt: new Date(app.now()).toISOString(), records: rows }, null, 2) }
-  }
-  // Spreadsheet-safe: quoted, and a leading = + - @ is neutralised so a label
-  // cannot become a formula when the file is opened.
-  const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`
-  const head = ['at', 'actor', 'actorLabel', 'action', 'target', 'targetLabel', 'detail']
-  const csv = [head.join(','), ...rows.map((r) => head.map((k) => cell(String(r[k as keyof typeof r]))).join(','))].join('\r\n')
-  return { statusCode: 200, headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vault-audit-${stamp}.csv"`, 'cache-control': 'no-store' }, body: csv }
+  const head = ['at', 'actor', 'actorLabel', 'action', 'target', 'targetLabel', 'detail'] as const
+  const body = format === 'json' ? JSON.stringify({ exportedAt: new Date(app.now()).toISOString(), records }, null, 2)
+    : toCsv({ columns: [...head], rows: records.map((r) => head.map((k) => r[k])) })
+  return { statusCode: 200, headers: { 'content-type': `${format === 'json' ? 'application/json' : 'text/csv'}; charset=utf-8`, 'content-disposition': `attachment; filename="vault-audit-${stamp}.${format}"`, 'cache-control': 'no-store' }, body }
 }
 
 /** The roles page: each role, what it may do (from the one permission table

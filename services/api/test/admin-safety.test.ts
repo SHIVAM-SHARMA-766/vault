@@ -80,8 +80,10 @@ test('a role change, a policy change and a deletion are emailed to the other own
   const sent = h.outbox.slice(before)
   // The other owner and the new admin are told; the one who did it is not.
   assert.deepEqual(sent.map((m) => m.to).sort(), ['person@example.com', 'second@example.com'])
-  assert.match(sent[0]!.subject, /made person@example.com an admin/)
-  assert.match(sent[0]!.text, /owner@example.com made person@example.com/)
+  const other = sent.find((m) => m.to === 'second@example.com')!
+  assert.match(other.subject, /made person@example.com an admin/)
+  assert.match(other.text, /owner@example.com made person@example.com/)
+  assert.match(sent.find((m) => m.to === 'person@example.com')!.text, /You are now an admin\./)
 
   const mid = h.outbox.length
   await h.request('PUT', '/api/admin/settings', { token: owner, body: { registration: 'invite' } })

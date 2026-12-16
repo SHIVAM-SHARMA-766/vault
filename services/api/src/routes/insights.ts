@@ -15,10 +15,12 @@ import { HttpError, type LambdaEvent, type LambdaResponse, json, notFound } from
 import { SYSTEM_PK, userPk, PROFILE_SK } from '../keys.js'
 import { notify } from '../mail.js'
 import { type Role, roleFromDigest } from '../roles.js'
-import { dailyStats } from '../stats.js'
-import { type RegistryEntry, type ServerPolicy, getSettings, listAudit, listRegistry, serverPolicyGap } from '../system.js'
+import { STAFF_MAIL_LIMIT, enforce } from '../ratelimit.js'
+import { INACTIVE_DAYS, dailyStats } from '../stats.js'
+import { type RegistryEntry, type ServerPolicy, audit, getSettings, listAudit, listRegistry, serverPolicyGap } from '../system.js'
 import { hasSecondFactor } from '../twofactor.js'
-import { INACTIVE_DAYS, emailOf } from './admin.js'
+import { emailOf } from './admin.js'
+import { tokenLabels } from '../apitokens.js'
 import { openTicketCount } from './desk.js'
 
 const STAFF: readonly Role[] = ['owner', 'admin', 'support', 'marketing', 'viewer']
@@ -55,7 +57,7 @@ export interface Attention {
   title: string
   detail: string
   /** Where the console shows the accounts behind it. */
-  go: { tab: string; status?: string; twoFactor?: string; role?: string }
+  go: { tab: string; status?: string; twoFactor?: string; role?: string; policy?: string }
 }
 
 /** What an operator should look at, most urgent first; empty when all is well. */
@@ -64,15 +66,15 @@ async function attention(app: App, list: Row[]): Promise<Attention[]> {
   const active = list.filter((r) => !r.disabled)
   const since = app.now() - INACTIVE_DAYS * 86_400_000
   const staffNo2fa = active.filter((r) => STAFF.includes(r.role) && !r.twoFactor)
-  if (staffNo2fa.length) out.push({ id: 'staff-2fa', level: 'high', count: staffNo2fa.length, title: 'Staff without two-factor sign-in', detail: 'Accounts that can change this server sign in with a password alone.', go: { tab: 'users', twoFactor: 'off' } })
+  if (staffNo2fa.length) out.push({ id: 'staff-2fa', level: 'high', count: staffNo2fa.length, title: 'Staff without two-factor sign-in', detail: 'Accounts that can change this server sign in with a password alone.', go: { tab: 'users', role: 'staff', status: 'active', twoFactor: 'off' } })
   const days = await dailyStats(app, 8)
   const today = days.at(-1)!['signin-failed']
   const before = days.slice(0, -1).reduce((n, d) => n + d['signin-failed'], 0) / 7
   if (today >= 10 && today > 3 * Math.max(before, 1)) out.push({ id: 'failed-spike', level: 'high', count: today, title: 'More failed sign-ins than usual today', detail: `${today} today against about ${Math.round(before)} a day this past week. Look at the audit log and the sign-in chart.`, go: { tab: 'overview' } })
   const gap = active.filter((r) => r.policyGap)
-  if (gap.length) out.push({ id: 'policy', level: 'medium', count: gap.length, title: 'Accounts that miss the server policy', detail: 'Two-factor sign-in or master password strength below what the policy asks.', go: { tab: 'users', status: 'active' } })
+  if (gap.length) out.push({ id: 'policy', level: 'medium', count: gap.length, title: 'Accounts that miss the server policy', detail: 'Two-factor sign-in or master password strength below what the policy asks.', go: { tab: 'users', status: 'active', policy: 'miss' } })
   const no2fa = active.filter((r) => !r.twoFactor)
-  if (no2fa.length) out.push({ id: 'no-2fa', level: 'medium', count: no2fa.length, title: 'Accounts without two-factor sign-in', detail: 'A stolen password alone opens these accounts. Policies → require two-factor sign-in.', go: { tab: 'users', twoFactor: 'off' } })
+  if (no2fa.length) out.push({ id: 'no-2fa', level: 'medium', count: no2fa.length, title: 'Accounts without two-factor sign-in', detail: 'A stolen password alone opens these accounts. Policies → require two-factor sign-in.', go: { tab: 'users', status: 'active', twoFactor: 'off' } })
   const inactive = active.filter((r) => r.lastLoginAt && Date.parse(r.lastLoginAt) < since)
   if (inactive.length) out.push({ id: 'inactive', level: 'low', count: inactive.length, title: `Not signed in for ${INACTIVE_DAYS} days`, detail: 'People who may have left. Offboard them, or ask.', go: { tab: 'users', status: 'inactive' } })
   const never = active.filter((r) => !r.lastLoginAt)
@@ -122,7 +124,7 @@ async function build(app: App, kind: ReportKind): Promise<Table> {
   }
   if (kind === 'admin-actions') {
     const since = new Date(app.now() - 30 * 86_400_000).toISOString()
-    const labels = new Map(registry.map((r) => [r.userId, emailOf(app, r) ?? r.label ?? r.userId]))
+    const labels = new Map([...registry.map((r) => [r.userId, emailOf(app, r) ?? r.label ?? r.userId] as [string, string]), ...(await tokenLabels(app)), ['system', 'Vault'], ['host', 'The server host']])
     const counts = new Map<string, number>()
     for (const a of await listAudit(app, 100_000)) {
       if (a.at < since) continue
@@ -174,7 +176,7 @@ export function toCsv(t: Table): string {
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
     return /[",\n\r]/.test(s) || s.startsWith("'") ? `"${s.replace(/"/g, '""')}"` : s
   }
-  return [t.columns.join(','), ...t.rows.map((r) => r.map(cell).join(','))].join('\n')
+  return [t.columns.join(','), ...t.rows.map((r) => r.map(cell).join(','))].join('\r\n')
 }
 
 export async function report(app: App, kind: string, event: LambdaEvent): Promise<LambdaResponse> {
@@ -234,7 +236,9 @@ export async function tickDigest(app: App, force = false): Promise<number> {
   return sent
 }
 
-export async function sendDigestNow(app: App): Promise<LambdaResponse> {
+export async function sendDigestNow(app: App, actor: string): Promise<LambdaResponse> {
   if (!app.mailer) throw new HttpError(503, 'unavailable', 'Mail is not set up on this server (SMTP_HOST).')
+  await enforce(app.store, 'staff-mail', actor, STAFF_MAIL_LIMIT, app.now())
+  await audit(app, actor, 'mail.digest')
   return json(200, { sent: await tickDigest(app, true) })
 }

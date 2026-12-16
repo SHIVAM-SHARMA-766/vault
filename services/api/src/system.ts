@@ -23,6 +23,7 @@ import {
   registrySk,
 } from './keys.js'
 import { AlreadyExists, type Item } from './store.js'
+import { TEMPLATE_KINDS } from './mail.js'
 import { hasSecondFactor } from './twofactor.js'
 
 // ── Settings ──────────────────────────────────────────────────────────────
@@ -140,7 +141,7 @@ function readProfile(value: unknown): InstanceProfile {
 function readTemplates(value: unknown): Settings['templates'] {
   const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
   const out: Settings['templates'] = {}
-  for (const k of ['invite', 'signIn'] as const) {
+  for (const k of TEMPLATE_KINDS) {
     const t = v[k] as Record<string, unknown> | undefined
     if (t && typeof t['subject'] === 'string' && typeof t['message'] === 'string') out[k] = { subject: t['subject'], message: t['message'] }
   }
@@ -166,9 +167,8 @@ export async function putSettings(app: App, settings: Settings): Promise<void> {
 // ── Registry ──────────────────────────────────────────────────────────────
 
 /** One row per account, so the admin routes can list accounts with a single
- *  partition query rather than a table scan. It holds no address — the
- *  operator identifies an account by the label given to its invitation, or by
- *  one they set later. */
+ *  partition query rather than a table scan. The address is kept sealed
+ *  (decisions/0037) and opened only to show it to staff or to write to it. */
 export interface RegistryFields {
   userId: string
   emailDigest: string

@@ -85,7 +85,7 @@ export function Users({ selfId, selfRole, canWrite, canRoles, item, go }: {
         rows.push(...p.users)
         if (rows.length >= p.total || p.users.length === 0) break
       }
-      const cell = (v: unknown) => { const s = String(v ?? ''); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s }
+      const cell = (v: unknown) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) || /^[=+\-@\t]/.test(s) ? `"${s.replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"` : s }
       const csv = ['email,label,role,status,two_factor,misses_policy,created,last_sign_in',
         ...rows.map((u) => [u.email, u.label, u.role, u.disabled ? 'disabled' : 'active', u.twoFactor, u.policyGap, u.createdAt, u.lastLoginAt].map(cell).join(','))].join('\n')
       download(`vault-users-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv')
@@ -119,12 +119,17 @@ export function Users({ selfId, selfRole, canWrite, canRoles, item, go }: {
         </label>
         <select aria-label="Role" value={query.role ?? ''} onChange={(e) => set({ role: e.target.value })}>
           <option value="">Every role</option>
+          <option value="staff">Any staff role</option>
           {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
         </select>
         <select aria-label="Two-factor" value={query.twoFactor ?? ''} onChange={(e) => set({ twoFactor: e.target.value as '' | 'on' | 'off' })}>
           <option value="">Two-factor: any</option>
           <option value="on">Two-factor on</option>
           <option value="off">Two-factor off</option>
+        </select>
+        <select aria-label="Server policy" value={query.policy ?? ''} onChange={(e) => set({ policy: e.target.value as '' | 'miss' })}>
+          <option value="">Policy: any</option>
+          <option value="miss">Misses the policy</option>
         </select>
         <select aria-label="Sort" value={`${query.sort}:${query.dir}`} onChange={(e) => { const [sort, dir] = e.target.value.split(':') as ['created' | 'lastLogin' | 'email', 'asc' | 'desc']; set({ sort, dir }) }}>
           <option value="created:desc">Newest first</option>
@@ -215,6 +220,8 @@ function AccountPage({ id, parent, selfId, selfRole, canWrite, canRoles, onClose
   const [label, setLabel] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [confirmText, setConfirmText] = useState('')
+  // A role picked but not given yet: it is asked once more.
+  const [newRole, setNewRole] = useState<Role | null>(null)
   const load = useCallback(async () => {
     setError('')
     try { setD(await api.admin.user(await session.token(), id)) } catch (err) { setError(err instanceof Error ? err.message : 'Could not load.') }
@@ -264,17 +271,21 @@ function AccountPage({ id, parent, selfId, selfRole, canWrite, canRoles, onClose
               ) : <>{u.label || <span className="muted">None</span>}{touchable || mine ? <> · <button className="link" onClick={() => setLabel(u.label ?? '')}>Edit label</button></> : null}</>}</dd>
               <dt>Role</dt>
               <dd>{canRoles && u.role !== 'owner' && !self ? (
-                <select className="role-select" value={u.role} aria-label="Role" title={ROLE_HELP[u.role]}
-                        onChange={(e) => {
-                          // Read the choice now: by the time the request goes, the
-                          // controlled select has drawn the old role back.
-                          const role = e.target.value as Role
-                          void act((t) => api.admin.setRole(t, id, role), `Role set to ${ROLE_LABELS[role]}`)
-                        }}>
+                <select className="role-select" value={newRole ?? u.role} aria-label="Role" title={ROLE_HELP[newRole ?? u.role]}
+                        onChange={(e) => setNewRole(e.target.value === u.role ? null : e.target.value as Role)}>
                   {(['admin', 'support', 'marketing', 'viewer', 'user'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                 </select>
               ) : <span title={ROLE_HELP[u.role]}>{ROLE_LABELS[u.role]}</span>}
-                <span className="role-help muted small">{ROLE_HELP[u.role]} <Link className="link" to={href({ name: 'console', scope: 'server', section: 'roles' })}>What each role may do</Link></span></dd>
+                {newRole ? (
+                  <span className="inline-confirm inline-confirm-plain" role="group" aria-label="Change the role?">
+                    <span className="inline-confirm-text">Change {name} from {ROLE_LABELS[u.role]} to {ROLE_LABELS[newRole]}? They and the other administrators are told.</span>
+                    <span className="inline-confirm-actions">
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setNewRole(null)}>Cancel</button>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => void act((t) => api.admin.setRole(t, id, newRole), `Role set to ${ROLE_LABELS[newRole]}`).then(() => setNewRole(null))}>Change role</button>
+                    </span>
+                  </span>
+                ) : null}
+                <span className="role-help muted small">{ROLE_HELP[newRole ?? u.role]} <Link className="link" to={href({ name: 'console', scope: 'server', section: 'roles' })}>What each role may do</Link></span></dd>
             </dl>
             </DetailCard>
 
@@ -304,14 +315,17 @@ function AccountPage({ id, parent, selfId, selfRole, canWrite, canRoles, onClose
                 {touchable && u.twoFactor ? <ConfirmButton label="Reset two-factor sign-in" confirm="Yes, turn it off"
                   message={`Turn off two-factor sign-in for ${name}? Use this only for someone who has lost both their phone and their recovery codes. It is recorded in the audit log.`}
                   onConfirm={() => act((t) => api.admin.resetTwoFactor(t, id), 'Two-factor sign-in reset')} /> : null}
-                {touchable ? <ConfirmButton label="Reset account password" confirm="Yes, clear it"
+                {touchable && d.accountPassword ? <ConfirmButton label="Reset account password" confirm="Yes, clear it"
                   message={`Clear the account password of ${name}? They then sign in once with their master password and choose a new one. Use this when they forgot it and this server sends no email. It is recorded in the audit log.`}
                   onConfirm={() => act((t) => api.admin.resetAccountPassword(t, id), 'Account password cleared')} /> : null}
               </div>
               </DetailCard>
               {touchable ? <DetailCard title="Danger zone" icon={<IconAlert size={18} />} wide danger>
                 <div className="action-list">
-                  <button className="btn btn-secondary btn-sm" onClick={() => void act((t) => api.admin.setDisabled(t, id, !u.disabled), u.disabled ? 'Account enabled' : 'Account disabled')}>{u.disabled ? 'Enable' : 'Disable'}</button>
+                  {u.disabled ? <button className="btn btn-secondary btn-sm" onClick={() => void act((t) => api.admin.setDisabled(t, id, false), 'Account enabled')}>Enable</button>
+                    : <ConfirmButton label="Disable" confirm="Yes, disable"
+                        message={`Disable ${name}? They are signed out everywhere and cannot sign in until you enable them again. Their vault and organizations are kept.`}
+                        onConfirm={() => act((t) => api.admin.setDisabled(t, id, true), 'Account disabled')} />}
                   {!u.disabled ? <ConfirmButton label="Offboard" ariaLabel={`Offboard ${name}`} confirm="Yes, offboard"
                     message={`Offboard ${name}? They are disabled, signed out everywhere, and removed from every organization. Shared passwords they could see are listed for their colleagues to change.`}
                     onConfirm={() => act((t) => api.admin.offboard(t, id), 'Offboarded: disabled, signed out, removed from organizations')} /> : null}

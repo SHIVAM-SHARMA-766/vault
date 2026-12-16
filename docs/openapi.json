@@ -7460,7 +7460,7 @@
     },
     "/api/admin/audit/export": {
       "get": {
-        "summary": "Download the audit log as CSV or JSON",
+        "summary": "Download the audit log, or what its filters match, as CSV or JSON",
         "operationId": "getAdminAuditExport",
         "tags": [
           "admin"

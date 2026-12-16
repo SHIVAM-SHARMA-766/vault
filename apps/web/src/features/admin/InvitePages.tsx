@@ -85,6 +85,8 @@ export function InviteCompany({ parent, onIssued, onClose }: {
     setBusy(true)
     try {
       const res = await api.admin.companyInvite(await session.token(), company.trim(), email.trim())
+      if (res.warning) toast(res.warning, 'error')
+      if (email.trim() && !res.emailed) toast('The invitation was created, but the email could not be sent. Copy the code instead.', 'error')
       onIssued({ code: res.code, label: res.invite.label, expiresAt: res.invite.expiresAt, emailed: res.emailed })
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not create the invitation.', 'error')
@@ -179,7 +181,8 @@ export function InviteMany({ parent, canRoles, onDone, onClose }: { parent: Crum
       {done ? (
         <div className="issued">
           {done.warning ? <p className="alert alert-warn"><IconAlert size={16} /><span>{done.warning}</span></p> : null}
-          <p><strong>{done.results.filter((r) => r.emailed).length} of {done.results.length} emailed.</strong> {done.results.some((r) => !r.emailed) ? 'Send the others their code yourself — each is shown once:' : ''}</p>
+          <p><strong>{done.results.filter((r) => r.emailed).length} of {done.results.length} emailed.</strong> {done.results.some((r) => r.code) ? 'Send the others their code yourself — each is shown once:' : ''}</p>
+          {done.results.some((r) => r.skipped) ? <p className="small">Not invited, as they have an account here already: {done.results.filter((r) => r.skipped).map((r) => r.email).join(', ')}.</p> : null}
           {done.results.some((r) => r.code) ? (
             <>
               <ul className="bulk-codes">{done.results.filter((r) => r.code).map((r) => <li key={r.email}><span>{r.email}</span> <code>{r.code}</code></li>)}</ul>

@@ -1,7 +1,6 @@
 // The operator's panel. It manages accounts and the service; it cannot read a
-// vault, and it never sees an address — the server holds neither in a form
-// that could be shown. Accounts are told apart by the label on the invitation
-// that created them, or one set here.
+// vault. Accounts are shown by their address, which is the username, and the
+// label on the invitation that created them, or one set here.
 //
 // Every action is checked again by the server. Hiding this panel from
 // non-admins is a courtesy, not the control.
@@ -23,7 +22,7 @@ import {
 import { STRENGTH_LABELS, describeMinutes } from '@vault/core'
 import { EmptyState, ErrorBox, ROLE_LABELS, Section, ago, run, useAdminData, when } from './common.js'
 import { Desk } from './Desk.js'
-import { Users } from './Users.js'
+import { Users, presetUsersFilter } from './Users.js'
 import { Roles } from './Roles.js'
 import { Audit } from './AuditLog.js'
 import { NeedsAttention, Reports } from './Insights.js'
@@ -114,8 +113,11 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
   const backupAgeHours = data?.lastBackup?.at ? (Date.now() - Date.parse(data.lastBackup.at)) / 3_600_000 : null
   const backupStale = backupAgeHours === null || backupAgeHours > 36
 
+  // Opening the server to strangers is asked once more; the others are safe.
+  const [opening, setOpening] = useState(false)
   async function setMode(mode: RegistrationMode) {
-    if (await run(toast, (t) => api.admin.setRegistration(t, mode), `Registration is now ${mode}`)) await reload()
+    setOpening(false)
+    if (await run(toast, (t) => api.admin.setRegistration(t, mode), `Registration is now ${mode === 'invite' ? 'invite only' : mode}`)) await reload()
   }
 
   if (wizard && data) return <SetupWizard data={data} onClose={() => { setWizard(false); setEpoch((n) => n + 1); void reload() }} onInvite={() => onGo('invites')} />
@@ -161,11 +163,20 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
               <div className="segmented" role="radiogroup" aria-label="Registration">
                 {(['closed', 'invite', 'open'] as RegistrationMode[]).map((m) => (
                   <button key={m} role="radio" aria-checked={data.registration === m} disabled={!canWrite}
-                          className={data.registration === m ? 'seg-active' : ''} onClick={() => void setMode(m)}>
+                          className={data.registration === m ? 'seg-active' : ''} onClick={() => { if (m === data.registration) setOpening(false); else if (m === 'open') setOpening(true); else void setMode(m) }}>
                     {m === 'closed' ? 'Closed' : m === 'invite' ? 'Invite only' : 'Open'}
                   </button>
                 ))}
               </div>
+              {opening ? (
+                <div className="inline-confirm" role="group" aria-label="Open registration to anyone?">
+                  <span className="inline-confirm-text">Anyone who finds this address could then create an account here. Open registration?</span>
+                  <span className="inline-confirm-actions">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpening(false)}>Cancel</button>
+                    <button type="button" autoFocus className="btn btn-danger btn-sm" onClick={() => void setMode('open')}>Yes, open it</button>
+                  </span>
+                </div>
+              ) : null}
               <p className="muted small">
                 {data.registration === 'closed' ? 'Nobody can create an account.'
                   : data.registration === 'invite' ? 'Only someone holding an invitation code can create an account.'
@@ -178,7 +189,7 @@ function Overview({ onGo, canWrite }: { onGo: (t: Tab) => void; canWrite: boolea
 
             <MailCard on={data.mail} canWrite={canWrite} />
             <ProfileCard key={`p${epoch}`} canWrite={canWrite} />
-            <PolicyCard key={`y${epoch}`} canWrite={canWrite} missing={data.policyGapUsers} onGo={() => onGo('users')} />
+            <PolicyCard key={`y${epoch}`} canWrite={canWrite} missing={data.policyGapUsers} onGo={() => { presetUsersFilter({ status: 'active', policy: 'miss' }); onGo('users') }} />
 
             <div className="admin-card">
               <div className="admin-card-head"><span className="dot dot-ok" /><h2>Server</h2></div>
@@ -285,7 +296,7 @@ function ProfileCard({ canWrite }: { canWrite: boolean }) {
   return (
     <form className="admin-card admin-card-wide" aria-labelledby="profile-title" onSubmit={async (e) => {
       e.preventDefault()
-      if (await run(toast, (t) => api.admin.setProfile(t, form), 'Name, support contact and branding saved')) { setSaved(form); refreshInstance() }
+      if (await run(toast, (t) => api.admin.setProfile(t, changedFields(saved, form)), 'Name, support contact and branding saved')) { setSaved(form); refreshInstance() }
     }}>
       <div className="admin-card-head"><span className={`dot ${saved?.supportEmail ? 'dot-ok' : 'dot-muted'}`} /><h2 id="profile-title">Name and support</h2></div>
       <p className="muted small">Shown on the sign-in screen and the help page. Replies to any email Vault sends go to the support address.</p>
@@ -339,6 +350,12 @@ function ProfileCard({ canWrite }: { canWrite: boolean }) {
   )
 }
 
+/** What this form changed: only that is sent, so what another administrator
+ *  saved meanwhile is kept. */
+function changedFields<T extends object>(saved: T | null, form: T): Partial<T> {
+  return Object.fromEntries(Object.entries(form).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(saved?.[k as keyof T]))) as Partial<T>
+}
+
 const ACCENT_CHOICES: [string, string, string][] = [
   ['', '#4f46e5', 'Indigo (default)'], ['blue', '#1d4ed8', 'Blue'], ['teal', '#0f766e', 'Teal'], ['green', '#14793a', 'Green'],
   ['orange', '#c2410c', 'Orange'], ['rose', '#be123c', 'Rose'], ['slate', '#334155', 'Slate'],
@@ -369,7 +386,7 @@ function PolicyCard({ canWrite, missing, onGo }: { canWrite: boolean; missing: n
   return (
     <form className="admin-card admin-card-wide" aria-labelledby="policy-title" onSubmit={async (e) => {
       e.preventDefault()
-      if (await run(toast, (t) => api.admin.setPolicy(t, form), 'Policies saved')) setSaved(form)
+      if (await run(toast, (t) => api.admin.setPolicy(t, changedFields(saved, form)), 'Policies saved')) setSaved(form)
     }}>
       <div className="admin-card-head"><span className={`dot ${strict ? 'dot-ok' : 'dot-muted'}`} /><h2 id="policy-title">Policies</h2></div>
       <p className="muted small">Apply to every account on this server. Nobody is locked out by a policy: an account that misses one is told what to do and marked in Users. The password rule is checked by each person&apos;s app — the server never sees a password.</p>
@@ -533,6 +550,7 @@ function Invites({ canWrite, canRoles, item, go }: { canWrite: boolean; canRoles
     if (!r) return
     const ok = await run(toast, async (t) => {
       const res = await api.admin.resendInvite(t, r.invite.id, r.email.trim())
+      if (res.warning) toast(res.warning, 'error')
       setIssued({ code: res.code, label: res.invite.label, expiresAt: res.invite.expiresAt, ...(res.emailed ? { emailedTo: r.email.trim() } : {}) })
     }, 'Sent again with a fresh code; the old one no longer works')
     // On a failure the row stays open, with the address still in it.
@@ -578,23 +596,20 @@ function Invites({ canWrite, canRoles, item, go }: { canWrite: boolean; canRoles
         </div>
         <div className="table-wrap">
           <table className="data stack">
-            <thead><tr><th>For</th><th>Role</th><th>Created</th><th>Expires</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+            <thead><tr><th>For</th><th>Joins as</th><th>Created</th><th>Expires</th><th>Status</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {data.invites.filter((i) => show === 'all' || i.status === show).map((i: AdminInvite) => <Fragment key={i.id}>
                 <tr>
                   <td className="strong" data-label="For">{i.label}</td>
-                  <td data-label="Role">{ROLE_LABELS[i.role] ?? 'User'}</td>
-                  <td data-label="Created">{when(i.createdAt)}</td>
-                  <td data-label="Expires">{i.status === 'used' ? `Used ${when(i.usedAt)}` : when(i.expiresAt)}</td>
+                  <td data-label="Joins as">{i.company ? 'Company admin' : ROLE_LABELS[i.role] ?? 'User'}</td>
+                  <td data-label="Created">{when(i.createdAt)}{i.createdByLabel ? <span className="muted small org-sub">by {i.createdByLabel}</span> : null}</td>
+                  <td data-label="Expires">{i.status === 'used' ? `Used ${when(i.usedAt)}` : when(i.expiresAt)}{i.usedByLabel ? <span className="muted small org-sub">by {i.usedByLabel}</span> : null}</td>
                   <td data-label="Status"><span className={`pill ${i.status === 'active' ? 'pill-ok' : i.status === 'used' ? 'pill-accent' : ''}`}>{i.status}</span></td>
-                  <td className="stack-actions">{i.status !== 'used' && canWrite ? <div className="row-actions">
-                    {canRoles || (i.role ?? 'user') === 'user' ? (
-                      <button className="btn btn-ghost btn-sm" aria-label={`Send the invitation for ${i.label} again`} onClick={() => setResending({ invite: i, email: '' })}>Send again</button>
-                    ) : null}
-                    <button className="icon-btn icon-danger" title="Revoke" aria-label="Revoke invitation"
-                            onClick={async () => { if (await run(toast, (t) => api.admin.deleteInvite(t, i.id), 'Invitation revoked')) await reload() }}>
-                      <IconTrash size={15} />
-                    </button>
+                  <td className="stack-actions">{i.status !== 'used' && canWrite && (canRoles || (i.role ?? 'user') === 'user') ? <div className="row-actions">
+                    <button className="btn btn-ghost btn-sm" aria-label={`Send the invitation for ${i.label} again`} onClick={() => setResending({ invite: i, email: '' })}>Send again</button>
+                    <ConfirmButton className="icon-btn icon-danger" ariaLabel={`Revoke the invitation for ${i.label}`} label={<IconTrash size={15} />} confirm="Yes, revoke"
+                                   message={`Revoke the invitation for ${i.label}? Its code stops working.`}
+                                   onConfirm={async () => { if (await run(toast, (t) => api.admin.deleteInvite(t, i.id), 'Invitation revoked')) await reload() }} />
                   </div> : null}</td>
                 </tr>
                 {resending?.invite.id === i.id ? (

@@ -609,21 +609,22 @@ export const api = {
       request<{ ok: true }>('POST', `/api/admin/users/${encodeURIComponent(id)}/delete`, { token, body: { confirm: id } }),
     settings: (token: string) =>
       request<{ registration: RegistrationMode; profile: InstanceProfile; policy: ServerPolicy; templates: Templates; updatedAt?: string; registrationForcedOpen: boolean }>('GET', '/api/admin/settings', { token }),
+    // Settings: only what is sent changes, so two administrators do not undo each other.
     setTemplates: (token: string, templates: Templates) => request<{ ok: true }>('PUT', '/api/admin/settings', { token, body: { templates } }),
     previewTemplate: (token: string, kind: TemplateKind, subject: string, message: string) => request<{ subject: string; text: string }>('POST', '/api/admin/templates/preview', { token, body: { kind, subject, message } }),
     limits: (token: string) => request<{ limits: { name: string; per: string; max: number; windowSeconds: number; note: string }[] }>('GET', '/api/admin/limits', { token }),
     backup: (token: string) => request<BackupStatus>('GET', '/api/admin/backup', { token }),
     backupNow: (token: string) => request<{ requestedAt: string }>('POST', '/api/admin/backup/run', { token }),
     update: (token: string, refresh = false) => request<UpdateStatus>('GET', `/api/admin/update${refresh ? '?refresh=1' : ''}`, { token }),
-    setProfile: (token: string, profile: InstanceProfile) =>
+    setProfile: (token: string, profile: Partial<InstanceProfile>) =>
       request<{ ok: true }>('PUT', '/api/admin/settings', { token, body: { profile } }),
-    setPolicy: (token: string, policy: ServerPolicy) =>
+    setPolicy: (token: string, policy: Partial<ServerPolicy>) =>
       request<{ ok: true }>('PUT', '/api/admin/settings', { token, body: { policy } }),
     setRegistration: (token: string, registration: RegistrationMode) =>
       request<{ ok: true }>('PUT', '/api/admin/settings', { token, body: { registration } }),
     invites: (token: string) => request<{ invites: AdminInvite[] }>('GET', '/api/admin/invites', { token }),
     bulkInvite: (token: string, people: { email: string; name?: string }[], days: number, role: Role) =>
-      request<{ results: { email: string; label: string; emailed: boolean; expiresAt: string; code?: string }[]; mail: boolean; warning?: string }>('POST', '/api/admin/invites/bulk', { token, body: { people, days, role } }),
+      request<{ results: { email: string; label: string; emailed: boolean; expiresAt?: string; code?: string; skipped?: string }[]; mail: boolean; warning?: string }>('POST', '/api/admin/invites/bulk', { token, body: { people, days, role } }),
     createInvite: (token: string, label: string, days: number, role: Role = 'user', email = '') =>
       request<{ code: string; emailed: boolean; invite: { id: string; label: string; expiresAt: string; role: Role }; warning?: string }>(
         'POST', '/api/admin/invites', { token, body: { label, days, role, ...(email ? { email } : {}) } },
@@ -632,7 +633,7 @@ export const api = {
     deleteOrg: (token: string, id: string) => request<{ ok: true }>('DELETE', `/api/admin/orgs/${id}`, { token }),
     /** A company invitation (decisions/0033, hosted): the code lets its holder create one company. */
     companyInvite: (token: string, label: string, email: string, days = 14) =>
-      request<{ code: string; emailed: boolean; invite: { id: string; label: string; expiresAt: string } }>('POST', '/api/admin/company-invites', { token, body: { label, days, ...(email ? { email } : {}) } }),
+      request<{ code: string; emailed: boolean; invite: { id: string; label: string; expiresAt: string }; warning?: string }>('POST', '/api/admin/company-invites', { token, body: { label, days, ...(email ? { email } : {}) } }),
     desk: (token: string) => request<{ tickets: StaffTicket[]; counts: Record<TicketStatus, number> }>('GET', '/api/admin/desk', { token }),
     ticket: (token: string, id: string) =>
       request<{ ticket: StaffTicket; messages: TicketMessage[] }>('GET', `/api/admin/desk/${encodeURIComponent(id)}`, { token }),
@@ -647,9 +648,10 @@ export const api = {
     testMail: (token: string, to: string) => request<{ sent: true }>('POST', '/api/admin/mail/test', { token, body: { to } }),
     deleteInvite: (token: string, id: string) =>
       request<{ ok: true }>('DELETE', `/api/admin/invites/${encodeURIComponent(id)}`, { token }),
-    /** The audit log as a file's text (B7). */
-    auditExport: async (token: string, format: 'csv' | 'json'): Promise<string> => {
-      const res = await fetch(`/api/admin/audit/export?format=${format}`, { headers: { [AUTH_HEADER]: `Bearer ${token}` }, credentials: 'omit', cache: 'no-store' })
+    /** The audit log as a file's text (B7), or what the page's filters match. */
+    auditExport: async (token: string, format: 'csv' | 'json', query: AdminAuditQuery = {}): Promise<string> => {
+      const { offset: _o, limit: _l, ...filters } = query
+      const res = await fetch(`/api/admin/audit/export${qs({ ...filters, format })}`, { headers: { [AUTH_HEADER]: `Bearer ${token}` }, credentials: 'omit', cache: 'no-store' })
       if (!res.ok) throw new ApiError(res.status, 'export_failed', 'Could not export the audit log.')
       return res.text()
     },
@@ -801,7 +803,7 @@ export interface AdminUser {
 }
 
 export interface AdminUserQuery {
-  q?: string; role?: string; status?: '' | 'active' | 'disabled' | 'inactive' | 'never'; twoFactor?: '' | 'on' | 'off'
+  q?: string; role?: string; status?: '' | 'active' | 'disabled' | 'inactive' | 'never'; twoFactor?: '' | 'on' | 'off'; policy?: '' | 'miss'
   sort?: 'created' | 'lastLogin' | 'email'; dir?: 'asc' | 'desc'; offset?: number; limit?: number
 }
 
@@ -821,7 +823,7 @@ export interface AdminUserDetail {
 }
 
 export interface AdminInsights {
-  attention: { id: string; level: 'high' | 'medium' | 'low'; count: number; title: string; detail: string; go: { tab: string; status?: string; twoFactor?: string; role?: string } }[]
+  attention: { id: string; level: 'high' | 'medium' | 'low'; count: number; title: string; detail: string; go: { tab: string; status?: string; twoFactor?: string; role?: string; policy?: string } }[]
   daily: { day: string; signin: number; 'signin-failed': number; signup: number }[]
   twoFactor: { on: number; off: number }
   roles: Record<string, number>
@@ -855,6 +857,11 @@ export interface AdminInvite {
   expiresAt: string
   usedAt: string | null
   usedBy: string | null
+  /** Who joined with it (for those who may see accounts), and who made it. */
+  usedByLabel: string | null
+  createdByLabel: string | null
+  /** Lets its holder create one company (decisions/0033). */
+  company?: boolean
   role: Role
   status: 'active' | 'used' | 'expired'
 }
