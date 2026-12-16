@@ -219,7 +219,8 @@ waiting period after a visible request has passed, and the grantor is shown the 
 Settings and in their security activity. A **server** that colludes with the contact can skip the
 wait — the protection is procedural, not cryptographic, and is documented as such. Mitigations:
 contacts are confirmed by fingerprint (A11), the grantor chooses the wait, and every request and
-access is recorded in the grantor's activity.
+access is recorded in the grantor's activity. A request is also emailed to the grantor when the
+server sends mail, at most three a day per contact, and open access can be stopped.
 
 ### A15 — A hostile server issuing its own collection keys
 
@@ -324,7 +325,10 @@ sign in. The account step comes first: an account password, which reaches the se
 Argon2id-derived proof, plus two-factor. It leaves a long-lived account token in the browser. That
 token is good only for asking to unlock, which also needs the master password's proof, so a
 stolen token gives guesses under the per-account limit and nothing else. The token is replaced on
-every unlock; a replayed one ends every sign-in of the account. The account password can be reset
+every unlock; a replayed one ends every sign-in of the account. For one minute after a token is
+used, presenting it again replaces its successor instead, because an answer can be lost on the way.
+Only one of two holders then has a token that works, and the other's next use ends every sign-in, so
+a theft is noticed a little later, not missed. The account password can be reset
 by email, which therefore protects the account step only; the vault still needs the master
 password, which nobody can reset.
 

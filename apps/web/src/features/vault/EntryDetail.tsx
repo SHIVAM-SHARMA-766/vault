@@ -342,7 +342,7 @@ function History({ entry, load, onRestore }: { entry: Decrypted; load: () => Pro
 const siteHost = (url: string | undefined) => iconHost(url)
 
 /** Notes, drawn as Markdown when they use it, with a switch to the raw text. */
-function Notes({ text }: { text: string }) {
+export function Notes({ text }: { text: string }) {
   const formatted = looksLikeMarkdown(text)
   const [plain, setPlain] = useState(false)
   return (

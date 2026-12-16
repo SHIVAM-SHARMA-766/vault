@@ -71,12 +71,23 @@ password, so it reveals neither.
 
 **What ends account sign-ins:**
 - changing or resetting the account password;
-- a replayed account token;
+- a replayed account token (see below);
 - *Sign out of this device*, or "sign out everywhere";
 - an administrator's revoke or reset.
 
 A new master password and a recovery-key sign-in end vault sessions only. The old master password
 no longer unlocks anything through an account sign-in, and the account password was not lost.
+
+**A token used twice** (2026-12-16). Account and refresh tokens are single use, and one presented
+again ends every sign-in, because a copy exists. Two honest cases looked the same and no longer do
+(`services/api/src/rotation.ts`):
+- *The answer was lost.* For 60 seconds after a token is used, presenting it again replaces its
+  successor. The minute runs from the first use. If a thief is one of the two, only one of them holds
+  a working token, and the other's next use is a replay with no excuse, which ends everything.
+- *The try was refused* (too many tries, the wrong network). Refusals are decided before the token is
+  used up.
+
+Signing out with a token that was just replaced ends the session that replaced it.
 
 **The browser extension** asks for the account password, then the master password, every time it
 unlocks. It keeps its sign-in in session memory and signs the account token out at once. It does

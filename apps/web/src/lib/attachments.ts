@@ -21,13 +21,17 @@ export async function uploadAttachment(file: File): Promise<AttachmentRef> {
   return { id, name: file.name.slice(0, 200), type: (file.type || 'application/octet-stream').slice(0, 100), size: file.size, key: toBase64Url(key) }
 }
 
-export async function openAttachment(ref: AttachmentRef): Promise<Uint8Array> {
-  const { blob } = await api.attachments.get(await session.token(), ref.id)
+type GetSealed = (token: string, id: string) => Promise<{ blob: string }>
+
+/** `get` fetches the sealed file: my own unless it says otherwise (a trusted
+ *  contact reads someone else's, with emergency access). */
+export async function openAttachment(ref: AttachmentRef, get: GetSealed = api.attachments.get): Promise<Uint8Array> {
+  const { blob } = await get(await session.token(), ref.id)
   return unseal(fromBase64Url(ref.key), blob, aad(ref.id))
 }
 
-export async function saveAttachment(ref: AttachmentRef): Promise<void> {
-  const bytes = await openAttachment(ref)
+export async function saveAttachment(ref: AttachmentRef, get?: GetSealed): Promise<void> {
+  const bytes = await openAttachment(ref, get)
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: ref.type }))
   const a = document.createElement('a')
   a.href = url

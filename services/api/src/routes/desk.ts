@@ -24,9 +24,10 @@ import type { App } from '../context.js'
 import { HttpError, type LambdaEvent, type LambdaResponse, badRequest, forbidden, json, notFound, parseJsonBody } from '../http.js'
 import { emailDigest, openEmail } from '../identity.js'
 import {
-  DESK_PK, DESK_SEQ_SK, EMAIL_SK, MESSAGE_PREFIX, MESSAGE_SEQ_SK, PROFILE_SK, TICKET_PREFIX,
-  emailPk, isValidId, messageSk, ticketPk, ticketSk, userPk,
+  DESK_PK, DESK_SEQ_SK, EMAIL_SK, MESSAGE_PREFIX, MESSAGE_SEQ_SK, PROFILE_SK, SYSTEM_PK, TICKET_PREFIX,
+  emailPk, inviteSk, isValidId, messageSk, ticketPk, ticketSk, userPk,
 } from '../keys.js'
+import { addNote } from '../inbox.js'
 import { notify } from '../mail.js'
 import { enforce } from '../ratelimit.js'
 import { type Role, can, outranks, roleOf } from '../roles.js'
@@ -50,6 +51,8 @@ export interface Ticket extends Item {
   priority: 'normal' | 'high'
   requester: { userId?: string; name?: string; email?: string; emailErased?: boolean }
   assignee?: string
+  /** The invitation this access request was approved with. */
+  inviteId?: string
   createdAt: string
   updatedAt: string
   /** Who spoke last, so the queue can show what is waiting on staff. */
@@ -136,12 +139,13 @@ const forStaff = (t: Ticket, names: Map<string, string> = new Map()) => ({
   ...forRequester(t), priority: t.priority, assignee: t.assignee ?? null,
   assigneeName: t.assignee ? names.get(t.assignee) ?? null : null,
   requester: { userId: t.requester.userId ?? null, name: t.requester.name ?? null, email: t.requester.email ?? null, emailErased: !!t.requester.emailErased },
-  closedAt: t.closedAt ?? null,
+  closedAt: t.closedAt ?? null, invited: !!t.inviteId,
 })
 
 async function save(app: App, t: Ticket, patch: Partial<Ticket>, opts: { clearAssignee?: boolean } = {}): Promise<Ticket> {
   const next: Ticket = { ...t, ...patch, updatedAt: new Date(app.now()).toISOString() }
   if (opts.clearAssignee) delete next.assignee
+  if (next.status !== 'closed') delete next.closedAt
   if (next.status === 'closed' && t.status !== 'closed') {
     next.closedAt = next.updatedAt
     // The address was only ever held to answer this ticket.
@@ -275,6 +279,7 @@ export async function replyAsStaff(app: App, actor: string, event: LambdaEvent, 
   await addMessage(app, id, { from: 'staff', author: reg?.label || 'Support', body, internal })
   if (internal) return json(200, { ticket: forStaff(await save(app, t, {})) })
   await tellRequester(app, t, `Re: ${t.subject}`, body)
+  if (t.requester.userId) await addNote(app, t.requester.userId, 'support-reply', { number: t.number })
   return json(200, { ticket: forStaff(await save(app, t, { status: t.status === 'resolved' ? 'resolved' : 'waiting', lastFrom: 'staff' })) })
 }
 
@@ -293,12 +298,19 @@ export async function updateTicket(app: App, actor: string, event: LambdaEvent, 
   const clearAssignee = raw['assignee'] === null || raw['assignee'] === ''
   if (raw['assignee'] !== undefined && !clearAssignee) {
     if (!isValidId(raw['assignee'])) throw badRequest('assignee must be a user id.')
+    if (!can(await roleOf(app, raw['assignee']), 'desk.write')) throw badRequest('A ticket can be assigned only to someone who works the service desk.')
     patch.assignee = raw['assignee']
   }
   const next = await save(app, t, patch, { clearAssignee })
   if (patch.status && patch.status !== t.status) {
     await addMessage(app, id, { from: 'staff', author: 'Vault', body: `Status changed to ${patch.status.replace('_', ' ')}.`, internal: true })
-    if (patch.status === 'resolved') await tellRequester(app, t, `Resolved: ${t.subject}`, 'Your request has been marked resolved. If anything is still wrong, reply and it will reopen.')
+    if (patch.status === 'resolved') {
+      // Only someone signed in can reply here; the others have the sign-in page.
+      await tellRequester(app, t, `Resolved: ${t.subject}`, t.kind === 'support'
+        ? 'Your request has been marked resolved. If anything is still wrong, reply in Help & support within a week and it will reopen.'
+        : `Your request has been marked resolved. If anything is still wrong, send a new one from the sign-in page: ${app.config.origin}/app/`)
+      if (t.requester.userId) await addNote(app, t.requester.userId, 'support-reply', { number: t.number, resolved: true })
+    }
   }
   await audit(app, actor, 'desk.update', id, JSON.stringify(patch))
   return json(200, { ticket: forStaff(next, await assigneeNames(app, [next])) })
@@ -314,7 +326,12 @@ export async function approveAccess(app: App, actor: string, actorRole: Role, ev
   const role = raw['role'] === undefined ? 'user' : raw['role']
   if (role !== 'user' && !can(actorRole, 'roles.write')) throw forbidden()
   if (!['user', 'viewer', 'support', 'marketing', 'admin'].includes(role as string)) throw badRequest('Unknown role.')
+  if (t.requester.email && (await app.store.get(emailPk(emailDigest(t.requester.email, app.config.pepper)), EMAIL_SK))) {
+    throw new HttpError(409, 'conflict', 'This address already has an account, so an invitation would not work. Reply and ask them to sign in, or to use Forgot password.')
+  }
   const label = t.requester.name || `Request #${t.number}`
+  // Approving again (the code was lost) replaces the first invitation.
+  if (t.inviteId) await app.store.delete(SYSTEM_PK, inviteSk(t.inviteId))
   await audit(app, actor, 'desk.approve-access', id, label)
   const { code, invite } = await createInvite(app, actor, label, 7, role as string)
   let emailed = false
@@ -323,7 +340,7 @@ export async function approveAccess(app: App, actor: string, actorRole: Role, ev
     emailed = await notify(app, { to: t.requester.email, ...inviteMessage(app.config.origin, code, label, invite.expiresAt) })
   }
   await addMessage(app, id, { from: 'staff', author: 'Vault', body: emailed ? 'Approved. An invitation was emailed.' : 'Approved. An invitation code was issued to send to the requester.', internal: true })
-  const next = await save(app, t, { status: 'resolved', lastFrom: 'staff' })
+  const next = await save(app, t, { status: 'resolved', lastFrom: 'staff', inviteId: invite.id })
   return json(200, { ticket: forStaff(next), code, emailed })
 }
 
@@ -347,9 +364,18 @@ export async function resetTwoFactorFor(app: App, actor: string, actorRole: Role
   const { totp: _t, recoveryCodes: _r, pendingTotp: _p, webauthn: _w, pendingWebauthn: _pw, webauthnLogin: _wl, ...rest } = profile
   await app.store.put(rest as typeof profile)
   await addMessage(app, id, { from: 'staff', author: 'Vault', body: 'Two-factor sign-in was reset for the account.', internal: true })
-  await tellRequester(app, t, 'Two-factor sign-in was reset', 'Two-factor sign-in has been turned off for your account. Sign in with your master password, then turn two-factor sign-in on again in Settings with your new phone.')
+  await tellRequester(app, t, 'Two-factor sign-in was reset', 'Two-factor sign-in has been turned off for your account. Sign in as usual, then turn two-factor sign-in on again in Settings with your new phone. If you did not ask for this, answer the people who run this server at once.')
   const next = await save(app, t, { status: 'resolved', lastFrom: 'staff' })
   return json(200, { ticket: forStaff(next), hadTwoFactor: hasSecondFactor(profile) })
+}
+
+/** For account deletion: their tickets close, and keep no name or address. The
+ *  conversation stays with staff, as any closed ticket does. */
+export async function closeTicketsOf(app: App, userId: string): Promise<void> {
+  for (const p of await app.store.query(userPk(userId), TICKET_PREFIX)) {
+    const t = (await app.store.get(DESK_PK, p.sk)) as Ticket | null
+    if (t) await save(app, { ...t, requester: { name: 'Deleted account', ...(t.requester.email || t.requester.emailErased ? { emailErased: true } : {}) } }, { status: 'closed' })
+  }
 }
 
 /** Closes tickets resolved more than a week ago, which erases their addresses. */

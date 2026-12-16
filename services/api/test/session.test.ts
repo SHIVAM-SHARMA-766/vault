@@ -57,7 +57,7 @@ test('refreshing rotates the refresh token', async () => {
   assert.ok(typeof res.body['accessToken'] === 'string')
 })
 
-test('replaying a rotated refresh token revokes every session', async () => {
+test('replaying a rotated refresh token, over a minute later, revokes every session', async () => {
   // A refresh token presented twice is the signature of a stolen one: the
   // legitimate client already rotated it away. Dropping every session logs the
   // thief out along with the owner, who can simply sign in again.
@@ -66,6 +66,8 @@ test('replaying a rotated refresh token revokes every session', async () => {
     body: { refreshToken: tokens.refreshToken },
   })
 
+  // Later than a lost answer could explain (seventh-pass.test.ts covers that).
+  h.setNow(h.app.now() + 61_000)
   const replay = await h.request('POST', '/api/auth/refresh', {
     body: { refreshToken: tokens.refreshToken },
   })

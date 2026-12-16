@@ -40,7 +40,7 @@ import {
 
 import { checkGrant, openTrust, sealTrust, trustedSigners } from '../../web/src/features/orgs/grants.js'
 import { forgetSecretKey, loadSecretKey, storeSecretKey } from '../../web/src/lib/secretkey.js'
-import { ApiError, api } from './api.js'
+import { ApiError, type Session, api } from './api.js'
 import { fillLogin } from './fill.js'
 import { INLINE_ORIGINS, type ItemSummary, type ItemsReply, type Request, type StateReply, type UnlockReply, type Wire } from './messages.js'
 
@@ -103,15 +103,31 @@ async function lock(): Promise<void> {
   cache = null
   used = null
   notice = undefined
-  await chrome.storage.session.clear()
+  // After any change under way, which would otherwise write the keys back.
+  patching = patching.then(() => chrome.storage.session.clear())
+  await patching
   // End this device's session on the server too, so locked browsers do not
   // pile up in Settings → Devices. Best effort: locking never waits on it.
-  if (u && server) void api(server.url).logout(u.accessToken).catch(() => {})
+  if (u && server) void api(server.url).signOut(u.refreshToken).catch(() => {})
+}
+
+/** Changes part of what is held, one change at a time: two written together
+ *  could put a used refresh token back over its replacement. */
+let patching: Promise<unknown> = Promise.resolve()
+function patchUnlocked(change: (u: Unlocked) => Partial<Unlocked> | null): Promise<boolean> {
+  const run = patching.then(async () => {
+    const u = await getUnlocked()
+    const fields = u && change(u)
+    if (!u || !fields) return false
+    await saveUnlocked({ ...u, ...fields })
+    return true
+  })
+  patching = run.catch(() => {})
+  return run
 }
 
 async function touch() {
-  const u = await getUnlocked()
-  if (u) await saveUnlocked({ ...u, lastActive: Date.now() })
+  await patchUnlocked(() => ({ lastActive: Date.now() }))
 }
 
 /** A fresh access token. Refreshes are serialised: two at once would present
@@ -125,12 +141,32 @@ async function token(): Promise<string> {
     const server = await getServer()
     try {
       if (!server) throw new Locked()
-      const next = await api(server.url).refresh(u.refreshToken)
-      await saveUnlocked({ ...u, accessToken: next.accessToken, refreshToken: next.refreshToken, accessExpiresAt: Date.now() + next.expiresIn * 1000 })
+      const a = api(server.url)
+      const refused = (err: unknown) => err instanceof ApiError && (err.status === 401 || err.status === 403)
+      let next: Session
+      try {
+        next = await a.refresh(u.refreshToken).catch(async (err: unknown) => {
+          if (refused(err)) throw err
+          // A dropped connection: once more, which the server allows for a minute.
+          await new Promise((r) => setTimeout(r, 1500))
+          return a.refresh(u.refreshToken)
+        })
+      } catch (err) {
+        if (refused(err)) throw new Locked()
+        // Being offline is not being signed out: stay unlocked, and say why.
+        if (Date.now() < u.accessExpiresAt) return u.accessToken
+        throw err
+      }
+      const renewed = { accessToken: next.accessToken, refreshToken: next.refreshToken, accessExpiresAt: Date.now() + next.expiresIn * 1000 }
+      if (!(await patchUnlocked((now) => (now.refreshToken === u.refreshToken ? renewed : null)))) {
+        // Locked while this was on its way.
+        void a.signOut(next.refreshToken).catch(() => {})
+        throw new Locked()
+      }
       return next.accessToken
-    } catch {
-      await lock()
-      throw new Locked()
+    } catch (err) {
+      if (err instanceof Locked && (await getUnlocked())?.refreshToken === u.refreshToken) await lock()
+      throw err
     }
   })().finally(() => { refreshing = null })
   return refreshing
@@ -165,8 +201,7 @@ async function items(): Promise<Item[]> {
       // The strictest idle limit among organizations sets the lock, as in the web app.
       if (res.idle.length) {
         const limit = Math.min(u.idleMinutes, ...res.idle)
-        const now = await getUnlocked()
-        if (now && limit < now.idleMinutes) await saveUnlocked({ ...now, idleMinutes: limit })
+        await patchUnlocked((now) => (limit < now.idleMinutes ? { idleMinutes: limit } : null))
       }
     } catch {
       notice = 'Shared collections could not be loaded. Your own items are shown.'
@@ -308,6 +343,8 @@ async function unlock(req: Extract<Request, { type: 'unlock' }>): Promise<Unlock
     if (accountToken) {
       // Step two: the master password's proof, with the account sign-in.
       try { res = await a.unlockVault(accountToken, keys.authKey) } catch (err) {
+        // The account sign-in just made is not kept: the next try makes its own.
+        void a.accountSignOut(accountToken).catch(() => {})
         return { ok: false, error: err instanceof ApiError && err.status === 401 ? (kdf.version === 2 ? 'Wrong master password or secret key.' : 'Wrong master password.') : err instanceof Error ? err.message : 'Could not unlock.' }
       }
       // The extension keeps its own sign-in in session memory; the account

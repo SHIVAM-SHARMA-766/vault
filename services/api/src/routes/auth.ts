@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto'
 
-import type { App } from '../context.js'
+import { type App, requireSession } from '../context.js'
 import {
   HttpError,
   type LambdaEvent,
@@ -43,6 +43,7 @@ import {
 } from '../tokens.js'
 import { hashAuthKey, verifyAuthKey } from '../verifier.js'
 import { type KdfParams, requireBase64UrlBytes, requireEmail, requireIdentity, requireKdf, requireSealed } from '../validate.js'
+import { findToken, retireToken } from '../rotation.js'
 import { grantSudo } from '../sudo.js'
 import { recordActivity } from './activity.js'
 import {
@@ -123,7 +124,7 @@ export async function sessionDeadline(app: App, createdAt: string): Promise<numb
   return days ? Math.floor(Date.parse(createdAt) / 1000) + days * 86_400 : undefined
 }
 
-export async function issueSession(app: App, userId: string, event: LambdaEvent, family?: SessionRecord) {
+export async function issueSession(app: App, userId: string, event: LambdaEvent, family?: SessionRecord, name = family?.name) {
   const now = new Date(app.now()).toISOString()
   const refresh = issueRefreshToken(userId, app.config.tokenKey, app.now(), await sessionDeadline(app, family?.createdAt ?? now))
   // Sessions from before devices had ids keep their old token id as one.
@@ -138,7 +139,7 @@ export async function issueSession(app: App, userId: string, event: LambdaEvent,
     lastUsedAt: now,
     device: describeDevice(event.requestContext.http.userAgent),
     ip: event.requestContext.http.sourceIp,
-    ...(family?.name ? { name: family.name } : {}),
+    ...(name ? { name } : {}),
   }
   await app.store.put(record)
   // A fresh sign-in (not a refresh) counts as confirming who you are for
@@ -407,25 +408,38 @@ export async function refresh(app: App, event: LambdaEvent): Promise<LambdaRespo
   const payload = verifyToken(body.refreshToken, 'refresh', app.config.tokenKey, app.now())
   if (!payload?.jti) throw unauthorized()
 
-  const session = await app.store.get(userPk(payload.sub), sessionSk(payload.jti))
-  if (!session) {
+  const found = await findToken(app, userPk(payload.sub), SESSION_PREFIX, payload.jti)
+  if (found === 'gone') throw unauthorized()
+  if (found === 'replayed') {
     // The token verified but its session is gone: either it was already
-    // rotated away, or it was revoked. A replayed refresh token is the
-    // signature of a stolen one, so every session is dropped rather than just
+    // rotated away (over a minute ago, rotation.ts), or it was revoked. A
+    // replayed refresh token is the signature of a stolen one, so every session is dropped rather than just
     // this one. (A vault session's token: the account sign-ins stay, as a
     // lock racing a refresh in a closing tab looks the same, decisions/0036.)
     await revokeAllSessions(app, payload.sub, { accounts: false })
     throw unauthorized()
   }
 
-  await app.store.delete(userPk(payload.sub), sessionSk(payload.jti))
+  const session = found.row
+  // Checked before the token is used up, so a refusal that passes (the wrong
+  // network, say) does not leave the device holding a token that looks stolen.
   await assertEnabled(app, payload.sub)
   await assertNetwork(app, payload.sub, event.requestContext.http.sourceIp)
   // A session policy set or shortened after this device signed in applies
   // now: past its deadline, the device signs in again.
   const deadline = await sessionDeadline(app, String(session['createdAt']))
-  if (deadline !== undefined && deadline <= Math.floor(app.now() / 1000)) throw unauthorized()
-  return json(200, await issueSession(app, payload.sub, event, session as SessionRecord))
+  if (deadline !== undefined && deadline <= Math.floor(app.now() / 1000)) {
+    await app.store.delete(session.pk, session.sk)
+    throw unauthorized()
+  }
+  const issued = await issueSession(app, payload.sub, event, session as SessionRecord)
+  await retireToken(app, userPk(payload.sub), SESSION_PREFIX, payload.jti, found, tokenId(app, issued.refreshToken, 'refresh'))
+  return json(200, issued)
+}
+
+/** The id inside a token this server has just issued. */
+export function tokenId(app: App, token: string, typ: 'refresh' | 'account'): string {
+  return verifyToken(token, typ, app.config.tokenKey, app.now())?.jti ?? ''
 }
 
 /** Ends the session a refresh token belongs to. Needs no access token: holding
@@ -436,7 +450,12 @@ export async function signOut(app: App, event: LambdaEvent): Promise<LambdaRespo
   const body = parseJsonBody<{ refreshToken?: unknown }>(event)
   if (typeof body.refreshToken !== 'string') throw badRequest('refreshToken is required.')
   const payload = verifyToken(body.refreshToken, 'refresh', app.config.tokenKey, app.now())
-  if (payload?.jti) await app.store.delete(userPk(payload.sub), sessionSk(payload.jti))
+  if (payload?.jti) {
+    // A vault locked while its token was being renewed still holds the old
+    // one: the session that replaced it ends too.
+    const found = await findToken(app, userPk(payload.sub), SESSION_PREFIX, payload.jti)
+    if (typeof found === 'object') await app.store.delete(found.row.pk, found.row.sk)
+  }
   return json(200, { ok: true })
 }
 
@@ -564,7 +583,10 @@ export async function changePassword(
   await app.store.put(updated)
   await app.store.put({ pk: emailPk(profile.emailDigest), sk: EMAIL_SK, userId, kdf })
 
-  // Every other session was authenticated with the old password.
+  // Every other session was authenticated with the old password. This device
+  // gets a new one, under the name it had.
+  const sid = requireSession(app, event).sid
+  const device = ((await app.store.query(userPk(userId), SESSION_PREFIX)) as SessionRecord[]).find((x) => x.sid === sid)
   await revokeAllSessions(app, userId, { accounts: false })
   // Adding or removing a secret key is a re-derivation too (decisions/0027).
   const before = profile.kdf?.version === 2, after = kdf.version === 2
@@ -576,7 +598,7 @@ export async function changePassword(
     : upgrade ? 'upgrade-kdf' : 'change-password'
   await recordActivity(app, userId, what, event)
 
-  return json(200, await issueSession(app, userId, event))
+  return json(200, await issueSession(app, userId, event, undefined, device?.name))
 }
 
 /** Issue a replacement recovery key, invalidating the previous one. */

@@ -8,7 +8,7 @@ import { SupportContact } from '../../lib/instance.js'
 import { Link, href, navigate } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconHelp, IconPlus } from '../../ui/icons.js'
-import { LoadFailed, Check, useToast } from '../../ui/kit.js'
+import { ConfirmButton, LoadFailed, Check, useToast } from '../../ui/kit.js'
 import { Shell } from '../../ui/Shell.js'
 import { when } from '../../lib/format.js'
 import { EmptyState } from '../admin/common.js'
@@ -150,10 +150,11 @@ function Conversation({ id, onChanged }: { id: string; onChanged: () => Promise<
         }}>
           <textarea aria-label="Reply" rows={2} maxLength={5000} placeholder="Write a reply" value={reply} onChange={(e) => setReply(e.target.value)} />
           <div className="settings-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
+            <ConfirmButton className="btn btn-secondary btn-sm" danger={false} label="Close request" confirm="Yes, close it"
+              message="Close this request? A closed request cannot be replied to again." onConfirm={async () => {
               try { await api.desk.close(await session.token(), id); toast('Request closed'); await load(); await onChanged() }
               catch (err) { toast(err instanceof Error ? err.message : 'Could not close it.', 'error') }
-            }}>Close request</button>
+            }} />
             <button type="submit" className="btn btn-primary btn-sm" disabled={!reply.trim()}>Reply</button>
           </div>
         </form>

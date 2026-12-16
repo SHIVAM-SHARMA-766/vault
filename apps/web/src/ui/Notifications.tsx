@@ -28,7 +28,16 @@ export function describeNote(n: Note): { text: string; to: string } {
     case 'org-invite': return { text: `You are invited to join ${d['hint'] || 'an organization'}.`, to: '/app/orgs' }
     case 'member-accepted': return { text: `${who} accepted your invitation. Confirm their fingerprint to share with them.`, to: console('members') }
     case 'backup-failed': return { text: `Your scheduled backup failed${d['error'] ? `: ${d['error']}` : ''}.`, to: '/app/settings/backups' }
-    case 'emergency-request': return { text: 'Your trusted contact asked for emergency access.', to: '/app/settings/emergency' }
+    case 'org-recovered': return { text: `${who} used the recovery key to take over an organization.`, to: console('activity') }
+    case 'emergency-request': return { text: `Your trusted contact${d['who'] ? ` ${d['who']}` : ''} asked for emergency access. Reject it if you did not expect it.`, to: '/app/settings/emergency' }
+    case 'emergency-invite': return { text: `${who} asks you to be their trusted contact for emergencies.`, to: '/app/settings/emergency' }
+    case 'emergency-accepted': return { text: `${who} agreed to be your trusted contact. Confirm their fingerprint to finish.`, to: '/app/settings/emergency' }
+    case 'emergency-confirmed': return { text: `You are now a trusted contact for ${who}.`, to: '/app/settings/emergency' }
+    case 'emergency-approved': return { text: `${who} approved your request: their vault is open to you.`, to: '/app/settings/emergency' }
+    case 'emergency-rejected': return { text: `${who} turned down your request for emergency access.`, to: '/app/settings/emergency' }
+    case 'emergency-stopped': return { text: `${who} ended your emergency access.`, to: '/app/settings/emergency' }
+    case 'emergency-left': return { text: `${who} is no longer your trusted contact. Choose someone else if you need one.`, to: '/app/settings/emergency' }
+    case 'support-reply': return { text: d['resolved'] ? `Your support request #${d['number']} was marked resolved.` : `You have a reply to your support request #${d['number']}.`, to: '/app/support' }
     default: return { text: 'Something happened.', to: '/app/' }
   }
 }

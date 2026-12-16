@@ -136,11 +136,13 @@ export function buildRouter(app: App): Router {
   router.post('/api/emergency', authed((u, e) => emergency.create(app, u, e)), 'Name a trusted contact for emergency access')
   router.get('/api/emergency/trusted', authed((u) => emergency.trusted(app, u)), 'Vaults I may request access to, and invitations')
   router.post('/api/emergency/:id/accept', authed((u, _e, id) => emergency.accept(app, u, id)), 'Accept being a trusted contact')
+  router.post('/api/emergency/:id/decline', authed((u, _e, id) => emergency.decline(app, u, id)), 'Decline an invitation, or stop being someone\'s trusted contact')
   router.post('/api/emergency/:id/confirm', authed((u, e, id) => emergency.confirm(app, u, e, id)), 'Confirm a contact by fingerprint: seal my vault key to them')
   router.post('/api/emergency/:id/request', authed((u, e, id) => emergency.request(app, u, e, id)), 'Request emergency access')
   router.post('/api/emergency/:id/approve', authed((u, _e, id) => emergency.decide(app, u, id, true)), 'Approve a pending request now')
-  router.post('/api/emergency/:id/reject', authed((u, _e, id) => emergency.decide(app, u, id, false)), 'Reject a pending request')
+  router.post('/api/emergency/:id/reject', authed((u, _e, id) => emergency.decide(app, u, id, false)), 'Reject a pending request, or end access that is open')
   router.delete('/api/emergency/:id', authed((u, _e, id) => emergency.revoke(app, u, id)), 'Remove a trusted contact')
+  router.get('/api/emergency/:id/attachments/:fileId', authedP((u, _e, p) => emergency.attachment(app, u, p[0]!, p[1]!)), 'A file attached to one of the grantor\'s items, sealed, once access is open')
   router.get('/api/emergency/:id/vault', authed((u, e, id) => emergency.vault(app, u, e, id)), 'The grantor\'s sealed vault, read-only, once access is open')
 
   // Organizations, collections and shared items (routes/orgs.ts).
@@ -344,7 +346,7 @@ export function buildRouter(app: App): Router {
   router.post('/api/admin/desk/:id/messages', admined('desk.write', (u, e, id) => desk.replyAsStaff(app, u, e, id)), 'Reply to a ticket, or add an internal note')
   router.put('/api/admin/desk/:id', admined('desk.write', (u, e, id) => desk.updateTicket(app, u, e, id)), 'Change a ticket\'s status, priority or assignee')
   router.post('/api/admin/desk/:id/approve', admined('invites.write', (u, e, id, r) => desk.approveAccess(app, u, r, e, id)), 'Approve an access request: issue and email an invitation')
-  router.post('/api/admin/desk/:id/reset-2fa', admined('users.write', (u, _e, id, r) => desk.resetTwoFactorFor(app, u, r, id)), 'Reset two-factor sign-in for a verified sign-in request')
+  router.post('/api/admin/desk/:id/reset-2fa', sensitive('users.write', (u, _e, id, r) => desk.resetTwoFactorFor(app, u, r, id)), 'Reset two-factor sign-in for a verified sign-in request')
 
   router.get('/api/admin/site', admined('site.read', () => site.getSite(app)), 'Website content, draft and versions')
   router.put('/api/admin/site/draft', admined('site.write', (u, e) => site.saveDraft(app, u, e)), 'Save a website draft')
