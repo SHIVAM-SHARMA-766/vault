@@ -442,6 +442,14 @@ export async function purgeOrg(app: App, orgId: string): Promise<void> {
   for (const row of await app.store.query(orgPk(orgId))) {
     if (row.sk.startsWith(ORG_MEMBER_PREFIX)) await app.store.delete(userPk(String(row['userId'])), userOrgSk(orgId))
     if (row.sk.startsWith(ORG_PENDING_PREFIX)) await app.store.delete(emailPk(row.sk.slice(ORG_PENDING_PREFIX.length)), orgInviteSk(orgId))
+    // Its verified domains go with it: left behind, they would keep approving
+    // sign-ups, and no other company could claim them.
+    if (row.sk === ORG_META_SK && Array.isArray(row['domains'])) {
+      for (const d of row['domains'] as { domain: string }[]) {
+        const owner = await app.store.get(SYSTEM_PK, `DOMAIN#${d.domain}`)
+        if (owner?.['orgId'] === orgId) await app.store.delete(owner.pk, owner.sk)
+      }
+    }
     await app.store.delete(row.pk, row.sk)
   }
   await app.store.delete(SYSTEM_PK, systemOrgSk(orgId))

@@ -6,7 +6,7 @@ import { useState } from 'react'
 import type { EntryContent } from '@vault/crypto'
 
 import { api } from '../../lib/api.js'
-import { linkFor, sealShare, toShared } from '../../lib/share.js'
+import { leftOut, linkFor, sealShare, toShared } from '../../lib/share.js'
 import * as session from '../../lib/session.js'
 import { IconAlert } from '../../ui/icons.js'
 import { CopyButton } from '../../ui/kit.js'
@@ -21,6 +21,7 @@ export function ShareLinkForm({ entry, vaultKey, maxDays = 30, onClose }: { entr
   const [maxViews, setMaxViews] = useState<number | null>(1)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const missing = leftOut(entry)
   const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null)
 
   async function create(e: React.FormEvent) {
@@ -39,7 +40,7 @@ export function ShareLinkForm({ entry, vaultKey, maxDays = 30, onClose }: { entr
 
   return (
       <form className="step-form share-step" aria-labelledby="sl-title" onSubmit={create}
-            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}>
+            onKeyDown={(e) => { if (e.key === 'Escape' && !link && !busy) { e.stopPropagation(); onClose() } }}>
         <h2 id="sl-title">Share “{entry.name || 'Untitled'}” by link</h2>
         {link ? (
           <>
@@ -54,6 +55,7 @@ export function ShareLinkForm({ entry, vaultKey, maxDays = 30, onClose }: { entr
         ) : (
           <>
             <p className="muted small">Makes an encrypted copy of this item that opens without an account. Later edits to the item are not in the copy.</p>
+            {missing ? <p className="alert alert-warn"><IconAlert size={16} /><span>This item&apos;s {missing} will not be in the copy.</span></p> : null}
             <div className="grid-2">
               <div className="field">
                 <label htmlFor="sl-expiry">Expires after</label>

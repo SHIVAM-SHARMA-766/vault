@@ -9,7 +9,7 @@
 // vaults are safe ('personal' for the account's own vault).
 
 import type { App } from './context.js'
-import { type LambdaEvent, type LambdaResponse, badRequest, json, parseJsonBody } from './http.js'
+import { HttpError, type LambdaEvent, type LambdaResponse, badRequest, json, parseJsonBody } from './http.js'
 import { VAULT_PREFIX, isValidId, userPk } from './keys.js'
 import { requireSudo } from './sudo.js'
 
@@ -27,6 +27,21 @@ export async function getTravel(app: App, userId: string): Promise<Travel> {
 /** Whether a vault (null for Personal) is served right now. */
 export const isServed = (t: Travel, vaultId: string | null | undefined): boolean =>
   !t.on || t.safe.has(vaultId ? vaultId : PERSONAL_VAULT)
+
+/** Whether any of this account's vaults is away right now. */
+export async function somethingAway(app: App, userId: string): Promise<boolean> {
+  const t = await getTravel(app, userId)
+  if (!t.on) return false
+  if (!isServed(t, null)) return true
+  return (await app.store.query(userPk(userId), VAULT_PREFIX)).some((v) => !isServed(t, String(v['id'])))
+}
+
+/** A backup holds every vault, the ones away too. Backups go on being made
+ *  while travelling, but nothing that would bring one to this device, or send
+ *  it somewhere new, is allowed until travel mode is off. */
+export async function requireNothingAway(app: App, userId: string): Promise<void> {
+  if (await somethingAway(app, userId)) throw new HttpError(403, 'forbidden', 'A backup also holds the vaults that are away while travel mode is on. Turn travel mode off first.')
+}
 
 export const travelView = (t: Travel) => ({ on: t.on, safe: [...t.safe].sort() })
 

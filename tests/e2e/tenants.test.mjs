@@ -51,7 +51,15 @@ test('the operator sets a company\'s seats, adds a domain, and suspends and resu
     await op.fill('input[aria-label="Domain"]', 'acme.example')
     await op.getByRole('button', { name: 'Add domain' }).click()
     await op.waitForSelector('.admin-detail .pill:has-text("Waiting for DNS")')
-    assert.match(await op.locator('.dns-record code').innerText(), /_vault-verify\.acme\.example\s+TXT\s+"vault-verify=[0-9a-f]{32}"/)
+    const record = await op.locator('.dns-fields code').allInnerTexts()
+    assert.deepEqual(record.slice(0, 2), ['TXT', '_vault-verify.acme.example'])
+    assert.match(record[2], /^vault-verify=[0-9a-f]{32}$/)
+    assert.equal(await op.getByRole('button', { name: 'Copy txt name' }).count(), 1)
+    // A refused domain stays in the box, to be corrected.
+    await op.fill('input[aria-label="Domain"]', 'acme example')
+    await op.getByRole('button', { name: 'Add domain' }).click()
+    await op.waitForSelector('text=domain must be a domain name', { state: 'attached' })
+    assert.equal(await op.inputValue('input[aria-label="Domain"]'), 'acme example')
 
     await op.getByRole('button', { name: 'Suspend company' }).click()
 

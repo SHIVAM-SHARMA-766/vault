@@ -21,6 +21,16 @@ export async function uploadAttachment(file: File): Promise<AttachmentRef> {
   return { id, name: file.name.slice(0, 200), type: (file.type || 'application/octet-stream').slice(0, 100), size: file.size, key: toBase64Url(key) }
 }
 
+/** The same file under a new id and a new key, for a second item that holds a
+ *  copy of it: two items must never share one stored file, or deleting either
+ *  would take the other's. */
+export async function copyAttachment(ref: AttachmentRef, blob: string): Promise<{ ref: AttachmentRef; blob: string }> {
+  const bytes = await unseal(fromBase64Url(ref.key), blob, aad(ref.id))
+  const id = crypto.randomUUID()
+  const key = randomBytes(32)
+  return { ref: { ...ref, id, key: toBase64Url(key) }, blob: await seal(key, bytes, aad(id)) }
+}
+
 type GetSealed = (token: string, id: string) => Promise<{ blob: string }>
 
 /** `get` fetches the sealed file: my own unless it says otherwise (a trusted

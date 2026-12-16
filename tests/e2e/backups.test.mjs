@@ -43,7 +43,7 @@ test('back up now, prove it opens, download it, and restore a deleted item from 
     assert.ok(page.url().endsWith('/app/settings/backups'))
     await page.waitForSelector('text=Last backup')
     await backUpNow(page)
-    assert.match(await page.textContent('.backup-runs'), /Backed up .* On this server .* 1 items/)
+    assert.match(await page.textContent('.backup-runs'), /Backed up .* On this server .* 1 item,/)
 
     assert.match(await testRestore(page, 'not the password at all'), /does not open the newest backup/)
     assert.match(await testRestore(page, PASSWORD), /opens: 1 item and 0 folders\. Nothing was imported\./)

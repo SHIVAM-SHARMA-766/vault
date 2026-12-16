@@ -14,7 +14,8 @@ import { enforce, type Limit } from '../ratelimit.js'
 import { AlreadyExists } from '../store.js'
 import { requireSealed } from '../validate.js'
 import { recordActivity } from './activity.js'
-import { getSettings } from '../system.js'
+import { getRegistry, getSettings } from '../system.js'
+import { somethingAway } from '../travel.js'
 import { addNote } from '../inbox.js'
 
 export const SHARE_EXPIRY_CHOICES = [3600, 86_400, 7 * 86_400, 30 * 86_400] as const
@@ -53,9 +54,13 @@ export async function createShare(app: App, userId: string, event: LambdaEvent):
   if (!policy.shareLinks) throw new HttpError(403, 'policy_required', 'Share links are turned off on this server.')
   if ((expiresIn as number) > policy.shareLinkMaxDays * 86_400) throw new HttpError(403, 'policy_required', `This server allows share links of at most ${policy.shareLinkMaxDays === 1 ? '1 day' : `${policy.shareLinkMaxDays} days`}.`)
   await enforce(app.store, 'share-create', userId, CREATE_LIMIT, app.now())
-  const active = (await app.store.query(userPk(userId), USER_SHARE_PREFIX))
-    .filter((r) => Number(r['expiresAt']) - INDEX_GRACE_SECONDS > nowS(app))
-  if (active.length >= SHARE_MAX_ACTIVE) throw conflict(`You have ${SHARE_MAX_ACTIVE} live links. Revoke some first.`)
+  // Only links that still open count: a used-up one has no copy left, and a
+  // revoked one is marked.
+  const maybe = (await app.store.query(userPk(userId), USER_SHARE_PREFIX))
+    .filter((r) => !r['revoked'] && Number(r['linkExpiresAt']) > nowS(app))
+  const live = maybe.length < SHARE_MAX_ACTIVE ? maybe.length
+    : (await Promise.all(maybe.map((r) => app.store.get(sharePk(String(r['shareId'])), SHARE_META_SK)))).filter(Boolean).length
+  if (live >= SHARE_MAX_ACTIVE) throw conflict(`You have ${SHARE_MAX_ACTIVE} live links. Revoke some first.`)
 
   const createdAt = new Date(app.now()).toISOString()
   const expiresAt = nowS(app) + (expiresIn as number)
@@ -81,6 +86,8 @@ export async function openShare(app: App, event: LambdaEvent, id: string): Promi
   if (!ID_PATTERN.test(id)) throw gone()
   const meta = await app.store.get(sharePk(id), SHARE_META_SK)
   if (!meta || Number(meta['expiresAt']) <= nowS(app)) throw gone()
+  // A disabled account's links are shut while it is disabled, and spend no view.
+  if ((await getRegistry(app, String(meta['ownerId'])))?.disabled) throw gone()
   const maxViews = meta['maxViews'] as number | null
   const views = await app.store.increment(sharePk(id), SHARE_VIEWS_SK, Number(meta['expiresAt']))
   if (maxViews !== null && views > maxViews) throw gone()
@@ -100,6 +107,9 @@ export async function openShare(app: App, event: LambdaEvent, id: string): Promi
 
 export async function listShares(app: App, userId: string): Promise<LambdaResponse> {
   const rows = await app.store.query(userPk(userId), USER_SHARE_PREFIX)
+  // The names may be of items in a vault that is away for travel, and the
+  // server cannot tell which: none is sent until travel mode is off.
+  const away = await somethingAway(app, userId)
   const shares = await Promise.all(rows.map(async (r) => {
     const id = String(r['shareId'])
     const [meta, counter] = await Promise.all([app.store.get(sharePk(id), SHARE_META_SK), app.store.get(sharePk(id), SHARE_VIEWS_SK)])
@@ -107,7 +117,7 @@ export async function listShares(app: App, userId: string): Promise<LambdaRespon
     const linkExpiresAt = Number(r['linkExpiresAt'])
     const status = r['revoked'] ? 'revoked' : linkExpiresAt <= nowS(app) ? 'expired' : meta ? 'live' : 'used'
     return {
-      id, labelBlob: r['labelBlob'], createdAt: r['createdAt'], expiresAt: new Date(linkExpiresAt * 1000).toISOString(),
+      id, labelBlob: away ? null : r['labelBlob'], createdAt: r['createdAt'], expiresAt: new Date(linkExpiresAt * 1000).toISOString(),
       maxViews: r['maxViews'] ?? null, views, status,
     }
   }))

@@ -437,6 +437,8 @@ refuses writes, deletes and moves that touch them.
 - **Who can undo it:** turning it off, or marking another vault safe, needs the master password
   within ten minutes. Someone holding an unlocked, signed-in device cannot undo it once that grace
   has passed.
+- **Backups:** they still hold every vault, so while one is away no copy can be downloaded or tested,
+  and the destination cannot be changed. Copies already in the person's own storage are outside this.
 - **What it does not protect against:** someone who obtains the master password. Folder names,
   which are account-wide, stay visible.
 - **What the server learns:** that travel mode is on and which vault ids are safe. It learns no

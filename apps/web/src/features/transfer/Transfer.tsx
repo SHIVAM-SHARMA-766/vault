@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react'
 import { ImportError } from '@vault/core'
 import { UnsealError } from '@vault/crypto'
 
-import { Link } from '../../lib/router.js'
+import { Link, useStay } from '../../lib/router.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconCheck, IconDownload, IconLock, IconUpload } from '../../ui/icons.js'
 import { LoadFailed, Check, PasswordInput, typeInfo, useToast } from '../../ui/kit.js'
@@ -16,7 +16,7 @@ import { Shell } from '../../ui/Shell.js'
 import { useVault } from '../vault/model.js'
 import {
   MAX_IMPORT_BYTES, type Source, checkMasterPassword, csvExport, download, encryptedExport,
-  MAX_BACKUP_BYTES, backupSource, openOwnExport, openPersonalBackup, plan, readSource, runImport, today,
+  MAX_BACKUP_BYTES, backupSource, openOwnExport, isPersonalBackup, openPersonalBackup, plan, readSource, readable, runImport, targetsFor, today,
 } from './transfer.js'
 
 const MIN_EXPORT_PASSWORD = 12
@@ -54,9 +54,13 @@ type Step =
   | { kind: 'password'; text: string; name: string; backup: boolean }
   | { kind: 'review'; source: Source; name: string }
   | { kind: 'running'; done: number; total: number }
-  | { kind: 'done'; created: number; duplicates: number; tooLarge: string[] }
+  | { kind: 'done'; created: number; duplicates: number; tooLarge: string[]; lostFiles: string[] }
+
+/** "Import into": each item back to the vault it was in. */
+const AS_THEY_WERE = '*'
 
 function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
+  const toast = useToast()
   const [step, setStep] = useState<Step>({ kind: 'pick' })
   const [error, setError] = useState('')
   const [exportPassword, setExportPassword] = useState('')
@@ -66,6 +70,7 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
   // Which vault an import goes into ('' for Personal).
   const [intoVault, setIntoVault] = useState('')
   const folderName = `Imported ${today()}`
+  useStay(step.kind === 'running', () => toast('The import is still running. Wait for it to finish.', 'error'))
 
   const preview = useMemo(() => step.kind === 'review'
     ? { ...plan(step.source.candidates, vault, { skipDuplicates, ...(intoFolder ? { intoFolder: folderName } : {}) }), ...(step.source.attachments ? { attachments: step.source.attachments } : {}) }
@@ -73,21 +78,32 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
 
   const byType = useMemo(() => {
     const m = new Map<string, number>()
-    for (const e of preview?.entries ?? []) m.set(e.type, (m.get(e.type) ?? 0) + 1)
+    for (const e of preview?.entries ?? []) m.set(e.content.type, (m.get(e.content.type) ?? 0) + 1)
     return [...m]
   }, [preview])
+
+  // The vaults the file's items were in. While travelling a new vault would be
+  // away at once, so then everything goes into one that is here.
+  const theirVaults = useMemo(() => step.kind === 'review' && !vault.travel.on
+    ? [...new Set(step.source.candidates.map((c) => c.vault).filter((v): v is string => !!v))] : [], [step, vault.travel.on])
+  const newVaults = theirVaults.filter((n) => !vault.vaults.some((v) => v.name.trim().toLowerCase() === n.trim().toLowerCase()))
+
+  function review(source: Source, name: string) {
+    setIntoVault(!vault.travel.on && source.candidates.some((c) => c.vault) ? AS_THEY_WERE : '')
+    setStep({ kind: 'review', source, name })
+  }
 
   async function pick(file: File | undefined) {
     setError('')
     if (!file) return
-    if (file.size > MAX_BACKUP_BYTES) { setError('That file is larger than 25 MB, which is more than any password export or backup should be.'); return }
+    if (file.size > MAX_BACKUP_BYTES) { setError('That file is larger than 160 MB, which is more than any password export or backup should be.'); return }
     try {
+      if (file.size > MAX_IMPORT_BYTES && !isPersonalBackup(await file.slice(0, 400).text())) { setError('That file is larger than 5 MB, which is more than any password export should be. Only Vault personal backups may be larger.'); return }
       const text = await file.text()
       const read = readSource(text)
       if ('needsPassword' in read) setStep({ kind: 'password', text, name: file.name, backup: read.needsPassword === 'backup' })
-      else if (file.size > MAX_IMPORT_BYTES) setError('That file is larger than 5 MB, which is more than any password export should be.')
       else if (!read.candidates.length) setError('The file was read, but it holds no items.')
-      else setStep({ kind: 'review', source: read, name: file.name })
+      else review(read, file.name)
     } catch (err) {
       setError(err instanceof ImportError ? err.message : 'The file could not be read.')
     }
@@ -102,7 +118,8 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
         ? backupSource(await openPersonalBackup(step.text, exportPassword, useRecovery ? 'recovery' : 'password', session.get()?.email))
         : await openOwnExport(step.text, exportPassword)
       setExportPassword('')
-      setStep({ kind: 'review', source, name: step.name })
+      if (!source.candidates.length) { setError('The file was opened, but it holds no items.'); return }
+      review(source, step.name)
     } catch (err) {
       setError(err instanceof UnsealError
         ? step.backup
@@ -114,15 +131,23 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
   }
 
   async function start() {
-    if (!preview) return
+    if (!preview || step.kind !== 'review') return
+    const source = step.source
     const duplicates = preview.duplicates
     setError('')
     setStep({ kind: 'running', done: 0, total: preview.entries.length })
     try {
-      const key = intoVault ? vault.ring.keyFor(intoVault) : null
-      const r = await runImport(preview, state.vaultKey, (done, total) => setStep({ kind: 'running', done, total }), intoVault && key ? { vaultId: intoVault, key } : undefined)
+      const key = intoVault && intoVault !== AS_THEY_WERE ? vault.ring.keyFor(intoVault) : null
+      if (intoVault && intoVault !== AS_THEY_WERE && !key) throw new Error('That vault is not open in this browser. Reload and try again.')
+      // Only the vaults something goes into: not one whose items are all here already.
+      const back = intoVault === AS_THEY_WERE
+        ? await targetsFor([...new Set(preview.entries.map((e) => e.vault).filter((v): v is string => !!v))], source.vaults ?? [], vault, state.vaultKey) : null
+      const r = await runImport(preview, state.vaultKey, (done, total) => setStep({ kind: 'running', done, total }), {
+        target: (name) => (back ? (name ? back.get(name) ?? null : null) : key ? { vaultId: intoVault, key } : null),
+        inUse: new Set(vault.entries.flatMap((e) => (e.attachments ?? []).map((a) => a.id))),
+      })
       await vault.load()
-      setStep({ kind: 'done', created: r.created, duplicates, tooLarge: r.tooLarge })
+      setStep({ kind: 'done', created: r.created, duplicates, tooLarge: r.tooLarge, lostFiles: r.lostFiles })
     } catch (err) {
       await vault.load()
       setError(`${err instanceof Error ? err.message : 'The import stopped.'} Items saved before the error are in your vault; importing the file again skips them as duplicates.`)
@@ -145,7 +170,7 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
           <label className="file-drop">
             <input type="file" accept=".csv,.json,.txt,text/csv,application/json" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
             <IconUpload size={20} />
-            <span><strong>Choose an export file</strong><span className="muted small">CSV or JSON, up to 5 MB</span></span>
+            <span><strong>Choose an export file</strong><span className="muted small">CSV or JSON, up to 5 MB. Vault backups may be larger.</span></span>
           </label>
           <p className="hint">After importing, delete the export file: it holds your passwords in plain text.</p>
         </>
@@ -181,16 +206,19 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
             {preview.folders.length ? <span className="badge badge-folder">{preview.folders.length} new folder{preview.folders.length === 1 ? '' : 's'}</span> : null}
           </div>
           <Check checked={skipDuplicates} onChange={setSkipDuplicates}>
-            Skip items already in the vault (same name, username and website){preview.duplicates ? ` — ${preview.duplicates} found` : ''}
+            Skip items already in the vault (same name, username and website; cards and notes, the same contents){preview.duplicates ? ` — ${preview.duplicates} found` : ''}
           </Check>
           <Check checked={intoFolder} onChange={setIntoFolder}>Put everything in a new folder, “{folderName}”</Check>
-          {vault.vaults.length ? (
+          {vault.vaults.length || theirVaults.length ? (
             <div className="field">
               <label htmlFor="tr-vault">Import into</label>
               <select id="tr-vault" value={intoVault} onChange={(e) => setIntoVault(e.target.value)}>
+                {theirVaults.length ? <option value={AS_THEY_WERE}>The vaults they were in</option> : null}
                 <option value="">Personal</option>
                 {vault.vaults.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
+              {intoVault === AS_THEY_WERE ? <p className="hint">Personal, {theirVaults.join(', ')}.{newVaults.length ? ` ${newVaults.join(', ')} ${newVaults.length === 1 ? 'is' : 'are'} not here yet and will be created if needed.` : ''}</p>
+                : theirVaults.length ? <p className="hint">They were in {['Personal', ...theirVaults].join(', ')}; all of them go into this one.</p> : null}
             </div>
           ) : null}
           <div className="settings-actions">
@@ -215,6 +243,7 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
             Imported {step.created} item{step.created === 1 ? '' : 's'}{step.duplicates ? `; ${step.duplicates} duplicate${step.duplicates === 1 ? '' : 's'} skipped` : ''}.
           </p>
           {step.tooLarge.length ? <p className="alert alert-warn"><IconAlert size={16} />Too large to store, not imported: {step.tooLarge.join(', ')}</p> : null}
+          {step.lostFiles.length ? <p className="alert alert-warn"><IconAlert size={16} /><span>These attached files could not be stored (damaged, missing from the backup, or over your storage limit). Their items were imported without them: {step.lostFiles.join(', ')}</span></p> : null}
           <p className="hint">Now delete the export file you imported from.</p>
           <div className="settings-actions">
             <button className="btn btn-secondary" onClick={reset}>Import another file</button>
@@ -228,7 +257,28 @@ function Import({ state, vault }: { state: session.Unlocked; vault: Vault }) {
   )
 }
 
+/** What an export leaves out, said before it is made. */
+function NotIncluded({ vault, csv = false }: { vault: Vault; csv?: boolean }) {
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+  const files = vault.entries.reduce((n, e) => n + (e.attachments?.length ?? 0), 0)
+  const passkeys = csv ? vault.entries.reduce((n, e) => n + (e.passkeys?.length ?? 0), 0) : 0
+  const unreadable = vault.entries.length - readable(vault.entries).length
+  const out = [
+    files ? count(files, 'attached file') : '',
+    passkeys ? count(passkeys, 'passkey') : '',
+    unreadable ? `${count(unreadable, 'item')} that could not be decrypted` : '',
+    vault.travel.on ? 'vaults that are away while travel mode is on' : '',
+  ].filter(Boolean)
+  return (
+    <>
+      {out.length ? <p className="alert alert-warn"><IconAlert size={16} /><span>Not in this file: {out.join('; ')}.{files ? <> To keep files too, make a <Link to="/app/settings/backups" className="link">backup</Link>.</> : null}</span></p> : null}
+      <p className="hint">Items shared with you by an organization or another person are never included.</p>
+    </>
+  )
+}
+
 function EncryptedExport({ vault }: { vault: Vault }) {
+  const items = readable(vault.entries).length
   const toast = useToast()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -242,7 +292,7 @@ function EncryptedExport({ vault }: { vault: Vault }) {
     if (password !== confirm) { setError('The passwords do not match.'); return }
     setBusy(true)
     try {
-      download(`vault-export-${today()}.json`, await encryptedExport(vault.entries, vault.folders, password), 'application/json')
+      download(`vault-export-${today()}.json`, await encryptedExport(vault.entries, vault.folders, vault.vaults, password), 'application/json')
       setPassword(''); setConfirm('')
       toast('Encrypted export downloaded')
     } catch (err) {
@@ -256,7 +306,7 @@ function EncryptedExport({ vault }: { vault: Vault }) {
     <form className="settings-card" onSubmit={submit} aria-labelledby="s-export">
       <div className="settings-card-head"><IconDownload size={18} /><h2 id="s-export">Encrypted export</h2></div>
       <p className="muted small">
-        A backup of every item and folder, encrypted with a password you choose here. Keep the password apart from the
+        Every item, folder and vault of yours, encrypted with a password you choose here. Keep the password apart from the
         file: without it the file cannot be opened, by you or anyone else. Import it on any Vault server.
       </p>
       <div className="grid-2">
@@ -269,10 +319,11 @@ function EncryptedExport({ vault }: { vault: Vault }) {
           <PasswordInput id="ex-confirm" autoComplete="new-password" required value={confirm} onChange={setConfirm} />
         </div>
       </div>
+      <NotIncluded vault={vault} />
       {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
       <div className="settings-actions">
-        <button className="btn btn-primary" type="submit" disabled={busy || vault.loading || !password || !confirm}>
-          {busy ? <><span className="spinner" />Encrypting…</> : `Export ${vault.entries.length} item${vault.entries.length === 1 ? '' : 's'}`}
+        <button className="btn btn-primary" type="submit" disabled={busy || vault.loading || !items || !password || !confirm}>
+          {busy ? <><span className="spinner" />Encrypting…</> : `Export ${items} item${items === 1 ? '' : 's'}`}
         </button>
       </div>
     </form>
@@ -310,6 +361,7 @@ function CsvExport({ state, vault }: { state: session.Unlocked; vault: Vault }) 
         identities and other types become secure notes with their fields listed.
       </p>
       <p className="alert alert-warn"><IconAlert size={16} />The file is not encrypted. Anyone who gets it can read every password in it.</p>
+      <NotIncluded vault={vault} csv />
       <div className="field">
         <label htmlFor="csv-pw">Master password</label>
         <PasswordInput id="csv-pw" autoComplete="current-password" required value={password} onChange={setPassword} />
@@ -317,7 +369,7 @@ function CsvExport({ state, vault }: { state: session.Unlocked; vault: Vault }) 
       <Check checked={understood} onChange={setUnderstood}>I understand this file holds my passwords in plain text</Check>
       {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
       <div className="settings-actions">
-        <button className="btn btn-danger" type="submit" disabled={busy || vault.loading || !password || !understood}>
+        <button className="btn btn-danger" type="submit" disabled={busy || vault.loading || !readable(vault.entries).length || !password || !understood}>
           {busy ? <><span className="spinner" />Checking…</> : 'Download CSV'}
         </button>
       </div>

@@ -7,6 +7,7 @@ import { CLOUD_PROVIDERS, type CloudProvider, CloudError, connectUrl, finishConn
 import { EgressRefused } from '../egress.js'
 import { type LambdaEvent, type LambdaResponse, badRequest, json, notFound, parseJsonBody, redirect } from '../http.js'
 import { userPk } from '../keys.js'
+import { requireNothingAway, somethingAway } from '../travel.js'
 import { enforce, type Limit } from '../ratelimit.js'
 import {
   BKCOPY_PREFIX, BKRUN_PREFIX, FREQUENCIES, SERVER_KEEP_MAX, type Destination, type Frequency, type Schedule,
@@ -31,6 +32,8 @@ export async function getBackups(app: App, userId: string): Promise<LambdaRespon
     // Google Drive and OneDrive, when the operator registered their apps (decisions/0024).
     cloud: { gdrive: providerConfigured(app, 'gdrive'), onedrive: providerConfigured(app, 'onedrive') },
     serverKeepMax: SERVER_KEEP_MAX,
+    // Travel mode is keeping a vault away: copies cannot be fetched from here.
+    away: await somethingAway(app, userId),
   })
 }
 
@@ -98,6 +101,7 @@ function requireDestination(app: App, v: unknown) {
 }
 
 export async function putConfig(app: App, userId: string, event: LambdaEvent): Promise<LambdaResponse> {
+  await requireNothingAway(app, userId)
   const body = parseJsonBody<{ schedule?: unknown; destination?: unknown }>(event)
   const schedule = requireSchedule(body.schedule)
   const destination = requireDestination(app, body.destination ?? { type: 'server' })
@@ -113,6 +117,7 @@ export async function putConfig(app: App, userId: string, event: LambdaEvent): P
 /** Step one of connecting a drive: the provider's consent page. */
 export async function connect(app: App, userId: string, provider: string): Promise<LambdaResponse> {
   if (!CLOUD_PROVIDERS.includes(provider as CloudProvider) || !providerConfigured(app, provider as CloudProvider)) throw notFound()
+  await requireNothingAway(app, userId)
   return json(200, { url: await connectUrl(app, userId, provider as CloudProvider) })
 }
 
@@ -139,6 +144,7 @@ export async function runNow(app: App, userId: string): Promise<LambdaResponse> 
 }
 
 export async function getCopy(app: App, userId: string, id: string): Promise<LambdaResponse> {
+  await requireNothingAway(app, userId)
   const item = await app.store.get(userPk(userId), `${BKCOPY_PREFIX}${id}`)
   if (!item) throw notFound()
   return json(200, { name: String(item['name']), body: String(item['body']) })
@@ -152,6 +158,7 @@ export async function deleteCopy(app: App, userId: string, id: string): Promise<
 }
 
 export async function latest(app: App, userId: string): Promise<LambdaResponse> {
+  await requireNothingAway(app, userId)
   // Fetching from a person's destination is outbound work too.
   await enforce(app.store, 'backup-test', userId, RUN_LIMIT, app.now())
   try {

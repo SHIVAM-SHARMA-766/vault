@@ -75,6 +75,7 @@ test('a live link can be revoked from Settings, and then opens nothing', async (
     const url = await makeLink(owner, '')
     await s.settings(owner, 'Security')
     await owner.getByRole('button', { name: 'Revoke link to Guest Wi-Fi note' }).click()
+    await owner.getByRole('button', { name: 'Yes, revoke' }).click()
     await owner.waitForSelector('.device-row:has-text("Guest Wi-Fi note") >> text=Revoked')
 
     const guest = await s.person()

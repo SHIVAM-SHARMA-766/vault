@@ -146,7 +146,8 @@ export interface Instance extends InstanceProfile { registration: RegistrationMo
 /** Server-wide rules set by an administrator (G1, G3, G7). */
 export interface ShareRow {
   id: string
-  labelBlob: string
+  /** Null while travel mode keeps a vault away. */
+  labelBlob: string | null
   createdAt: string
   expiresAt: string
   maxViews: number | null
@@ -209,6 +210,8 @@ export interface BackupState {
   serverKeepMax: number
   /** Which cloud drives the operator registered (decisions/0024). */
   cloud?: Record<CloudDrive, boolean>
+  /** Travel mode is keeping a vault away: copies cannot be fetched here. */
+  away?: boolean
 }
 
 /** Travel mode: on or off, and the vaults safe for travel ('personal' for Personal). */
@@ -828,6 +831,7 @@ export interface AdminTenant {
   id: string; hint: string; createdAt: string | null; seatsUsed: number; seatLimit: number | null; suspended: boolean
   domains: { domain: string; token: string; claimedAt: string; verifiedAt?: string; record: { name: string; value: string } }[]
   atDomains: { userId: string; email: string }[]
+  atDomainsTotal: number
 }
 
 export interface AdminApiToken { id: string; name: string; scopes: string[]; createdBy: string; createdAt: string; expiresAt: string | null; lastUsedAt?: string }
