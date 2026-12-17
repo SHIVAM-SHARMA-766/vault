@@ -5,7 +5,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { CustomField, EntryContent, EntryType } from '@vault/crypto'
-import { RELATED_MAX, applyTemplate, cleanRelated, flattenTree, typesByGroup, folderTree, readField, typeSpec, writeField } from '@vault/core'
+import { RELATED_MAX, applyTemplate, cleanRelated, fieldsLeftOut, flattenTree, keepTypeFields, typesByGroup, folderTree, readField, typeSpec, writeField } from '@vault/core'
 
 import { IconEye, IconEyeOff, IconPlus, IconX } from '../../ui/icons.js'
 import { FieldInput } from './fields.js'
@@ -61,6 +61,10 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
   useEffect(() => () => { if (!storing.current) void deleteAttachments(unsaved.current).catch(() => {}) }, [])
   const cancel = onCancel
   const spec = typeSpec(draft.type)
+  // Switched to another type while editing: what the new type has no field
+  // for is named here, and not saved out of sight.
+  const retyped = draft.type !== opened.current.type
+  const leftOut = retyped ? fieldsLeftOut(draft) : []
   const folderOptions = useMemo(() => flattenTree(folderTree(folders)), [folders])
 
   const set = <K extends keyof EntryContent>(k: K, v: EntryContent[K]) => setDraft((d) => ({ ...d, [k]: v }))
@@ -80,9 +84,10 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
     setSaving(true)
     const tags = [...new Set(tagText.split(',').map((t) => t.trim()).filter(Boolean))]
     // Drop empty type fields and nameless custom fields rather than storing noise.
-    const fields = Object.fromEntries(Object.entries(draft.fields ?? {}).filter(([, v]) => v.trim() !== ''))
+    const base = retyped ? keepTypeFields(draft) : draft
+    const fields = Object.fromEntries(Object.entries(base.fields ?? {}).filter(([, v]) => v.trim() !== ''))
     const customFields = draft.customFields.filter((c) => c.label.trim() || c.value.trim())
-    const { folderId, related: rawRelated, ...rest } = draft
+    const { folderId, related: rawRelated, ...rest } = base
     const related = cleanRelated(id, rawRelated)
     storing.current = true
     const ok = await onSave({ ...rest, ...(folderId ? { folderId } : {}), ...(related.length ? { related } : {}), tags, fields, customFields }, id)
@@ -114,6 +119,7 @@ export function EntryForm({ initial, id, folders, onCancel, onSave, shared = fal
                 </optgroup>
               ))}
             </select>
+            {leftOut.length ? <p className="hint" role="status">A {typeSpec(draft.type).label.toLowerCase()} has no {leftOut.join(', ').toLowerCase()}: {leftOut.length === 1 ? 'it is' : 'they are'} not saved. Switch back to keep {leftOut.length === 1 ? 'it' : 'them'}.</p> : null}
           </div>
           {vaultChoice ? (
             <div className="field">

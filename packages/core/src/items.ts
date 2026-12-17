@@ -259,6 +259,39 @@ export function writeField<T extends EntryLike>(entry: T, spec: FieldSpec, value
   return { ...entry, [spec.at]: value }
 }
 
+const TOP_LEVEL = ['username', 'password', 'url', 'totpSecret'] as const
+
+/** What an item would leave out under its (new) type: filled-in values held
+ *  by fields of other types that this type has no field for, by the label they
+ *  were typed under. Said before a type change is saved, so nothing goes
+ *  without the person seeing it. */
+export function fieldsLeftOut(entry: EntryLike): string[] {
+  const to = typeSpec(entry.type)
+  const has = (x: FieldSpec) => to.fields.some((y) => y.at === x.at && (x.at !== 'fields' || y.key === x.key))
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const spec of TYPE_SPECS) for (const x of spec.fields) {
+    const id = x.at === 'fields' ? `fields.${x.key}` : x.at
+    if (seen.has(id) || has(x) || !readField(entry, x).trim()) continue
+    seen.add(id); out.push(x.label)
+  }
+  return out
+}
+
+/** The entry with only its own type's fields: what another type it was
+ *  switched from left behind (a login's password in what is now a note) is
+ *  not kept out of sight, in exports and in the sealed copy. Only for a type
+ *  changed while editing; fields an older version stored are left alone. */
+export function keepTypeFields<T extends EntryLike & { rotateDays?: number | undefined }>(entry: T): T {
+  const spec = typeSpec(entry.type)
+  const out = { ...entry }
+  for (const at of TOP_LEVEL) if (!spec.fields.some((x) => x.at === at)) delete out[at]
+  const keys = new Set(spec.fields.filter((x) => x.at === 'fields').map((x) => x.key))
+  out.fields = Object.fromEntries(Object.entries(entry.fields ?? {}).filter(([k]) => keys.has(k)))
+  if (!spec.fields.some((x) => x.at === 'password')) delete out.rotateDays
+  return out
+}
+
 /** One line under the entry's name in a list. Never a secret. */
 export function subtitle(entry: EntryLike): string {
   const spec = typeSpec(entry.type)
