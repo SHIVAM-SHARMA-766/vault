@@ -666,13 +666,17 @@ opens in **Import & export**, on this server or another.
 Settings → **Emergency access**: choose someone you trust and a waiting period. After they
 accept, confirm their fingerprint (they see their own fingerprint on the same page, ready to read
 out to you). If they ever request access, you will see it in this section and on the bell, and
-get an email if the server sends mail: **Reject** it, or **Approve now**. If you do nothing, they
+get an email if the server sends mail: **Reject** it, or **Approve now** (it asks first). If you do nothing, they
 get a read-only view of your vault when the waiting period ends: every item with all its fields,
 files and notes. Use this for the person who should be able to get in if something happens to you.
 
 **Stop access** ends a view that is open; it cannot take back what they have already seen.
-Someone who asks you to be their contact can be turned down with **Decline**, and you can
-**Leave** later. They are told either way, so they can choose someone else.
+Being someone's contact is the second card, **People who trust you**. An invitation says how
+long their waiting period is; accept, read them your fingerprint, and you can later **Request
+access**. Once it is open, **Open (read only)** shows their vault on a page of its own; they see
+in their account activity that it was opened. Someone who asks you to be their contact can be
+turned down with **Decline**, and you can **Leave** later. They are told either way, so they can
+choose someone else.
 
 <img src="images/emergency.png" alt="Emergency access in Settings: a trusted contact and the form to add one" width="820">
 

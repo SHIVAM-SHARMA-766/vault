@@ -28,7 +28,7 @@ test('a trusted contact requests access, is approved, and reads the vault read-o
     await asha.waitForSelector('section[aria-labelledby="s-emergency"] .device-row:has-text("Ravi")')
 
     await s.settings(ravi, 'Emergency access')
-    await ravi.locator('section[aria-labelledby="s-emergency"]').getByRole('button', { name: 'Accept' }).click()
+    await ravi.locator('section[aria-labelledby="s-trusted-by"]').getByRole('button', { name: 'Accept' }).click()
     await ravi.waitForSelector('text=Waiting for them to confirm you')
     const raviFp = (await ravi.textContent('.fingerprint code')).trim()
 
@@ -47,10 +47,11 @@ test('a trusted contact requests access, is approved, and reads the vault read-o
     await asha.reload(); await s.unlock(asha, 'asha@example.test'); await s.settings(asha, 'Emergency access')
     await asha.waitForSelector('text=Someone has requested emergency access')
     await asha.getByRole('button', { name: 'Approve now' }).click()
+    await asha.getByRole('button', { name: 'Yes, give access now' }).click()
     await asha.waitForSelector('text=Access approved')
 
     await ravi.reload(); await s.unlock(ravi, 'ravi@example.test'); await s.settings(ravi, 'Emergency access')
-    await ravi.getByRole('button', { name: 'Open (read only)' }).click()
+    await ravi.getByRole('link', { name: 'Open (read only)' }).click()
     await ravi.waitForSelector('.emergency-view summary:has-text("Bank of Pune")')
     assert.deepEqual(s.errors, [])
   } finally {

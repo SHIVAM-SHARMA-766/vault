@@ -13,7 +13,8 @@ import { type EntryContent, Keyring, fromBase64Url, openEmergencyKey, openEntry,
 import { type EmergencyGrant, type EmergencyTrust, api } from '../../lib/api.js'
 import * as session from '../../lib/session.js'
 import { fingerprintOf } from '../orgs/trust.js'
-import { IconAlert, IconCheck, IconDownload, IconPlus, IconSearch, IconShield, IconX } from '../../ui/icons.js'
+import { IconAlert, IconCheck, IconDownload, IconPlus, IconSearch, IconShield, IconUsers } from '../../ui/icons.js'
+import { href, navigate } from '../../lib/router.js'
 import { LoadFailed, ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { myIdentity } from '../orgs/model.js'
 import { FieldView, SecretRow, TextRow } from '../vault/fields.js'
@@ -66,8 +67,6 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
   const [grants, setGrants] = useState<EmergencyGrant[]>([])
   const [trust, setTrust] = useState<{ invitations: { id: string; fromName: string; waitDays: number }[]; grants: EmergencyTrust[] }>({ invitations: [], grants: [] })
   const [confirming, setConfirming] = useState<{ g: EmergencyGrant; fp: string } | null>(null)
-  const [viewing, setViewing] = useState<Viewing | null>(null)
-  const [opening, setOpening] = useState('')
 
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
@@ -84,26 +83,9 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
   const act = async (fn: (t: string) => Promise<unknown>, done: string) => {
     try { await fn(await session.token()); toast(done); await load() } catch (err) { toast(err instanceof Error ? err.message : 'That did not work.', 'error') }
   }
+  const trustedBy = trust.invitations.length + trust.grants.length
 
-  async function open(g: EmergencyTrust) {
-    setOpening(g.id)
-    try {
-      const me = await myIdentity(state.vaultKey)
-      const v = await api.emergency.vault(await session.token(), g.id)
-      const key = await openEmergencyKey(me.privateKey, me.publicKey, v.keyBlob, g.id)
-      // Their other vaults open with their vault key, which is what was handed over.
-      const ring = new Keyring(key, await openVaults(v.vaults ?? [], key))
-      const all = await Promise.all(v.entries.map(async (e) => {
-        const k = ring.keyFor(e.vaultId)
-        try { return k ? { ...(await openEntry(e.id, e.blob, k)), id: e.id } : null } catch { return null }
-      }))
-      const entries = all.filter((e): e is EntryContent & { id: string } => e !== null)
-      entries.sort(byName)
-      setViewing({ id: g.id, from: g.fromName, entries, unreadable: all.length - entries.length })
-    } catch (err) { toast(err instanceof Error ? err.message : 'Could not open it.', 'error'); await load() } finally { setOpening('') }
-  }
-
-  return (
+  return (<>
     <section className="settings-card" aria-labelledby="s-emergency">
       <div className="settings-card-head entity-head"><IconShield size={18} /><h2 id="s-emergency">Your trusted contacts</h2>
         <button type="button" className="btn btn-primary btn-sm" onClick={onAdd}><IconPlus size={15} />Add a trusted contact</button></div>
@@ -122,7 +104,9 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
                 {g.status === 'accepted' && g.granteePublicKey ? <button className="btn btn-primary btn-sm" onClick={async () => setConfirming({ g, fp: await fingerprintOf(g.granteePublicKey!, g.granteeSigningKey ?? null) })}>Confirm…</button> : null}
                 {g.status === 'requested' ? <>
                   <button className="btn btn-danger btn-sm" onClick={() => act((t) => api.emergency.reject(t, g.id), 'Request rejected')}>Reject</button>
-                  <button className="btn btn-secondary btn-sm" onClick={() => act((t) => api.emergency.approve(t, g.id), 'Access approved')}>Approve now</button>
+                  <ConfirmButton className="btn btn-secondary btn-sm" label="Approve now" danger={false} confirm="Yes, give access now"
+                    message={`Let ${g.label} read your whole vault now, without waiting until ${when(g.opensAt)}? You can stop it later, but not take back what they have seen.`}
+                    onConfirm={() => act((t) => api.emergency.approve(t, g.id), 'Access approved')} />
                 </> : null}
                 {g.status === 'approved' ? <button className="btn btn-danger btn-sm" onClick={() => act((t) => api.emergency.reject(t, g.id), `${g.label} can no longer see your vault`)}>Stop access</button> : null}
                 <ConfirmButton className="btn btn-secondary btn-sm" label="Remove" ariaLabel={`Remove ${g.label}`} confirm="Yes, remove"
@@ -136,8 +120,8 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
       {grants.some((g) => g.status === 'requested') ? <p className="alert alert-warn"><IconAlert size={16} />Someone has requested emergency access to your vault. If you did not expect it, reject it now.</p> : null}
 
       {confirming ? (
-        <div className="confirm" role="dialog" aria-label="Confirm contact">
-          <p><strong>Confirm {confirming.g.label}</strong> only if they read you exactly this fingerprint (shown in their Settings and Organizations pages), on a call or in person:</p>
+        <div className="confirm" role="group" aria-label="Confirm contact">
+          <p><strong>Confirm {confirming.g.label}</strong> only if they read you exactly this fingerprint (shown on their own Emergency access page), on a call or in person:</p>
           <p className="fingerprint"><code>{confirming.fp}</code></p>
           <div className="confirm-actions">
             <button className="btn btn-secondary btn-sm" onClick={() => setConfirming(null)}>Cancel</button>
@@ -149,39 +133,79 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
           </div>
         </div>
       ) : null}
-
-      {trust.invitations.length || trust.grants.length ? <h3 className="small-head">Vaults you can request</h3> : null}
-      <ul className="device-list">
-        {trust.invitations.map((i) => (
-          <li key={i.id} className="device-row">
-            <div className="device-text"><span className="device-name">{i.fromName}</span><span className="muted small">wants you as an emergency contact · {i.waitDays}-day wait</span></div>
-            <div className="device-actions">
-              <button className="btn btn-secondary btn-sm" aria-label={`Decline ${i.fromName}`} onClick={() => act((t) => api.emergency.decline(t, i.id), 'Declined. They have been told.')}>Decline</button>
-              <button className="btn btn-primary btn-sm" onClick={() => act((t) => api.emergency.accept(t, i.id), 'Accepted. They will confirm your fingerprint.')}>Accept</button>
-            </div>
-          </li>
-        ))}
-        {trust.grants.map((g) => (
-          <li key={g.id} className="device-row">
-            <div className="device-text"><span className="device-name">{g.fromName}</span>
-              <span className="muted small">{g.status === 'accepted' ? 'Waiting for them to confirm you' : g.status === 'requested' ? `Requested · opens ${when(g.opensAt)} unless they reject it` : g.status === 'approved' ? 'Access open' : g.status === 'rejected' ? 'They rejected your request, or ended your access' : 'You can request access'}</span></div>
-            <div className="device-actions">
-            {g.status === 'confirmed' || g.status === 'rejected' ? <ConfirmButton label="Request access" danger={false} confirm="Yes, request it"
-                message={`Request access to ${g.fromName}'s vault? They will see the request.`}
-                onConfirm={() => act((t) => api.emergency.request(t, g.id), 'Requested')} /> : null}
-            {g.status === 'approved' ? <button className="btn btn-primary btn-sm" disabled={opening !== ''} onClick={() => void open(g)}>{opening === g.id ? <span className="spinner" /> : null}Open (read only)</button> : null}
-            <ConfirmButton className="btn btn-secondary btn-sm" label="Leave" ariaLabel={`Stop being a contact for ${g.fromName}`} confirm="Yes, leave"
-              message={`Stop being ${g.fromName}'s trusted contact? You will not be able to reach their vault in an emergency. They will be told.`}
-              onConfirm={() => act(async (t) => { await api.emergency.decline(t, g.id); if (viewing?.id === g.id) setViewing(null) }, 'Done. They have been told.')} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      {trust.grants.some((g) => g.status === 'accepted') ? <MyFingerprint vaultKey={state.vaultKey} /> : null}
-
-      {viewing ? <VaultView view={viewing} onClose={() => setViewing(null)} /> : null}
     </section>
-  )
+
+    <section className="settings-card" aria-labelledby="s-trusted-by">
+      <div className="settings-card-head"><IconUsers size={18} /><h2 id="s-trusted-by">People who trust you</h2></div>
+      <p className="muted small">Vaults others have left to you. You can ask to see one; it opens, read only, after their waiting period unless they reject the request.</p>
+      {loaded && !trustedBy ? <p className="muted small">Nobody has named you yet.</p> : null}
+      {trustedBy ? (
+        <ul className="device-list">
+          {trust.invitations.map((i) => (
+            <li key={i.id} className="device-row">
+              <div className="device-text"><span className="device-name">{i.fromName}</span><span className="muted small">Asks you to be their trusted contact. If you accept and they confirm you, you can request their vault; it opens {i.waitDays} day{i.waitDays === 1 ? '' : 's'} later unless they reject it.</span></div>
+              <div className="device-actions">
+                <button className="btn btn-secondary btn-sm" aria-label={`Decline ${i.fromName}`} onClick={() => act((t) => api.emergency.decline(t, i.id), 'Declined. They have been told.')}>Decline</button>
+                <button className="btn btn-primary btn-sm" onClick={() => act((t) => api.emergency.accept(t, i.id), 'Accepted. They will confirm your fingerprint.')}>Accept</button>
+              </div>
+            </li>
+          ))}
+          {trust.grants.map((g) => (
+            <li key={g.id} className="device-row">
+              <div className="device-text"><span className="device-name">{g.fromName}</span>
+                <span className="muted small">{g.status === 'accepted' ? 'Waiting for them to confirm you' : g.status === 'requested' ? `Requested · opens ${when(g.opensAt)} unless they reject it` : g.status === 'approved' ? 'Access open' : g.status === 'rejected' ? 'They rejected your request, or ended your access' : 'You can request access'}</span></div>
+              <div className="device-actions">
+              {g.status === 'confirmed' || g.status === 'rejected' ? <ConfirmButton label="Request access" danger={false} confirm="Yes, request it"
+                  message={`Request access to ${g.fromName}'s vault? They will see the request.`}
+                  onConfirm={() => act((t) => api.emergency.request(t, g.id), 'Requested')} /> : null}
+              {g.status === 'approved' ? <a className="btn btn-primary btn-sm" href={href({ name: 'settings', tab: 'emergency', vault: g.id })} onClick={(e) => { e.preventDefault(); navigate(href({ name: 'settings', tab: 'emergency', vault: g.id })) }}>Open (read only)</a> : null}
+              <ConfirmButton className="btn btn-secondary btn-sm" label="Leave" ariaLabel={`Stop being a contact for ${g.fromName}`} confirm="Yes, leave"
+                message={`Stop being ${g.fromName}'s trusted contact? You will not be able to reach their vault in an emergency. They will be told.`}
+                onConfirm={() => act((t) => api.emergency.decline(t, g.id), 'Done. They have been told.')} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {trust.grants.some((g) => g.status === 'accepted') ? <MyFingerprint vaultKey={state.vaultKey} /> : null}
+    </section>
+  </>)
+}
+
+/** A vault someone left to the person, on a page of its own: opened in this
+ *  browser with the key they sealed to this person, read only. */
+export function EmergencyVault({ state, id }: { state: session.Unlocked; id: string }) {
+  const [view, setView] = useState<Viewing | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let live = true
+    setError('')
+    void (async () => {
+      try {
+        const t = await session.token()
+        const g = (await api.emergency.trusted(t)).grants.find((x) => x.id === id)
+        if (!g) throw new Error('This vault is not open to you: you may have left, or been removed as their trusted contact.')
+        if (g.status !== 'approved') throw new Error(g.status === 'requested' ? `It opens ${when(g.opensAt)} unless they reject the request.` : 'Access to this vault is not open.')
+        const me = await myIdentity(state.vaultKey)
+        const v = await api.emergency.vault(t, g.id)
+        const key = await openEmergencyKey(me.privateKey, me.publicKey, v.keyBlob, g.id)
+        // Their other vaults open with their vault key, which is what was handed over.
+        const ring = new Keyring(key, await openVaults(v.vaults ?? [], key))
+        const all = await Promise.all(v.entries.map(async (e) => {
+          const k = ring.keyFor(e.vaultId)
+          try { return k ? { ...(await openEntry(e.id, e.blob, k)), id: e.id } : null } catch { return null }
+        }))
+        const entries = all.filter((e): e is EntryContent & { id: string } => e !== null)
+        entries.sort(byName)
+        if (live) setView({ id: g.id, from: g.fromName, entries, unreadable: all.length - entries.length })
+      } catch (err) { if (live) setError(err instanceof Error ? err.message : 'Could not open it.') }
+    })()
+    return () => { live = false }
+  }, [id, state.vaultKey, attempt])
+  if (error) return <LoadFailed error={error} onRetry={() => setAttempt((a) => a + 1)} />
+  if (!view) return <p className="muted small">Opening…</p>
+  return <VaultView view={view} />
 }
 
 /** Shown while someone still has to confirm you: the fingerprint they will
@@ -202,15 +226,14 @@ interface Viewing { id: string; from: string; entries: (EntryContent & { id: str
 
 /** Someone else's vault, read only: everything each item holds, since what is
  *  needed in an emergency may be a card, a policy number or a scanned file. */
-function VaultView({ view, onClose }: { view: Viewing; onClose: () => void }) {
+function VaultView({ view }: { view: Viewing }) {
   const toast = useToast()
   const [find, setFind] = useState('')
   const q = find.trim().toLowerCase()
   const shown = q ? view.entries.filter((e) => [e.name, e.username, e.url, ...e.tags].some((x) => x?.toLowerCase().includes(q))) : view.entries
   return (
-    <div className="emergency-view" role="region" aria-label={`${view.from}'s vault`}>
-      <div className="settings-card-head"><h2>{view.from}'s vault</h2><span className="pill">Read only</span>
-        <button className="icon-btn" aria-label="Close" onClick={onClose}><IconX size={16} /></button></div>
+    <section className="settings-card emergency-view" aria-label={`${view.from}'s vault`}>
+      <div className="settings-card-head"><h2>{view.from}'s vault</h2><span className="pill">Read only</span></div>
       {view.unreadable ? <p className="alert alert-warn"><IconAlert size={16} />{view.unreadable === 1 ? '1 item could not be opened and is not shown.' : `${view.unreadable} items could not be opened and are not shown.`}</p> : null}
       {view.entries.length > 5 ? (
         <label className="search-field"><IconSearch size={16} />
@@ -238,6 +261,6 @@ function VaultView({ view, onClose }: { view: Viewing; onClose: () => void }) {
           {e.notes ? <Notes text={e.notes} /> : null}
         </details>
       ))}
-    </div>
+    </section>
   )
 }

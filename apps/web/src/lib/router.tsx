@@ -13,7 +13,8 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 export type Route =
   | { name: 'vault' }
   /** `template`: one of the person's item templates, or 'new', on a page of its own under Preferences. */
-  | { name: 'settings'; tab?: string | null; page?: 'new' | null; template?: string | null }
+  /** `vault`: a vault someone left to the person as their trusted contact, read only, under Emergency access. */
+  | { name: 'settings'; tab?: string | null; page?: 'new' | null; template?: string | null; vault?: string | null }
   | { name: 'transfer' }
   /** `page: 'new'` is the form's own page: /app/support/new, /app/orgs/new. */
   | { name: 'support'; page?: 'new' | null }
@@ -26,6 +27,7 @@ export function parse(pathname: string): Route {
   const parts = pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'settings') {
     if (parts[1] === 'preferences' && parts[2] === 'templates' && parts[3]) return { name: 'settings', tab: 'preferences', template: parts[3] }
+    if (parts[1] === 'emergency' && parts[2] === 'vault' && parts[3]) return { name: 'settings', tab: 'emergency', vault: parts[3] }
     return { name: 'settings', tab: parts[1] ?? null, page: parts[2] === 'new' ? 'new' : null }
   }
   if (parts[0] === 'import-export') return { name: 'transfer' }
@@ -45,6 +47,7 @@ export function href(route: Route): string {
     case 'vault': return '/app/'
     case 'settings':
       if (route.tab === 'preferences' && route.template) return `/app/settings/preferences/templates/${encodeURIComponent(route.template)}`
+      if (route.tab === 'emergency' && route.vault) return `/app/settings/emergency/vault/${encodeURIComponent(route.vault)}`
       return route.tab ? `/app/settings/${route.tab}${route.page ? `/${route.page}` : ''}` : '/app/settings'
     case 'transfer': return '/app/import-export'
     case 'support': return route.page ? `/app/support/${route.page}` : '/app/support'

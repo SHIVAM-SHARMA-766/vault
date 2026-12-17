@@ -91,7 +91,7 @@ function Signed({ state }: { state: session.Unlocked }) {
   usePageTitle(route.name === 'settings' ? 'Settings' : route.name === 'transfer' ? 'Import & export' : route.name === 'support' ? (route.page === 'new' ? 'New request' : 'Help & support')
     : route.name === 'orgs' ? (route.page === 'new' ? 'New organization' : 'My organizations') : route.name === 'console' ? 'Admin console' : 'Vault')
   if ((route.name === 'support' || route.name === 'orgs') && !loaded) return <Loading />
-  if (route.name === 'settings') return <Suspense fallback={<Loading />}><Settings state={state} tab={route.tab ?? null} page={route.page ?? null} template={route.template ?? null} /></Suspense>
+  if (route.name === 'settings') return <Suspense fallback={<Loading />}><Settings state={state} tab={route.tab ?? null} page={route.page ?? null} template={route.template ?? null} vault={route.vault ?? null} /></Suspense>
   if (route.name === 'transfer') return <Suspense fallback={<Loading />}><Transfer state={state} /></Suspense>
   if (route.name === 'support' && features.serviceDesk) return <Suspense fallback={<Loading />}><Support state={state} page={route.page ?? null} /></Suspense>
   if (route.name === 'orgs' && features.organizations) return <Suspense fallback={<Loading />}><Orgs state={state} page={route.page ?? null} /></Suspense>

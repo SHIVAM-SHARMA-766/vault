@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { start } from './helpers.mjs'
 
 const card = (p) => p.locator('section[aria-labelledby="s-emergency"]')
+const theirs = (p) => p.locator('section[aria-labelledby="s-trusted-by"]')
 
 test('a vault left open renews its session once, and a dropped connection does not lock it', async () => {
   const s = await start()
@@ -89,7 +90,7 @@ test('emergency access: told by the bell, everything in an item is shown, and it
     await invite()
     await fresh(ravi, 'ravi@example.test')
     await bell(ravi, 'Asha asks you to be their trusted contact')
-    await card(ravi).getByRole('button', { name: 'Decline Asha' }).click()
+    await theirs(ravi).getByRole('button', { name: 'Decline Asha' }).click()
     await ravi.waitForSelector('text=Declined. They have been told.')
 
     await fresh(asha, 'asha@example.test')
@@ -97,7 +98,7 @@ test('emergency access: told by the bell, everything in an item is shown, and it
     await invite()
     await fresh(ravi, 'ravi@example.test')
     await s.settings(ravi, 'Emergency access')
-    await card(ravi).getByRole('button', { name: 'Accept' }).click()
+    await theirs(ravi).getByRole('button', { name: 'Accept' }).click()
     await ravi.waitForSelector('text=Waiting for them to confirm you')
     await fresh(asha, 'asha@example.test')
     await bell(asha, 'Ravi agreed to be your trusted contact')
@@ -112,23 +113,26 @@ test('emergency access: told by the bell, everything in an item is shown, and it
     await fresh(asha, 'asha@example.test')
     await bell(asha, 'Your trusted contact Ravi asked for emergency access')
     await asha.getByRole('button', { name: 'Approve now' }).click()
+    await asha.getByRole('button', { name: 'Yes, give access now' }).click()
     await card(asha).getByRole('button', { name: 'Stop access' }).waitFor()
 
     await fresh(ravi, 'ravi@example.test')
     await bell(ravi, 'their vault is open to you')
-    await card(ravi).getByRole('button', { name: 'Open (read only)' }).click()
+    await theirs(ravi).getByRole('link', { name: 'Open (read only)' }).click()
     await ravi.locator('.emergency-entry summary', { hasText: 'Health insurance' }).click()
     const [file] = await Promise.all([ravi.waitForEvent('download'), ravi.getByRole('button', { name: 'Download policy.txt' }).click()])
     assert.equal(readFileSync(await file.path(), 'utf8'), 'Policy 42')
     assert.equal(await ravi.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'fits a phone')
     if (process.env.SHOTS) { await ravi.screenshot({ path: `${process.env.SHOTS}/open-phone.png`, fullPage: true }); await asha.screenshot({ path: `${process.env.SHOTS}/owner.png`, fullPage: true }) }
+    // The vault left to Ravi is a page of its own, with its own address.
+    assert.match(new URL(ravi.url()).pathname, /^\/app\/settings\/emergency\/vault\//)
 
     await card(asha).getByRole('button', { name: 'Stop access' }).click()
     await asha.waitForSelector('text=Ravi can no longer see your vault')
     await fresh(ravi, 'ravi@example.test')
     await bell(ravi, 'Asha ended your emergency access')
-    assert.equal(await card(ravi).getByRole('button', { name: 'Open (read only)' }).count(), 0)
-    await card(ravi).getByRole('button', { name: 'Stop being a contact for Asha' }).click()
+    assert.equal(await theirs(ravi).getByRole('link', { name: 'Open (read only)' }).count(), 0)
+    await theirs(ravi).getByRole('button', { name: 'Stop being a contact for Asha' }).click()
     if (process.env.SHOTS) await ravi.screenshot({ path: `${process.env.SHOTS}/leave-phone.png`, fullPage: true })
     await ravi.getByRole('button', { name: 'Yes, leave' }).click()
     await ravi.waitForSelector('text=Done. They have been told.')
