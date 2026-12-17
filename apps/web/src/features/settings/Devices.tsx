@@ -97,6 +97,12 @@ export function Devices() {
 
 const KIND: Record<string, string> = {
   'register': 'Account created',
+  'unlock': 'Vault unlocked',
+  'set-account-password': 'Account password set',
+  'change-account-password': 'Account password changed',
+  'reset-account-password': 'Account password reset by email',
+  'add-security-key': 'Security key added',
+  'remove-security-key': 'Security key removed',
   'login': 'Signed in',
   'sso-login': 'Signed in with single sign-on',
   'recovery-login': 'Signed in with the recovery key',
@@ -119,6 +125,13 @@ const KIND: Record<string, string> = {
   'share-open': 'One of your share links was opened',
   'emergency-request': 'Emergency access was requested',
   'emergency-access': 'Emergency access was used',
+  // By the people who run the server (services/api staff-notice.ts).
+  'staff-reset-2fa': 'An administrator turned off your two-factor sign-in',
+  'staff-reset-account-password': 'An administrator cleared your account password',
+  'staff-signed-out': 'An administrator signed you out everywhere',
+  'staff-role': 'An administrator changed your role on this server',
+  'staff-disabled': 'An administrator disabled your account',
+  'staff-enabled': 'An administrator enabled your account again',
 }
 
 const loadActivity = (t: string) => api.activity(t)
@@ -137,7 +150,7 @@ export function Activity() {
           {shown.map((e, i) => (
             <li key={`${e.at}-${i}`}>
               <span>{KIND[e.kind] ?? e.kind}</span>
-              <span className="muted small">{when(e.at)} · {e.device} · {e.ip || 'unknown address'}</span>
+              <span className="muted small">{when(e.at)}{e.kind.startsWith('staff-') ? '' : ` · ${e.device} · ${e.ip || 'unknown address'}`}</span>
             </li>
           ))}
         </ul>

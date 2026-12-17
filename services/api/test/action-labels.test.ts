@@ -39,3 +39,12 @@ test('every notification has words in the bell', () => {
   const bell = readFileSync(join(root, 'apps/web/src/ui/Notifications.tsx'), 'utf8')
   assert.deepEqual(kinds.filter((k) => !bell.includes(`case '${k}':`)), [])
 })
+
+test('every security event has words in the person\'s activity list', () => {
+  const src = (f: string) => readFileSync(join(root, f), 'utf8')
+  const kinds = [...src('services/api/src/routes/activity.ts').matchAll(/^  \| '([a-z0-9-]+)'/gm), ...src('services/api/src/staff-notice.ts').matchAll(/^  '(staff-[a-z0-9-]+)': /gm)].map((m) => m[1]!)
+  assert.ok(kinds.length > 30, `found only ${kinds.length} kinds; is the pattern still right?`)
+  const page = src('apps/web/src/features/settings/Devices.tsx')
+  // A deleted account has no list to read.
+  assert.deepEqual(kinds.filter((k) => k !== 'staff-deleted' && !page.includes(`'${k}': '`)), [])
+})

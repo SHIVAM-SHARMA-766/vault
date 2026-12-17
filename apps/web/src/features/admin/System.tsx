@@ -92,19 +92,22 @@ function TemplatesCard({ canWrite }: { canWrite: boolean }) {
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [preview, setPreview] = useState<{ subject: string; text: string } | null>(null)
-  // Saving sends every template, so a set that did not load must not be editable:
-  // it would replace the others with nothing.
+  // A set that did not load must not be editable: it would show the standard
+  // email where there is one of your own.
   const { data, error, reload } = useAdminData(loadSettings)
   useEffect(() => { if (data) setAll(data.templates) }, [data])
   useEffect(() => { setSubject(all?.[kind]?.subject ?? ''); setMessage(all?.[kind]?.message ?? ''); setPreview(null) }, [kind, all])
   if (!all) return <div className="admin-card admin-card-wide"><div className="admin-card-head"><h2>Email templates</h2></div>{error ? <ErrorBox error={error} onRetry={() => reload()} /> : <p className="muted small">Loading…</p>}</div>
-  const save = async (next: Templates, done: string) => { if (await run(toast, (t) => api.admin.setTemplates(t, next), done)) setAll(next) }
+  // Only this email is sent, so another one that someone else changed is kept.
+  const save = async (next: { subject: string; message: string }, done: string) => {
+    if (!(await run(toast, (t) => api.admin.setTemplates(t, { [kind]: next }), done))) return
+    const { [kind]: _old, ...others } = all
+    setAll(next.subject.trim() || next.message.trim() ? { ...others, [kind]: next } : others)
+  }
   return (
     <form className="admin-card admin-card-wide" aria-labelledby="sys-templates" onSubmit={(e) => {
       e.preventDefault()
-      const next = { ...all }
-      if (subject.trim() || message.trim()) next[kind] = { subject, message }; else delete next[kind]
-      void save(next, 'Email template saved')
+      void save({ subject, message }, 'Email template saved')
     }}>
       <div className="admin-card-head"><h2 id="sys-templates">Email templates</h2></div>
       <p className="muted small">Change the subject, and add a message above the standard text. Links, codes and security advice are always included. <code>{'{server}'}</code> becomes this server&apos;s name.</p>
@@ -133,7 +136,7 @@ function TemplatesCard({ canWrite }: { canWrite: boolean }) {
         <button type="button" className="btn btn-ghost btn-sm" onClick={async () => {
           try { setPreview(await api.admin.previewTemplate(await session.token(), kind, subject, message)) } catch (err) { toast(err instanceof Error ? err.message : 'Could not preview.', 'error') }
         }}>Preview</button>
-        {canWrite && all[kind] ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => { const next = { ...all }; delete next[kind]; void save(next, 'Back to the standard email') }}>Use the standard email</button> : null}
+        {canWrite && all[kind] ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => void save({ subject: '', message: '' }, 'Back to the standard email')}>Use the standard email</button> : null}
         {canWrite ? <button type="submit" className="btn btn-primary btn-sm">Save</button> : null}
       </div>
     </form>

@@ -37,7 +37,7 @@ export function NeedsAttention({ onGo }: { onGo: Go }) {
                 </span>
                 <span className="visually-hidden">{a.level === 'high' ? 'Urgent' : a.level === 'medium' ? 'Important' : 'Worth a look'}</span>
                 <button className="btn btn-secondary btn-sm" onClick={() => {
-                  if (a.go.tab === 'users') presetUsersFilter({ ...(a.go.status ? { status: a.go.status as 'inactive' } : {}), ...(a.go.twoFactor ? { twoFactor: a.go.twoFactor as 'off' } : {}) })
+                  if (a.go.tab === 'users') presetUsersFilter({ ...(a.go.status ? { status: a.go.status as 'inactive' } : {}), ...(a.go.twoFactor ? { twoFactor: a.go.twoFactor as 'off' } : {}), ...(a.go.role ? { role: a.go.role } : {}), ...(a.go.policy ? { policy: a.go.policy as 'miss' } : {}) })
                   onGo(a.go.tab as Parameters<Go>[0])
                 }}>Review</button>
               </li>
@@ -145,7 +145,7 @@ const REPORT_GROUPS = ['Security', 'People', 'Activity'] as const
 /** What each report is for, so the right one is easy to pick. */
 const REPORT_INFO: Record<string, { group: (typeof REPORT_GROUPS)[number]; icon: ReactNode; use: string }> = {
   'two-factor': { group: 'Security', icon: <IconShield size={18} />, use: 'Who signs in with a password alone. Start here before requiring two-factor.' },
-  policy: { group: 'Security', icon: <IconAlert size={18} />, use: 'Who would be blocked if a policy applied today, and which rule they miss.' },
+  policy: { group: 'Security', icon: <IconAlert size={18} />, use: 'Who does not meet the server policies yet, and which rule they miss. Nobody is locked out by it.' },
   staff: { group: 'Security', icon: <IconKey size={18} />, use: 'Everyone who can change this server. Review it every quarter.' },
   inactive: { group: 'People', icon: <IconClock size={18} />, use: 'Likely leavers and unused accounts, to offboard or follow up.' },
   organizations: { group: 'People', icon: <IconUsers size={18} />, use: 'Each organization’s members and their roles, by counts.' },

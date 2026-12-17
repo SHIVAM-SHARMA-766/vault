@@ -105,6 +105,7 @@ test('every text can be read, in light and in dark', async () => {
     await page.getByRole('button', { name: 'Delete account' }).waitFor()
     await look('an account')
     await page.getByRole('button', { name: 'Disable', exact: true }).click()
+    await page.getByRole('button', { name: 'Yes, disable' }).click()
     await page.getByRole('button', { name: 'Enable', exact: true }).waitFor()
     await look('a disabled account')
     for (const x of ['account', 'security', 'preferences', 'backups', 'emergency']) { await go(`/app/settings/${x}`); await look(`settings ${x}`) }

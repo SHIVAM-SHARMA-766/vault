@@ -1732,6 +1732,7 @@ label.badge-vault::after { content: '▾'; font-size: 10px; margin-left: 2px; co
 .inline-confirm-actions { display: inline-flex; gap: 6px; flex: none; }
 /* In a table cell the question still wraps (cells keep their text on one line). */
 .inline-confirm, .inline-confirm-text { white-space: normal; }
+.detail-facts .inline-confirm { display: flex; margin: 8px 0; max-width: 640px; }
 .inline-confirm-plain { border-color: var(--line-strong); background: var(--surface-2); }
 /* A question asked in a person's row takes a line of its own inside the card. */
 .device-row:has(.inline-confirm) { flex-wrap: wrap; }
@@ -1746,7 +1747,7 @@ td .inline-confirm { min-width: 300px; }
 .orgs-table .org-name { display: block; font-weight: 600; color: var(--text); }
 .orgs-table .org-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .orgs-table .org-count { display: block; color: var(--text); }
-.orgs-table .org-sub { display: block; }
+.orgs-table .org-sub, .stack .org-sub { display: block; }
 .orgs-table td { vertical-align: top; white-space: normal; }
 .desk-search { max-width: 460px; margin: 0 0 12px; }
 

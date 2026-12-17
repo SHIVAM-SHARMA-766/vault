@@ -21,6 +21,7 @@ test('a role change after ten minutes asks for the master password, then goes ah
 
     await s.skipMinutes(11)
     await owner.selectOption('.admin-detail select[aria-label="Role"]', 'viewer')
+    await owner.getByRole('button', { name: 'Change role' }).click()
     await owner.waitForSelector('#reauth-password')
     // A wrong password is said so, and nothing changes.
     await owner.fill('#reauth-password', 'not my master password')
@@ -34,6 +35,7 @@ test('a role change after ten minutes asks for the master password, then goes ah
     assert.equal(await owner.locator('#reauth-password').count(), 0)
     // Confirmed: the next one does not ask.
     await owner.selectOption('.admin-detail select[aria-label="Role"]', 'support')
+    await owner.getByRole('button', { name: 'Change role' }).click()
     await owner.waitForSelector('text=Role set to Support', { state: 'attached' })
     await owner.waitForFunction(() => document.querySelector('.admin-detail select[aria-label="Role"]')?.value === 'support')
     assert.equal(await owner.locator('#reauth-password').count(), 0)

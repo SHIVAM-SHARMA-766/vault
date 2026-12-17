@@ -6,6 +6,9 @@ import type { App } from './context.js'
 import type { LambdaResponse } from './http.js'
 import { HttpError } from './http.js'
 
+/** Not signed in for this long: "inactive" in the users list and the reports. */
+export const INACTIVE_DAYS = 90
+
 export const STATS_PK = 'STATS'
 export const STAT_KINDS = ['signin', 'signin-failed', 'signup'] as const
 export type StatKind = (typeof STAT_KINDS)[number]

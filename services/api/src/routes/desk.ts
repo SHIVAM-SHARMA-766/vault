@@ -29,6 +29,8 @@ import {
 } from '../keys.js'
 import { addNote } from '../inbox.js'
 import { notify } from '../mail.js'
+import { tellPerson } from '../staff-notice.js'
+import { alertStaff } from './admin.js'
 import { enforce } from '../ratelimit.js'
 import { type Role, can, outranks, roleOf } from '../roles.js'
 import type { Item } from '../store.js'
@@ -332,7 +334,8 @@ export async function approveAccess(app: App, actor: string, actorRole: Role, ev
   const label = t.requester.name || `Request #${t.number}`
   // Approving again (the code was lost) replaces the first invitation.
   if (t.inviteId) await app.store.delete(SYSTEM_PK, inviteSk(t.inviteId))
-  await audit(app, actor, 'desk.approve-access', id, label)
+  await audit(app, actor, 'desk.approve-access', id, role === 'user' ? label : `${label} (${role as string})`)
+  if (role !== 'user') void alertStaff(app, actor, `approved ${label} to join as ${role as string}`)
   const { code, invite } = await createInvite(app, actor, label, 7, role as string)
   let emailed = false
   if (t.requester.email && app.mailer) {
@@ -364,6 +367,7 @@ export async function resetTwoFactorFor(app: App, actor: string, actorRole: Role
   const { totp: _t, recoveryCodes: _r, pendingTotp: _p, webauthn: _w, pendingWebauthn: _pw, webauthnLogin: _wl, ...rest } = profile
   await app.store.put(rest as typeof profile)
   await addMessage(app, id, { from: 'staff', author: 'Vault', body: 'Two-factor sign-in was reset for the account.', internal: true })
+  await tellPerson(app, userId, 'staff-reset-2fa', { mail: false })
   await tellRequester(app, t, 'Two-factor sign-in was reset', 'Two-factor sign-in has been turned off for your account. Sign in as usual, then turn two-factor sign-in on again in Settings with your new phone. If you did not ask for this, answer the people who run this server at once.')
   const next = await save(app, t, { status: 'resolved', lastFrom: 'staff' })
   return json(200, { ticket: forStaff(next), hadTwoFactor: hasSecondFactor(profile) })

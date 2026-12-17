@@ -37,6 +37,9 @@ export const SSO_LIMIT: Limit = { max: 30, windowSeconds: 15 * 60 }
  *  provisioned write units. */
 export const API_LIMIT: Limit = { max: 300, windowSeconds: 60 }
 
+/** Mail that staff send by hand: a test message, the weekly summary now. */
+export const STAFF_MAIL_LIMIT: Limit = { max: 10, windowSeconds: 60 * 60 }
+
 export async function enforce(
   store: Store,
   bucket: string,

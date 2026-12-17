@@ -640,6 +640,28 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] J9 Recovery keeps to the server's minimum password strength, and says when it will turn a
   secret key off. Removing the last second factor says what that means.
 
+**Tenth pass** (running the server: accounts, invitations, policies, API tokens, the audit log)
+- [x] K1 Every email template is kept. Those for the sign-up code, an approved request and a reset
+  link were lost as soon as they were saved.
+- [x] K2 An invitation's role is kept while registration is open, and its code works once. Before,
+  the person became a plain user and the code still worked for someone else.
+- [x] K3 A company invitation sent again is still one. Withdrawing an invitation says so when it was
+  used already, names it in the audit log, and needs an owner when it is for a staff role. Someone
+  who has an account is not invited again. The list says who made and who used each.
+- [x] K4 SCIM: a directory can withdraw an invitation that staff sent again, and can invite again
+  after one ran out or was withdrawn. A person keeps the id the directory knows after they join.
+- [x] K5 The person is told when staff change their account (two-factor, account password, role,
+  disabled, enabled, deleted), by email and in their own security activity.
+- [x] K6 The other owners and admins are told of a new or revoked API token and of an invitation to
+  join as staff. An alert about something a token did names the token.
+- [x] K7 A settings card saves only what was changed on it, so two administrators do not undo each
+  other. An owner outside the allowed networks can change the other policies.
+- [x] K8 The audit log downloads what the filters match, with the same names as the page, and each
+  download is recorded. Actions that change nothing, or are refused, leave no record.
+- [x] K9 "Needs attention" opens exactly the accounts it counted.
+- [x] K10 Changing a role, disabling an account, opening registration and revoking an invitation are
+  asked once more. Disabling needs a recent confirmation, as deleting does.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

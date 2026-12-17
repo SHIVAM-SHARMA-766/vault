@@ -13,7 +13,7 @@ import { ErrorBox, ago, run, useAdminData, when } from './common.js'
 const SCOPE_HELP: Record<string, string> = {
   'overview.read': 'Read the overview counts',
   'users.read': 'List and read accounts',
-  'users.write': 'Disable, enable, sign out, offboard, delete accounts (never admins or owners)',
+  'users.write': 'Disable, enable, sign out, offboard and delete accounts, and organizations (never admins or owners)',
   'invites.read': 'List invitations',
   'invites.write': 'Create and withdraw invitations',
   'audit.read': 'Read and export the audit log, and reports',
