@@ -34,6 +34,26 @@ test('nothing stored yet reads as null; a stored blob reads back as sent', async
   assert.equal((await h.request('GET', '/api/prefs', { token: a })).body['blob'], sealedBlob('p2'))
 })
 
+test('a save made from an old copy is refused, so one device does not undo another', async () => {
+  const { h, a } = await twoPeople()
+  // Nothing stored yet: base '' says so.
+  const first = await h.request('PUT', '/api/prefs', { token: a, body: { blob: sealedBlob('p1'), base: '' } })
+  assert.equal(first.status, 200)
+  assert.equal((await h.request('PUT', '/api/prefs', { token: a, body: { blob: sealedBlob('again'), base: '' } })).status, 409)
+  // Two devices read the same copy; the second to save is refused.
+  const read = String((await h.request('GET', '/api/prefs', { token: a })).body['updatedAt'])
+  const phone = await h.request('PUT', '/api/prefs', { token: a, body: { blob: sealedBlob('phone'), base: read } })
+  assert.equal(phone.status, 200)
+  assert.notEqual(phone.body['updatedAt'], read, 'a later save has a later time, even within the same millisecond')
+  const laptop = await h.request('PUT', '/api/prefs', { token: a, body: { blob: sealedBlob('laptop'), base: read } })
+  assert.equal(laptop.status, 409)
+  assert.equal((await h.request('GET', '/api/prefs', { token: a })).body['blob'], sealedBlob('phone'))
+  // Read again, then it goes through; an older client without base is not checked.
+  assert.equal((await h.request('PUT', '/api/prefs', { token: a, body: { blob: sealedBlob('laptop'), base: String(phone.body['updatedAt']) } })).status, 200)
+  assert.equal((await h.request('PUT', '/api/prefs', { token: a, body: { blob: sealedBlob('old client') } })).status, 200)
+  assert.equal((await h.request('PUT', '/api/prefs', { token: a, body: { blob: sealedBlob('x'), base: 7 } })).status, 400)
+})
+
 test('each account sees only its own preferences', async () => {
   const { h, a, b } = await twoPeople()
   await h.request('PUT', '/api/prefs', { token: a, body: { blob: sealedBlob('mine') } })

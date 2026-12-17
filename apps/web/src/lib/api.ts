@@ -540,7 +540,8 @@ export const api = {
   readNotifications: (token: string, ids: string[] | 'all') => request<{ notes: Note[]; unread: number }>('POST', '/api/notifications/read', { token, body: ids === 'all' ? { all: true } : { ids } }),
   breachRange: (token: string, prefix: string) => request<{ range: string }>('GET', `/api/breach/range/${prefix}`, { token }),
   prefs: (token: string) => request<{ blob: string | null; updatedAt?: string }>('GET', '/api/prefs', { token }),
-  putPrefs: (token: string, blob: string) => request<{ updatedAt: string }>('PUT', '/api/prefs', { token, body: { blob } }),
+  /** base: the updatedAt that was read ('' for none); refused with 409 if they were saved again since. */
+  putPrefs: (token: string, blob: string, base?: string) => request<{ updatedAt: string }>('PUT', '/api/prefs', { token, body: { blob, ...(base !== undefined ? { base } : {}) } }),
   backups: {
     get: (token: string) => request<BackupState>('GET', '/api/backups', { token }),
     save: (token: string, body: { schedule: BackupSchedule; destination: BackupDestinationInput }) =>

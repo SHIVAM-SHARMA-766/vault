@@ -272,9 +272,13 @@ Print it or write it down.
 | Language | as the browser does · English · हिन्दी (Hindi) · Español (Spanish). The main screens are translated so far; the rest shows in English | as the browser does |
 | Email alerts | email me when my account signs in (when the server sends mail) | on |
 | Password generator | default length (8–64) and character sets | 20, all sets |
+| Item templates | your own kinds of item; **New template** and **Edit** open a page of their own | none |
 
 Preferences are **encrypted with your vault key** and saved on the server, so they follow you to
-every device, and the server cannot read them. The one exception is the email alert switch,
+every device, and the server cannot read them. Each change saves only that change: one made on
+your laptop does not undo a different one your phone made meanwhile, even though the phone was
+unlocked before it. **Clear history** under the generator asks once more, since a password not yet
+saved in an item cannot be found anywhere else. The one exception is the email alert switch,
 which the server has to read to know whether to write to you. Your address is your
 username, so the server keeps it encrypted with its own key. Alerts about other
 events, such as a share link being opened, appear in **Security activity** instead. An organization can set a shorter auto-lock than
@@ -481,6 +485,14 @@ in your browser, and the server never sees it. Your master password keeps workin
 - **Security activity** shows sign-ins and account changes, also those made by an administrator, from the last 90 days (your server's administrator can change how long).
 
 If you see a device you do not recognise: sign it out, then change your master password.
+
+### Travel mode
+
+In Settings → Security. Before crossing a border or lending a device, tick **Safe for travel**
+beside each vault that may come along, then **Turn on travel mode**. Every other vault leaves
+this browser, the extension, the command line and every other device until you turn it off,
+which asks for your master password. Nothing is deleted. While it is on, which vaults travel
+cannot be changed: turn it off first.
 
 ## Sharing one item by link
 

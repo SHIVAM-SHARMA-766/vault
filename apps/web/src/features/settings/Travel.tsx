@@ -76,11 +76,13 @@ export function Travel({ state }: { state: session.Unlocked }) {
         {vaults.map((v) => (
           <li key={v.id}>
             <span className="travel-name">{v.name}</span>
-            <Check checked={safe.has(v.id)} onChange={(on) => toggleSafe(v.id, on)}>Safe for travel</Check>
+            {/* While it is on, taking a vault off the list would hide it at
+                once, with no warning and no way to tick it again here. */}
+            <Check checked={safe.has(v.id)} disabled={travel.on || busy} onChange={(on) => toggleSafe(v.id, on)}>Safe for travel</Check>
           </li>
         ))}
       </ul>
-      {travel.on ? <p className="muted small">Vaults away for travel are not listed here; they come back when you turn it off.</p> : null}
+      {travel.on ? <p className="muted small">Vaults away for travel are not listed here; they come back when you turn it off. Which vaults travel can be changed once it is off.</p> : null}
 
       {travel.on ? (
         <div className="settings-actions">

@@ -32,6 +32,8 @@ import { KdfUpgrade } from './KdfUpgrade.js'
 import { PasskeyUnlock, type UnlockPasskey } from './PasskeyUnlock.js'
 import { SecurityKeys } from './SecurityKeys.js'
 import { Travel } from './Travel.js'
+import { TemplatePage, templateTitle } from './Templates.js'
+import * as prefs from '../../lib/prefs.js'
 import { Preferences } from './Preferences.js'
 import { RecoveryCodes } from './RecoveryCodes.js'
 import { TwoFactor, type TwoFactorStatus } from './TwoFactor.js'
@@ -50,7 +52,7 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
-export function Settings({ state, tab: requested, page = null }: { state: session.Unlocked; tab: string | null; page?: 'new' | null }) {
+export function Settings({ state, tab: requested, page = null, template = null }: { state: session.Unlocked; tab: string | null; page?: 'new' | null; template?: string | null }) {
   const [me, setMe] = useState<{ createdAt: string; fingerprint: string | null; twoFactor: TwoFactorStatus; passkeys: UnlockPasskey[]; account: { set: boolean; setAt?: string }; policy: { minPasswordScore: number; requireTwoFactor: boolean }; policyGap: string | null } | null>(null)
   const [meError, setMeError] = useState('')
   const [version, setVersion] = useState(0)
@@ -61,6 +63,9 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
   const info = TABS.find((t) => t.id === tab)!
   // Adding a trusted contact has a page of its own, under Emergency access.
   const adding = tab === 'emergency' && page === 'new'
+  // So does making or changing an item template, under Preferences.
+  const templatePage = tab === 'preferences' && template ? template : null
+  const myTemplates = prefs.usePrefs().templates
   const go = (t: Tab) => navigate(href({ name: 'settings', tab: t === 'account' ? null : t }))
 
   useEffect(() => {
@@ -99,6 +104,10 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
               <button type="button" className="back-link entity-back" onClick={() => go('emergency')}><IconArrowLeft size={16} />{t(info.label)}</button>
               <h1>Add a trusted contact</h1>
               <p className="muted">They need an account on this server. They accept, then you confirm them by fingerprint; until then they can open nothing.</p>
+            </> : templatePage ? <>
+              <button type="button" className="back-link entity-back" onClick={() => go('preferences')}><IconArrowLeft size={16} />{t(info.label)}</button>
+              <h1>{templateTitle(templatePage, myTemplates)}</h1>
+              <p className="muted">A kind of item of your own: a type to start from and the fields to fill in. New item offers it beside the built-in types.</p>
             </> : <>
               <h1>{t(info.label)}</h1>
               <p className="muted">{info.intro}</p>
@@ -140,7 +149,7 @@ export function Settings({ state, tab: requested, page = null }: { state: sessio
             <Activity />
           </> : null}
 
-          {tab === 'preferences' ? <Preferences state={state} /> : null}
+          {tab === 'preferences' ? (templatePage ? <TemplatePage key={templatePage} state={state} id={templatePage} /> : <Preferences state={state} />) : null}
           {tab === 'backups' ? <Backups /> : null}
           {tab === 'emergency' ? (adding ? <AddContact state={state} onClose={() => go('emergency')} />
             : <Emergency state={state} onAdd={() => navigate(href({ name: 'settings', tab: 'emergency', page: 'new' }))} />) : null}

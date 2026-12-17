@@ -73,6 +73,7 @@ test('a used password lands in the generator history, survives a fresh unlock, a
     await block.getByRole('button', { name: 'Show' }).click()
     assert.equal(await block.locator('.gen-history code').textContent(), used)
     await block.getByRole('button', { name: 'Clear history' }).click()
+    await block.getByRole('button', { name: 'Yes, clear it' }).click()
     await block.locator('text=Nothing yet.').waitFor()
     assert.deepEqual(s.errors, [])
   } finally {
