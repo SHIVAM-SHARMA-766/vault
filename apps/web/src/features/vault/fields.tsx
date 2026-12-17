@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { generateTotp } from '@vault/crypto'
+import { totpFromStored } from '@vault/crypto'
 import { type FieldSpec, cardBrand, formatCardNumber, isPast } from '@vault/core'
 
 import { IconExternal, IconEye, IconEyeOff } from '../../ui/icons.js'
@@ -156,7 +156,7 @@ function TotpRow({ secret }: { secret: string }) {
     let alive = true
     const tick = async () => {
       try {
-        const next = await generateTotp(secret.replace(/\s+/g, ''))
+        const next = await totpFromStored(secret)
         if (alive) setCode(next)
       } catch {
         if (alive) setBad(true)
@@ -170,9 +170,9 @@ function TotpRow({ secret }: { secret: string }) {
     <div className="field-row">
       <span className="field-label">One-time code</span>
       <div className="field-value">
-        {bad ? <span className="muted">The stored key is not valid Base32</span> : code ? (
+        {bad ? <span className="muted">This key cannot make a code. Edit the item and paste the key or the otpauth:// link again.</span> : code ? (
           <>
-            <span className="mono totp">{code.code.slice(0, 3)} {code.code.slice(3)}</span>
+            <span className="mono totp">{code.code.slice(0, Math.ceil(code.code.length / 2))} {code.code.slice(Math.ceil(code.code.length / 2))}</span>
             <span className="field-tools">
               <span className={`totp-timer ${code.secondsRemaining <= 5 ? 'totp-low' : ''}`}>{code.secondsRemaining}s</span>
               <CopyButton value={code.code} label="Code" />
@@ -239,15 +239,41 @@ export function FieldInput({ spec, value, onChange }: { spec: FieldSpec; value: 
       </div>
     )
   }
+  if (spec.kind === 'totp') return <TotpInput id={id} label={t(spec.label)} placeholder={spec.placeholder} value={value} onChange={onChange} />
   return (
     <div className="field">
       <label htmlFor={id}>{t(spec.label)}</label>
       <input id={id} autoComplete="off" spellCheck={false}
              type={spec.kind === 'email' ? 'email' : spec.kind === 'phone' ? 'tel' : 'text'}
              inputMode={spec.kind === 'url' ? 'url' : spec.kind === 'phone' ? 'tel' : spec.kind === 'expiry' ? 'numeric' : undefined}
-             className={spec.kind === 'totp' ? 'mono' : ''} maxLength={spec.kind === 'expiry' ? 5 : undefined}
+             maxLength={spec.kind === 'expiry' ? 5 : undefined}
              placeholder={spec.placeholder} value={value}
              onChange={(e) => onChange(spec.kind === 'expiry' ? formatExpiry(e.target.value) : e.target.value)} />
+    </div>
+  )
+}
+
+/** A one-time code key: a Base32 key, or the otpauth:// link from a QR code.
+ *  Says at once when it cannot make a code, and shows the first one when it can. */
+function TotpInput({ id, label, placeholder, value, onChange }: { id: string; label: string; placeholder?: string | undefined; value: string; onChange: (v: string) => void }) {
+  const [check, setCheck] = useState<{ ok: true; code: string } | { ok: false } | null>(null)
+  useEffect(() => {
+    if (!value.trim()) { setCheck(null); return }
+    let alive = true
+    totpFromStored(value).then((c) => { if (alive) setCheck({ ok: true, code: c.code }) }, () => { if (alive) setCheck({ ok: false }) })
+    return () => { alive = false }
+  }, [value])
+  const hint = `${id}-hint`
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} autoComplete="off" spellCheck={false} className="mono" placeholder={placeholder} value={value}
+             aria-invalid={check?.ok === false} aria-describedby={hint} onChange={(e) => onChange(e.target.value.trim().toLowerCase().startsWith('otpauth:') ? e.target.value.trim() : e.target.value)} />
+      <p id={hint} className={check?.ok === false ? 'hint hint-error' : 'hint'}>
+        {check === null ? 'The setup key the site shows beside its QR code, or the otpauth:// link inside the QR code.'
+          : check.ok ? <>Works: the code now is <span className="mono">{check.code}</span>. Compare it with the site before you turn two-factor on there.</>
+          : 'This cannot make a code. Copy the setup key again: letters A–Z and digits 2–7, or a link that starts with otpauth://totp/.'}
+      </p>
     </div>
   )
 }

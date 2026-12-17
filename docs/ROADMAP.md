@@ -339,7 +339,7 @@ are stable so work can be referred to by number. ✅ done · ⬜ open.
 
 **E. UI/UX**
 - ✅ E0 Screen-by-screen audit (first pass: phone layout bug, registration-aware sign-in, org page order) · ✅ E1 Settings in sections (Account, Security, Preferences, Emergency) · ✅ E2 Theme switch
-- ✅ E3 Getting-started checklist beside a new vault · ✅ E4 Command palette and shortcuts · ✅ E5 Bulk actions (favorite, move, archive, delete) · ✅ E6 List views (sort, compact rows, synced)
+- ✅ E3 Getting-started checklist beside a new vault · ✅ E4 Keyboard search and shortcuts · ✅ E5 Bulk actions (favorite, move, archive, delete) · ✅ E6 List views (sort, compact rows, synced)
 - ✅ E7 Phone layout pass (390 px screenshots of every main screen; bulk rows, sort menu and touch targets fixed) · ✅ E8 Plain-language errors with a next step · ✅ E9 Languages, started (Hindi and Spanish for the main screens, English fallback, a language preference; more coverage to come) · ✅ E10 Notification centre (bell, unread count, ten kinds, ids and labels only)
 
 **F. Personal settings**
@@ -661,6 +661,21 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] K9 "Needs attention" opens exactly the accounts it counted.
 - [x] K10 Changing a role, disabling an account, opening registration and revoking an invitation are
   asked once more. Disabling needs a recent confirmation, as deleting does.
+
+**Eleventh pass** (the vault used every day: search, stars, one-time codes, history, files)
+- [x] L1 No window over the vault. The Ctrl+K command palette and the shortcuts window are gone:
+  Ctrl+K and / go to the vault's own search, where Enter opens the first item found and
+  Shift+Enter copies its password, and ? lists the shortcuts in the detail pane.
+- [x] L2 A star on a shared item is the person's own. It was saved in the item, so it starred the
+  item for everyone in the collection, and someone who may only view it got an error.
+- [x] L3 One-time codes from a whole `otpauth://` link work in the app, the extension and the
+  CLI, and keep their digits, period and algorithm, also on import. The editor says at once
+  whether a key can make a code, and shows the code.
+- [x] L4 Restoring an earlier version keeps today's files and passkeys, folder, archive and star.
+  Before, it brought back files deleted since, which could not be opened, and dropped passkeys
+  saved since.
+- [x] L5 Deleting several items deletes their files. They stayed on the server, counted against
+  the account's 100 MB, with nothing able to remove them.
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

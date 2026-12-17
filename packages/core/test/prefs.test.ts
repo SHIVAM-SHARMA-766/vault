@@ -3,15 +3,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { DEFAULT_PREFS, describeMinutes, describeSeconds, effectiveLockMinutes, normalizePrefs, formatWhen, GENERATOR_HISTORY_MAX, rememberGenerated } from '../src/index.js'
+import { DEFAULT_PREFS, describeMinutes, describeSeconds, effectiveLockMinutes, normalizePrefs, formatWhen, GENERATOR_HISTORY_MAX, SHARED_FAVORITES_MAX, rememberGenerated, toggleSharedFavorite } from '../src/index.js'
 
 test('nothing, or not an object, gives the defaults', () => {
   for (const raw of [undefined, null, 42, 'dark', [], {}]) assert.deepEqual(normalizePrefs(raw), DEFAULT_PREFS)
 })
 
 test('valid values are kept', () => {
-  const p = { theme: 'dark', lockMinutes: 5, lockOnHide: true, clipboardSeconds: 0, listSort: 'type', density: 'compact', maskLength: 'actual', autoHideSeconds: 0, defaultFolderId: 'abc-1', dateStyle: 'dmy', clock: '12h', language: 'hi', siteIcons: false, generatorHistory: [{ value: 'k9#Vt2!mQz', at: '2026-11-27T10:00:00.000Z' }], templates: [{ id: 'laptop', name: 'Office laptop', base: 'note', fields: [{ label: 'Serial', hidden: false }] }], generator: { mode: 'passphrase', length: 32, upper: false, digits: true, symbols: false, words: 7, separator: '.', capitalize: true, digit: true } }
+  const p = { theme: 'dark', lockMinutes: 5, lockOnHide: true, clipboardSeconds: 0, listSort: 'type', density: 'compact', maskLength: 'actual', autoHideSeconds: 0, defaultFolderId: 'abc-1', dateStyle: 'dmy', clock: '12h', language: 'hi', siteIcons: false, generatorHistory: [{ value: 'k9#Vt2!mQz', at: '2026-11-27T10:00:00.000Z' }], templates: [{ id: 'laptop', name: 'Office laptop', base: 'note', fields: [{ label: 'Serial', hidden: false }] }], sharedFavorites: ['item-2', 'item-1'], generator: { mode: 'passphrase', length: 32, upper: false, digits: true, symbols: false, words: 7, separator: '.', capitalize: true, digit: true } }
   assert.deepEqual(normalizePrefs(p), p)
+})
+
+test('starred shared items: ids only, no repeats, the newest first, up to the limit', () => {
+  assert.deepEqual(normalizePrefs({ sharedFavorites: ['a-1', 'a-1', 7, '../x', '', 'b-2'] }).sharedFavorites, ['a-1', 'b-2'])
+  assert.deepEqual(normalizePrefs({ sharedFavorites: 'a-1' }).sharedFavorites, [])
+  const many = Array.from({ length: SHARED_FAVORITES_MAX + 20 }, (_, i) => `id-${i}`)
+  assert.equal(normalizePrefs({ sharedFavorites: many }).sharedFavorites.length, SHARED_FAVORITES_MAX)
+  assert.deepEqual(toggleSharedFavorite(['a', 'b'], 'c', true), ['c', 'a', 'b'])
+  assert.deepEqual(toggleSharedFavorite(['a', 'b'], 'a', true), ['a', 'b'])
+  assert.deepEqual(toggleSharedFavorite(['a', 'b'], 'a', false), ['b'])
+  assert.equal(toggleSharedFavorite(many.slice(0, SHARED_FAVORITES_MAX), 'new', true)[0], 'new')
+  assert.equal(toggleSharedFavorite(many.slice(0, SHARED_FAVORITES_MAX), 'new', true).length, SHARED_FAVORITES_MAX)
 })
 
 test('each bad field falls back on its own, leaving the good ones', () => {

@@ -1,4 +1,4 @@
-// Working faster (E4–E6): the command palette, single-key shortcuts, bulk
+// Working faster (E4–E6): search by keyboard, single-key shortcuts, bulk
 // actions on several items, and list order and density that follow the
 // person to their next unlock.
 
@@ -17,7 +17,7 @@ async function add(page, name, password) {
 
 const names = async (page) => (await page.locator('.row-name').allTextContents()).map((s) => s.trim())
 
-test('palette finds and opens an item, copies its password, and runs actions; shortcuts work', async () => {
+test('the keyboard finds and opens an item, and the shortcuts work', async () => {
   const s = await start()
   try {
     const page = await s.person()
@@ -27,21 +27,17 @@ test('palette finds and opens an item, copies its password, and runs actions; sh
     await add(page, 'Gmail', 'blue-Whale-Paper-Moon-4')
     await page.keyboard.press('Escape')
 
+    // Search by keyboard: Ctrl+K, a few letters, Enter (L1; tests/e2e/eleventh-pass).
     await page.keyboard.press('Control+k')
-    await page.getByRole('combobox', { name: 'Search items and actions' }).fill('git')
+    await page.keyboard.type('git')
     await page.keyboard.press('Enter')
     await page.waitForSelector('.detail h2:has-text("GitHub")')
-
-    await page.keyboard.press('Control+k')
-    await page.getByRole('combobox', { name: 'Search items and actions' }).fill('gmail')
-    await page.keyboard.press('Shift+Enter')
-    await page.waitForSelector('text=Password for Gmail copied', { state: 'attached' })
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'blue-Whale-Paper-Moon-4')
-
-    await page.keyboard.press('Control+k')
-    await page.getByRole('combobox', { name: 'Search items and actions' }).fill('health')
-    await page.keyboard.press('Enter')
-    await page.waitForSelector('.list-head h1:has-text("Password health")')
+    // Escape empties the search, leaves it, then closes the item.
+    await page.focus('input[aria-label="Search vault"]')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.home')
 
     // j/k walk the list; e edits; Escape backs out; n starts a new item; ? lists shortcuts.
     await page.locator('.sidebar').getByRole('button', { name: /All items/ }).click()
@@ -62,8 +58,8 @@ test('palette finds and opens an item, copies its password, and runs actions; sh
     await page.locator('#f-name').blur()
     await page.keyboard.press('Escape')
     await page.keyboard.press('?')
-    await page.waitForSelector('#ks-title')
-    await page.getByRole('button', { name: 'Close' }).click()
+    await page.waitForSelector('.pane #ks-title')
+    await page.getByRole('button', { name: 'Close the shortcuts' }).click()
     await page.keyboard.press('l')
     await page.waitForSelector('text=Unlock your vault')
     assert.deepEqual(s.errors, [])

@@ -557,8 +557,10 @@ export function useTeams(vaultKey: Uint8Array) {
   async function saveShared(collectionId: string, content: EntryContent, id?: string, base?: string): Promise<string> {
     const c = coll(collectionId)
     const itemId = id ?? crypto.randomUUID()
+    // A star is each person's own (prefs.sharedFavorites): none is stored in
+    // what everyone in the collection reads.
     const { folderId: _f, exposed: _x, sensitive: _s, ...rest } = content as EntryContent & { exposed?: unknown; sensitive?: unknown }
-    const blob = await sealSharedItem(c.id, itemId, c.keyVersion, rest, c.key)
+    const blob = await sealSharedItem(c.id, itemId, c.keyVersion, { ...rest, favorite: false }, c.key)
     if (!isWithinSizeLimit(blob)) throw new Error('That item is too large to store.')
     // A new password clears the "someone who left could have seen it" mark (B9).
     const previous = id ? shared.find((e) => e.id === id) : undefined

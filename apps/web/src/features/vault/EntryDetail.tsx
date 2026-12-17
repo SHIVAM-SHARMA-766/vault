@@ -305,7 +305,7 @@ function History({ entry, load, onRestore }: { entry: Decrypted; load: () => Pro
     <section className="history" aria-label={t('History')}>
       <div className="history-head">
         <h3>Previous versions</h3>
-        <span className="muted small">Kept automatically on every edit, up to 20, encrypted like the entry.</span>
+        <span className="muted small">Kept automatically on every edit, up to 20, encrypted like the entry. Restoring one keeps today's files and passkeys.</span>
       </div>
       {error ? <p className="muted small">{error}</p> : versions === null ? <p className="muted small">Decrypting…</p>
         : versions.length === 0 ? <p className="muted small">No earlier versions yet. Editing this entry keeps the old one here.</p> : (

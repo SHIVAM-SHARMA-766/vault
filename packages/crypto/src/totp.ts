@@ -118,3 +118,15 @@ export function parseOtpauthUri(uri: string): ParsedOtpauth {
   if (labelAccount) result.account = labelAccount
   return result
 }
+
+/** The code for a key as an item stores it: a bare Base32 key, or the whole
+ *  `otpauth://totp/...` link a QR code holds, whose digits, period and
+ *  algorithm are then used (an 8-digit or 60-second code stays one). */
+export async function totpFromStored(stored: string, atMs: number = Date.now()): Promise<TotpCode & { period: number }> {
+  const value = stored.trim()
+  if (/^otpauth:/i.test(value)) {
+    const { secret, config } = parseOtpauthUri(value)
+    return { ...(await totpFromBytes(fromBase32Secret(secret), atMs, config)), period: config.period }
+  }
+  return { ...(await generateTotp(value.replace(/\s+/g, ''), atMs)), period: TOTP_DEFAULTS.period }
+}

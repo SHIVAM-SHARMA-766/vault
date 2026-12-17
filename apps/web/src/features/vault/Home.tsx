@@ -29,7 +29,7 @@ function greeting(): string {
   return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew, onReview, onTwoFactor }: {
+export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew, onReview, onTwoFactor, onShortcuts }: {
   userId: string
   entries: Decrypted[]
   health: { checked: number; failing: number; counts?: { twofactor?: number } }
@@ -39,6 +39,8 @@ export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew,
   onReview: () => void
   /** Opens the logins that could have a one-time code. */
   onTwoFactor?: () => void
+  /** Lists the keyboard shortcuts in this pane (not offered on a phone). */
+  onShortcuts?: (() => void) | undefined
 }) {
   const [recent, setRecent] = useState<string[]>([])
   useEffect(() => { setRecent(readRecent(userId)) }, [userId, entries.length])
@@ -92,6 +94,7 @@ export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew,
       {favorites.length ? <ItemStrip title="Favorites" icon={<IconStar size={14} filled />} items={favorites} onOpen={onOpen} /> : null}
 
       <GettingStarted userId={userId} hasItems={entries.length > 0} onNew={onNew} compact />
+      {onShortcuts ? <p className="home-foot muted small"><button type="button" className="link" onClick={onShortcuts}>Keyboard shortcuts</button> · press <kbd>?</kbd> anywhere in the vault</p> : null}
     </div>
   )
 }

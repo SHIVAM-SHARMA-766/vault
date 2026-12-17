@@ -115,7 +115,14 @@ Dates are written in your locale's style, and an expiry date that has passed sho
 <img src="images/editor.png" alt="The item editor" width="820">
 
 Copying a password clears the clipboard after a short time. **Favorite** an item with the
-star to pin it under Favorites.
+star to pin it under Favorites. A star on a shared item is yours alone: the others in its
+collection do not see it, and anyone, even someone who may only view the item, can star it.
+
+**One-time codes.** Paste the setup key a site shows beside its QR code, or the whole
+`otpauth://totp/…` link inside the QR code. The editor says at once whether it can make a code
+and shows the code now, so you can compare it with the site before you turn two-factor on
+there. A link that sets 8 digits, a 60-second period or another algorithm keeps them, and
+imports keep them too.
 </details>
 
 **Archive.** An item you no longer use but want to keep: open it and choose **Archive**. It
@@ -148,7 +155,10 @@ with something not saved asks first: **Keep editing** or **Discard changes**.
 
 Open **History** on an item to see when it changed and what changed; open a version to see
 the old password and **Restore this version**. Restoring keeps the version it replaces, so
-nothing is lost either way.
+nothing is lost either way. Attached files and passkeys are not versioned: the restored item
+keeps the ones it has today, and stays in its folder, archive and favorites.
+
+Deleting items, one or several at a time, deletes their attached files too.
 
 ## Password health
 
@@ -1024,16 +1034,16 @@ Resolved tickets close by themselves after a week; closing erases the requester'
 
 ## Keyboard shortcuts
 
-**<kbd>Ctrl</kbd> <kbd>K</kbd>** (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) opens the command palette:
-type part of an item's name and press <kbd>Enter</kbd> to open it, or
-<kbd>Shift</kbd> <kbd>Enter</kbd> to copy its password (cleared from the clipboard like any
-copy). Commands are in the same box: *new item*, *password health*, *sort by…*, *settings*,
-*lock*.
+**<kbd>Ctrl</kbd> <kbd>K</kbd>** (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) or <kbd>/</kbd> goes to
+the vault's search: type part of an item's name and press <kbd>Enter</kbd> to open the first
+item found, or <kbd>Shift</kbd> <kbd>Enter</kbd> to copy its password (cleared from the
+clipboard like any copy). <kbd>↓</kbd> moves into the list. Press <kbd>?</kbd>, or
+**Keyboard shortcuts** at the foot of the vault's home, to list them beside your items.
 
 | Key | Action |
 |---|---|
-| <kbd>Ctrl</kbd> <kbd>K</kbd> / <kbd>⌘</kbd> <kbd>K</kbd> | Command palette |
-| <kbd>/</kbd> | Search the list |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> / <kbd>⌘</kbd> <kbd>K</kbd> / <kbd>/</kbd> | Search the vault |
+| <kbd>Enter</kbd> / <kbd>Shift</kbd> <kbd>Enter</kbd> | In the search: open the first item / copy its password |
 | <kbd>N</kbd> | New item |
 | <kbd>J</kbd> / <kbd>K</kbd> | Next / previous item |
 | <kbd>E</kbd> | Edit the open item |

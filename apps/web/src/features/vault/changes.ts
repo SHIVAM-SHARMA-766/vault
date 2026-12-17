@@ -24,3 +24,21 @@ const plain = (v: unknown): string => {
 export function changedFields(before: EntryContent, after: EntryContent): string[] {
   return LABELS.filter(([k]) => plain(before[k]) !== plain(after[k])).map(([, label]) => label)
 }
+
+/** An earlier version brought back: what was typed then (name, fields,
+ *  notes, tags, links), on the item as it is kept now. Files and passkeys are
+ *  not versioned: a file removed since was deleted with it, and a passkey
+ *  saved since is still what the site expects, so the current ones stay. So
+ *  do the star, the folder and the archive, which are where the item is
+ *  kept rather than what it says. */
+export function restoredVersion(then: EntryContent, now: EntryContent): EntryContent {
+  const { folderId: _f, attachments: _a, passkeys: _p, archived: _r, favorite: _s, ...typed } = then
+  return {
+    ...typed,
+    favorite: now.favorite,
+    ...(now.folderId ? { folderId: now.folderId } : {}),
+    ...(now.attachments?.length ? { attachments: now.attachments } : {}),
+    ...(now.passkeys?.length ? { passkeys: now.passkeys } : {}),
+    ...(now.archived ? { archived: true } : {}),
+  }
+}
