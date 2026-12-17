@@ -48,7 +48,7 @@
         <h2 id="keys">Keys</h2>
         <p>Everything starts from your master password and a random salt unique to your account.</p>
         <div class="diagram">Master password + salt
-        │  PBKDF2-SHA256, 600,000 rounds         ← in your browser
+        │  Argon2id, 64 MiB, 3 passes            ← in your browser
         ▼
    Master key ──┬── HKDF "kek"   ──► Key-encryption key ──► unlocks the vault key
                 └── HKDF "auth"  ──► Login key ──► sent to the server
@@ -57,6 +57,9 @@
         ├── locked by the key-encryption key      (master password path)
         ├── locked by the recovery key            (recovery path)
         └── encrypts every entry, AES-256-GCM</div>
+        <p>An account made before Vault used Argon2id is stretched with PBKDF2-SHA256 (600,000 rounds)
+           until its owner chooses <strong>Upgrade key derivation</strong> in Settings → Security, or
+           changes the master password.</p>
         <ul>
           <li><strong>The login key and the key-encryption key are separate branches.</strong> Knowing
               the login key tells you nothing about the key that opens the vault, so the one thing the

@@ -65,7 +65,7 @@
       "items": [
         {
           "title": "You type your master password",
-          "text": "Your browser stretches it with 600,000 rounds of PBKDF2 into a master key. That pause before the vault opens is the same pause an attacker pays for every guess.",
+          "text": "Your browser stretches it with Argon2id into a master key, using 64 MiB of memory each time. That pause before the vault opens is the same pause an attacker pays for every guess, and the memory takes away the shortcut of guessing on graphics cards.",
           "where": "device"
         },
         {
@@ -208,7 +208,7 @@
       "items": [
         {
           "title": "You type your master password",
-          "text": "Your browser stretches it with 600,000 rounds of PBKDF2 into a master key. That pause before the vault opens is the same pause an attacker pays for every guess.",
+          "text": "Your browser stretches it with Argon2id into a master key, using 64 MiB of memory each time. That pause before the vault opens is the same pause an attacker pays for every guess, and the memory takes away the shortcut of guessing on graphics cards.",
           "where": "device"
         },
         {
@@ -361,7 +361,7 @@
         },
         {
           "q": "If the server is hacked, what does the attacker get?",
-          "a": "Encrypted entries, a hash of each user's login key, and vault keys that are themselves encrypted. To read anything they would have to guess a master password, paying 600,000 rounds of key stretching per guess, per account."
+          "a": "Encrypted entries, a hash of each user's login key, and vault keys that are themselves encrypted. To read anything they would have to guess a master password, paying a full Argon2id stretch, 64 MiB of memory, for every guess, for every account."
         },
         {
           "q": "Why does unlocking take a second?",
