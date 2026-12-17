@@ -72,7 +72,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
     const all = [...vault.entries, ...shared].sort(byName)
     return scope === null ? all : all.filter((e) => !('collectionId' in e) && (e.vaultId ?? '') === scope)
   }, [vault.entries, teams.shared, sharedStarred, scope])
-  const starShared = (id: string, on: boolean) => prefs.save(state.vaultKey, { sharedFavorites: toggleSharedFavorite(prefs.get().sharedFavorites, id, on) })
+  const starShared = (id: string, on: boolean) => prefs.save(state.vaultKey, (p) => ({ sharedFavorites: toggleSharedFavorite(p.sharedFavorites, id, on) }))
   const vaultCounts = useMemo(() => {
     const c = new Map<string, number>()
     for (const e of vault.entries) if (!e.archived) c.set(e.vaultId ?? '', (c.get(e.vaultId ?? '') ?? 0) + 1)

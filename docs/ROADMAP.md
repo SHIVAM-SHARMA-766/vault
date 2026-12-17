@@ -677,6 +677,19 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] L5 Deleting several items deletes their files. They stayed on the server, counted against
   the account's 100 MB, with nothing able to remove them.
 
+**Twelfth pass** (a person's own settings: preferences, templates, travel mode, the generator)
+- [x] M1 A preference changed on one device no longer undoes one changed on another. Every save
+  put back the whole copy the device read when it unlocked, so a theme picked on the laptop, or
+  a star or template added there, was lost when the phone changed anything. Now each save reads
+  the newest copy, changes only what was asked, and the server refuses a save made from an older
+  copy so it is done again.
+- [x] M2 While travel mode is on, which vaults travel cannot be changed. Unticking one hid it at
+  once on every device, without the warning, and it left the list, so it could not be ticked again.
+- [x] M3 Item templates are made and changed on a page of their own, not in a form inside the
+  Preferences list; one opened by its address after a reload still fills in.
+- [x] M4 Clearing the generator history asks first: a password not yet saved in an item is
+  nowhere else. American spelling ("Capitalize").
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

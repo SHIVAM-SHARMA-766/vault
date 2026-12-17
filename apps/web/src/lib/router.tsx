@@ -12,7 +12,8 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 
 export type Route =
   | { name: 'vault' }
-  | { name: 'settings'; tab?: string | null; page?: 'new' | null }
+  /** `template`: one of the person's item templates, or 'new', on a page of its own under Preferences. */
+  | { name: 'settings'; tab?: string | null; page?: 'new' | null; template?: string | null }
   | { name: 'transfer' }
   /** `page: 'new'` is the form's own page: /app/support/new, /app/orgs/new. */
   | { name: 'support'; page?: 'new' | null }
@@ -23,7 +24,10 @@ export type Route =
 
 export function parse(pathname: string): Route {
   const parts = pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean)
-  if (parts[0] === 'settings') return { name: 'settings', tab: parts[1] ?? null, page: parts[2] === 'new' ? 'new' : null }
+  if (parts[0] === 'settings') {
+    if (parts[1] === 'preferences' && parts[2] === 'templates' && parts[3]) return { name: 'settings', tab: 'preferences', template: parts[3] }
+    return { name: 'settings', tab: parts[1] ?? null, page: parts[2] === 'new' ? 'new' : null }
+  }
   if (parts[0] === 'import-export') return { name: 'transfer' }
   if (parts[0] === 'support') return { name: 'support', page: parts[1] === 'new' ? 'new' : null }
   if (parts[0] === 'orgs') return { name: 'orgs', page: parts[1] === 'new' ? 'new' : null }
@@ -39,7 +43,9 @@ export function parse(pathname: string): Route {
 export function href(route: Route): string {
   switch (route.name) {
     case 'vault': return '/app/'
-    case 'settings': return route.tab ? `/app/settings/${route.tab}${route.page ? `/${route.page}` : ''}` : '/app/settings'
+    case 'settings':
+      if (route.tab === 'preferences' && route.template) return `/app/settings/preferences/templates/${encodeURIComponent(route.template)}`
+      return route.tab ? `/app/settings/${route.tab}${route.page ? `/${route.page}` : ''}` : '/app/settings'
     case 'transfer': return '/app/import-export'
     case 'support': return route.page ? `/app/support/${route.page}` : '/app/support'
     case 'orgs': return route.page ? `/app/orgs/${route.page}` : '/app/orgs'

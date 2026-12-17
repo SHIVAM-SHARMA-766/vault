@@ -17,7 +17,7 @@ import type { Folder } from '../vault/model.js'
 import * as prefs from '../../lib/prefs.js'
 import * as session from '../../lib/session.js'
 import { IconClock, IconCopy, IconEye, IconGlobe, IconFolder, IconInbox, IconKey, IconSun } from '../../ui/icons.js'
-import { Check, GeneratedHistory, LoadFailed, useToast } from '../../ui/kit.js'
+import { Check, ConfirmButton, GeneratedHistory, LoadFailed, useToast } from '../../ui/kit.js'
 import { LOCALE_NAMES, t } from '../../lib/i18n.js'
 import { Templates } from './Templates.js'
 
@@ -29,7 +29,7 @@ export function Preferences({ state }: { state: session.Unlocked }) {
   const [saving, setSaving] = useState(false)
   const policyShorter = session.idleMinutes() < p.lockMinutes
 
-  async function change(next: Partial<Prefs>) {
+  async function change(next: prefs.PrefsChange) {
     setSaving(true)
     try {
       await prefs.save(state.vaultKey, next)
@@ -162,7 +162,7 @@ export function Preferences({ state }: { state: session.Unlocked }) {
 }
 
 /** Where a new item goes when no folder is open (F6). */
-function DefaultFolder({ state, p, saving, change }: { state: session.Unlocked; p: Prefs; saving: boolean; change: (n: Partial<Prefs>) => Promise<void> }) {
+function DefaultFolder({ state, p, saving, change }: { state: session.Unlocked; p: Prefs; saving: boolean; change: (n: prefs.PrefsChange) => Promise<void> }) {
   const [folders, setFolders] = useState<Folder[] | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -219,10 +219,10 @@ function EmailAlerts() {
   )
 }
 
-function GeneratorDefaults({ p, saving, change }: { p: Prefs; saving: boolean; change: (n: Partial<Prefs>) => Promise<void> }) {
+function GeneratorDefaults({ p, saving, change }: { p: Prefs; saving: boolean; change: (n: prefs.PrefsChange) => Promise<void> }) {
   const g = p.generator
   const [length, setLength] = useState(g.length)
-  const set = (next: Partial<Prefs['generator']>) => void change({ generator: { ...g, ...next } })
+  const set = (next: Partial<Prefs['generator']>) => void change((stored) => ({ generator: { ...stored.generator, ...next } }))
   return (
     <section className="settings-card" aria-labelledby="p-gen">
       <div className="settings-card-head"><IconKey size={18} /><h2 id="p-gen">Password generator</h2></div>
@@ -249,7 +249,7 @@ function GeneratorDefaults({ p, saving, change }: { p: Prefs; saving: boolean; c
               {SEPARATORS.map((x) => <option key={x} value={x}>{x === ' ' ? 'a space' : x === '-' ? 'a hyphen (-)' : x === '.' ? 'a full stop (.)' : 'an underscore (_)'}</option>)}
             </select>
           </div>
-          <Check checked={g.capitalize} onChange={(v) => set({ capitalize: v })}>Capitalise each word</Check>
+          <Check checked={g.capitalize} onChange={(v) => set({ capitalize: v })}>Capitalize each word</Check>
           <Check checked={g.digit} onChange={(v) => set({ digit: v })}>Add a digit</Check>
         </div>
       ) : (
@@ -269,7 +269,11 @@ function GeneratorDefaults({ p, saving, change }: { p: Prefs; saving: boolean; c
       <div className="gen-history-block">
         <div className="label-row">
           <h3 id="p-gen-history">Recently generated</h3>
-          {p.generatorHistory.length ? <button type="button" className="link" disabled={saving} onClick={() => void change({ generatorHistory: [] })}>Clear history</button> : null}
+          {p.generatorHistory.length ? (
+            <ConfirmButton className="link" label="Clear history" disabled={saving} confirm="Yes, clear it"
+                           message={`Clear the ${p.generatorHistory.length === 1 ? 'password' : `${p.generatorHistory.length} passwords`} kept here? One not saved in an item yet cannot be found again.`}
+                           onConfirm={() => change({ generatorHistory: [] })} />
+          ) : null}
         </div>
         <p className="muted small">The last {GENERATOR_HISTORY_MAX} passwords you used or copied from the generator, encrypted with your preferences, in case one was lost before it was saved.</p>
         {p.generatorHistory.length ? <GeneratedHistory items={p.generatorHistory} /> : <p className="muted small gen-history-empty">Nothing yet.</p>}

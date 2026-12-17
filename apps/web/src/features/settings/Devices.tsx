@@ -1,6 +1,6 @@
 // Signed-in devices and recent security activity. A device is one browser
 // that signed in; it keeps its row across token refreshes. Signing one out
-// stops it within fifteen minutes at most (its current access token's life).
+// stops it at its next request: every request checks the session still exists.
 
 import { useEffect, useState } from 'react'
 

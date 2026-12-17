@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_PREFS, type Prefs, type Theme, normalizePrefs, rememberGenerated } from '@vault/core'
 import { sealJson, unsealJson, utf8Encode } from '@vault/crypto'
 
-import { api } from './api.js'
+import { ApiError, api } from './api.js'
 import * as session from './session.js'
 import { setLanguage } from './i18n.js'
 
@@ -77,12 +77,41 @@ export async function load(vaultKey: Uint8Array): Promise<void> {
   }
 }
 
-/** Changes some preferences, applies them at once, and saves them sealed. */
-export async function save(vaultKey: Uint8Array, change: Partial<Prefs>): Promise<void> {
+/** A change to the preferences: the fields to set, or, for a list such as the
+ *  starred shared items, a function of the newest stored copy. */
+export type PrefsChange = Partial<Prefs> | ((stored: Prefs) => Partial<Prefs>)
+
+// One save at a time from this tab, in the order asked.
+let queue: Promise<void> = Promise.resolve()
+
+/** Changes some preferences, applies them at once, and saves them sealed.
+ *  Only the change is saved: the newest stored copy is read first and the
+ *  change made to it, so a setting changed on another device since this one
+ *  unlocked is kept, not put back to what this device remembered. Should
+ *  another device save between the read and the write, the server refuses
+ *  it and it is done again from the copy that is newer still. */
+export function save(vaultKey: Uint8Array, change: PrefsChange): Promise<void> {
   generation++
-  const next = normalizePrefs({ ...current, ...change })
-  apply(next)
-  await api.putPrefs(await session.token(), await sealJson(vaultKey, next, AAD))
+  const patch = (p: Prefs) => normalizePrefs({ ...p, ...(typeof change === 'function' ? change(p) : change) })
+  apply(patch(current))
+  const run = queue.then(async () => {
+    for (let attempt = 0; ; attempt++) {
+      const token = await session.token()
+      const { blob, updatedAt } = await api.prefs(token)
+      let stored = current
+      if (blob) { try { stored = normalizePrefs(await unsealJson(vaultKey, blob, AAD)) } catch { /* unreadable: what this tab has */ } }
+      const next = patch(stored)
+      try {
+        await api.putPrefs(token, await sealJson(vaultKey, next, AAD), blob ? updatedAt ?? '' : '')
+        apply(next)
+        return
+      } catch (err) {
+        if (!(err instanceof ApiError && err.status === 409) || attempt >= 2) throw err
+      }
+    }
+  })
+  queue = run.catch(() => {})
+  return run
 }
 
 /** Keeps a generated password the person used or copied in the sealed
@@ -90,7 +119,7 @@ export async function save(vaultKey: Uint8Array, change: Partial<Prefs>): Promis
 export function recordGenerated(value: string): void {
   const vaultKey = session.get()?.vaultKey
   if (!vaultKey || !value) return
-  void save(vaultKey, { generatorHistory: rememberGenerated(current.generatorHistory, value) }).catch(() => {})
+  void save(vaultKey, (p) => ({ generatorHistory: rememberGenerated(p.generatorHistory, value) })).catch(() => {})
 }
 
 /** On lock, the session-bound preferences return to their defaults; the theme
