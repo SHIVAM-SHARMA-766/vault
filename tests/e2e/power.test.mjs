@@ -124,8 +124,10 @@ test('sort and density are kept for the next unlock', async () => {
     assert.deepEqual(await names(page), ['Apple', 'Mango', 'Zebra'])
     await page.getByLabel('Sort by').selectOption('updated')
     assert.deepEqual(await names(page), ['Mango', 'Apple', 'Zebra'])
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/prefs') && r.request().method() === 'PUT' && r.ok())
     await page.getByRole('button', { name: 'Compact rows' }).click()
     await page.waitForSelector('.rows-compact')
+    await saved
 
     await page.reload()
     await s.unlock(page, 'dev@example.test')

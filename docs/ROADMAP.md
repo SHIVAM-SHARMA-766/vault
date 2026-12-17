@@ -701,6 +701,9 @@ project can do now. One item at a time, each finished in detail before the next.
   `.local`, `.lan`, `.home.arpa`, a bare name) is not an "Unencrypted site".
 - [x] N4 The vault's home names expired and expiring cards and documents; its score is about
   passwords only, so they were in the sidebar count and nowhere on the home pane.
+- [x] N5 A setting changed a moment before the vault locks is saved: since M1 a save reads
+  the newest copy first, and a lock in between ended the session under it. The lock now
+  waits up to five seconds for a save already on its way (not when the page closes).
 
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 

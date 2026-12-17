@@ -137,14 +137,18 @@ test('L2 a star on a shared item is the person’s own, also for someone who may
     await bob.locator('.row-item', { hasText: 'Bank portal' }).click()
     await bob.waitForSelector('.detail h2:has-text("Bank portal")')
     assert.equal(await bob.locator('.detail-actions .is-fav').count(), 0)
+    const starred = bob.waitForResponse((r) => r.url().endsWith('/api/prefs') && r.request().method() === 'PUT' && r.ok())
     await bob.getByRole('button', { name: 'Toggle favorite' }).click()
     await bob.waitForSelector('.detail-actions .is-fav')
+    await starred
     await bob.locator('.sidebar').getByRole('button', { name: /^Favorites/ }).click()
     await bob.waitForSelector('.row-item:has-text("Bank portal")')
 
     // Alice takes hers away: Bob keeps his, after a fresh unlock on both sides.
+    const unstarred = alice.waitForResponse((r) => r.url().endsWith('/api/prefs') && r.request().method() === 'PUT' && r.ok())
     await alice.getByRole('button', { name: 'Toggle favorite' }).click()
     await alice.waitForFunction(() => !document.querySelector('.detail-actions .is-fav'))
+    await unstarred
     await alice.reload(); await s.unlock(alice, 'alice@example.test')
     await s.menu(alice, 'Vault')
     await alice.locator('.row-item', { hasText: 'Bank portal' }).click()

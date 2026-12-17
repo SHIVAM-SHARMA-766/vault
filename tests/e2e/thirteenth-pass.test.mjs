@@ -2,7 +2,7 @@
 // the vault's home. "All issues" lists what the sidebar counts; a device on
 // the local network is not an unencrypted site; an expired card is on the
 // home pane. (N2, the date a password last changed, is in packages/core's
-// health tests.)
+// health tests.) N5: a setting changed just before a lock is saved.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -67,6 +67,26 @@ test('N1 with nothing to fix, the empty list points to the logins that could use
     await page.waitForSelector('.empty h3:has-text("No issues")')
     await page.getByRole('button', { name: '1 login could use one-time codes' }).click()
     await page.waitForSelector('.row-title:has-text("GitHub")')
+    assert.deepEqual(s.errors, [])
+  } finally {
+    await s.stop()
+  }
+})
+
+test('N5 a setting changed a moment before the vault locks is still saved', async () => {
+  const s = await start()
+  try {
+    const page = await s.person()
+    await s.register(page, 'dev@example.test')
+    await add(page, { name: 'Bank', password: 'Zq8!vN3#pL6@wR1x-long-enough' })
+    await page.getByRole('button', { name: 'Compact rows' }).click()
+    await page.waitForSelector('.rows-compact')
+    await page.keyboard.press('l')
+    await page.waitForSelector('#unlock-password, input[type="password"]')
+    // Locked before the save reached the server; it finishes all the same.
+    await page.waitForResponse((r) => r.url().endsWith('/api/auth/signout'))
+    await s.unlock(page, 'dev@example.test')
+    await page.waitForSelector('.rows-compact')
     assert.deepEqual(s.errors, [])
   } finally {
     await s.stop()
