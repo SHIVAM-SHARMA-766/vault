@@ -143,3 +143,39 @@ test('twoFactorAvailable reads hosts, bare domains and nothing else', () => {
   assert.equal(twoFactorAvailable(''), false)
   assert.equal(twoFactorAvailable(undefined), false)
 })
+
+test('http:// on a local network is not an unencrypted site; on the internet it is', async () => {
+  const { analyse, onLocalNetwork } = await import('../src/index.js')
+  for (const u of ['http://localhost:8080', 'http://127.0.0.1', 'http://10.0.0.1', 'http://192.168.1.1/admin', 'http://172.16.0.5', 'http://172.31.255.1',
+    'http://169.254.1.1', 'http://[::1]:3000', 'http://[fd12::1]/', 'http://printer.local', 'http://nas.lan', 'http://router.home.arpa', 'http://nas/']) {
+    assert.equal(onLocalNetwork(u), true, u)
+  }
+  for (const u of ['http://example.com', 'http://172.32.0.1', 'http://172.15.0.1', 'http://11.0.0.1', 'http://localhost.example.com', 'not a url']) {
+    assert.equal(onLocalNetwork(u), false, u)
+  }
+  const now = Date.parse('2026-12-17T00:00:00Z')
+  const at = '2026-12-01T00:00:00Z'
+  const r = analyse([
+    { id: 'nas', type: 'login', password: 'Zq8!vN3#pL6@wR1x', url: 'http://172.20.0.2', updatedAt: at },
+    { id: 'web', type: 'login', password: 'Kq2!mB7#tR9@yW4z', url: 'http://shop.example.com', updatedAt: at },
+  ], now)
+  assert.equal(r.issues.get('nas'), undefined)
+  assert.deepEqual(r.issues.get('web'), ['insecure'])
+})
+
+test('a save keeps when the password last changed; a star does not make an old password new', async () => {
+  const { stampPasswordChange } = await import('../src/index.js')
+  type Item = { password?: string; passwordChangedAt?: string }
+  const stamp = (c: Item, p: (Item & { updatedAt?: string }) | undefined, n: Date) => stampPasswordChange(c, p, n)
+  const now = new Date('2026-12-17T10:00:00Z')
+  // A new password is dated now.
+  assert.equal(stamp({ password: 'new' }, { password: 'old', passwordChangedAt: '2024-01-01T00:00:00Z' }, now).passwordChangedAt, now.toISOString())
+  // Unchanged: its date stays.
+  assert.equal(stamp({ password: 'same' }, { password: 'same', passwordChangedAt: '2024-01-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' }, now).passwordChangedAt, '2024-01-01T00:00:00Z')
+  // Never dated (an import, an older item): the last time it was stored, not now.
+  assert.equal(stamp({ password: 'same' }, { password: 'same', updatedAt: '2025-03-01T00:00:00Z' }, now).passwordChangedAt, '2025-03-01T00:00:00Z')
+  // No password: no date.
+  assert.equal('passwordChangedAt' in stamp({ password: '', passwordChangedAt: 'x' }, undefined, now), false)
+  // A new item with a password is dated now.
+  assert.equal(stamp({ password: 'p' }, undefined, now).passwordChangedAt, now.toISOString())
+})

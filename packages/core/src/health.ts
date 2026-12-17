@@ -1,8 +1,8 @@
 // Password health: weak, reused, old, and sent to an unencrypted site.
 //
 // Computed on the client from the decrypted vault; the server cannot do it
-// and never learns the result. Nothing here sends a password anywhere — a
-// breach check against a public corpus is a separate, undecided feature.
+// and never learns the result. Nothing here sends a password anywhere; the
+// breach check (apps/web lib/breach.ts) sends only a hash prefix.
 
 import { registrableDomain } from './sitematch.js'
 import { TWO_FACTOR_SITES } from './twofactor-sites.js'
@@ -155,7 +155,7 @@ export function analyse(entries: readonly HealthInput[], now = Date.now(), breac
     const changed = Date.parse(e.passwordChangedAt ?? e.updatedAt)
     if (e.rotateDays && Number.isFinite(changed) && now - changed > e.rotateDays * 86_400_000) found.push('due')
     if (Number.isFinite(changed) && now - changed > OLD_DAYS * 86_400_000) found.push('old')
-    if (e.type === 'login' && /^http:\/\//i.test(e.url ?? '') && !/^http:\/\/(localhost|127\.|10\.|192\.168\.)/i.test(e.url ?? '')) found.push('insecure')
+    if (e.type === 'login' && /^http:\/\//i.test(e.url ?? '') && !onLocalNetwork(e.url!)) found.push('insecure')
     if (found.length) {
       issues.set(e.id, found)
       for (const i of found) counts[i]++
@@ -177,6 +177,35 @@ export function analyse(entries: readonly HealthInput[], now = Date.now(), breac
   }
   const score = withPassword.length ? Math.round(100 * (withPassword.length - failing) / withPassword.length) : 100
   return { checked: withPassword.length, failing, issues, counts, score }
+}
+
+/** When the password was last changed, carried into a save so "Old" and
+ *  "Change due" stay true. A new password is dated now; an unchanged one
+ *  keeps its date. An item saved before the date was recorded gets the time
+ *  it was last stored, the latest the password could have been set, so a
+ *  star or a moved folder does not make an old password look new. */
+export function stampPasswordChange<T extends { password?: string | undefined; passwordChangedAt?: string | undefined }>(
+  content: T, previous: { password?: string | undefined; passwordChangedAt?: string | undefined; updatedAt?: string | undefined } | undefined, now = new Date(),
+): T {
+  const out: T = { ...content }
+  if (content.password && content.password !== (previous?.password ?? '')) out.passwordChangedAt = now.toISOString()
+  else if (previous?.passwordChangedAt) out.passwordChangedAt = previous.passwordChangedAt
+  else if (content.password && previous?.updatedAt) out.passwordChangedAt = previous.updatedAt
+  else delete out.passwordChangedAt
+  return out
+}
+
+/** A router, printer or NAS: http:// there never crosses the internet, so it
+ *  is not counted as an unencrypted site. Private addresses (RFC 1918, link
+ *  local, loopback) and the names only a local network resolves. */
+export function onLocalNetwork(url: string): boolean {
+  let host: string
+  try { host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '') } catch { return false }
+  if (host === 'localhost' || host === '::1' || /^(fe80:|fc|fd)/.test(host) && host.includes(':')) return true
+  if (/^(127|10)\.\d+\.\d+\.\d+$/.test(host) || /^192\.168\.\d+\.\d+$/.test(host) || /^169\.254\.\d+\.\d+$/.test(host)) return true
+  const b = /^172\.(\d+)\.\d+\.\d+$/.exec(host)
+  if (b && Number(b[1]) >= 16 && Number(b[1]) <= 31) return true
+  return /\.(local|lan|internal|home\.arpa)$/.test(host) || !host.includes('.')
 }
 
 /** Whether a saved website is one known to offer authenticator-app codes,

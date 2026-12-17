@@ -97,25 +97,61 @@ export function unlock(state: Unlocked): void {
   notify()
 }
 
+/** Work that must reach the server before a lock ends the session: a
+ *  preference change saved a moment before the person locks. */
+const finishing = new Set<Promise<unknown>>()
+/** The state just locked, kept only while such work finishes. */
+let closing: Unlocked | null = null
+const FINISH_MS = 5_000
+
+/** Lets a lock wait, briefly, for a save already on its way. */
+export function finishBeforeLock<T>(work: Promise<T>): Promise<T> {
+  finishing.add(work)
+  const done = () => { finishing.delete(work) }
+  work.then(done, done)
+  return work
+}
+
+/** An access token for the session that holds this vault key: the open one,
+ *  or one locked a moment ago whose last save is still finishing. Only code
+ *  that already holds the key can ask, so nothing else outlives a lock. */
+export async function tokenFor(vaultKey: Uint8Array): Promise<string> {
+  if (current?.vaultKey === vaultKey) return token()
+  if (closing?.vaultKey === vaultKey && Date.now() < closing.accessExpiresAt) return closing.accessToken
+  throw new Error('locked')
+}
+
 /** Forgets everything. The vault key is overwritten first — best effort, since
  *  a JavaScript engine may have copied the bytes during garbage collection and
- *  nothing here can reach those copies, but the live copy is gone. */
-export function lock(): void {
-  // End the server session too, or every lock would leave a refresh token
-  // alive for thirty days.
-  if (current) {
-    endSession(current.refreshToken)
-    wipe(current.vaultKey)
-  }
+ *  nothing here can reach those copies, but the live copy is gone. The screen
+ *  locks at once; a save already on its way gets a few seconds to finish
+ *  first, unless the page is going away. */
+export function lock(event?: unknown): void {
+  const was = current
   current = null
   if (idleTimer) clearTimeout(idleTimer)
   idleTimer = null
   notify()
+  if (!was) return
+  // End the server session too, or every lock would leave a refresh token
+  // alive for thirty days.
+  const finish = () => {
+    if (closing === was) closing = null
+    endSession(was.refreshToken)
+    wipe(was.vaultKey)
+  }
+  const leaving = typeof PageTransitionEvent !== 'undefined' && event instanceof PageTransitionEvent
+  if (!finishing.size || leaving) return finish()
+  closing = was
+  void Promise.race([
+    Promise.allSettled([...finishing]),
+    new Promise((resolve) => setTimeout(resolve, FINISH_MS)),
+  ]).then(finish)
 }
 
 export function resetIdleTimer(): void {
   if (idleTimer) clearTimeout(idleTimer)
-  idleTimer = setTimeout(lock, idleMs)
+  idleTimer = setTimeout(() => lock(), idleMs)
 }
 
 /** Ends a server session by its refresh token; keepalive lets it finish while

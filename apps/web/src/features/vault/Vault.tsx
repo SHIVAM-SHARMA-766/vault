@@ -232,7 +232,9 @@ export function Vault({ state }: { state: session.Unlocked }) {
       if (filter.kind === 'collection' && sharedOf(e)?.collectionId !== filter.id) return false
       if (filter.kind === 'health') {
         const found = health.issues.get(e.id)
-        if (!found || (filter.issue && !found.includes(filter.issue))) return false
+        // "All issues" is what the sidebar counts: something to fix. A login
+        // that only could use a one-time code is under its own chip.
+        if (!found || (filter.issue ? !found.includes(filter.issue) : !found.some((i) => i !== 'twofactor'))) return false
       }
       if (filter.kind === 'type' && e.type !== filter.type) return false
       if (filter.kind === 'template' && e.template !== filter.id) return false
@@ -649,7 +651,8 @@ export function Vault({ state }: { state: session.Unlocked }) {
             <div className="skeletons">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton" />)}</div>
           ) : unread ? null : visible.length === 0 && filter.kind === 'health' ? (
             <div className="empty"><div className="empty-icon"><IconShield size={28} /></div><h3>{health.checked ? 'No issues' : 'Nothing to check'}</h3>
-              <p>{health.checked ? 'Every password here is unique, strong, recent and used over https, and nothing has expired or expires soon.' : 'Passwords of logins, Wi-Fi, databases and servers are checked once you add some; cards and documents for expiry.'}</p></div>
+              <p>{health.checked ? 'Every password here is unique, strong, recent and used over https, and nothing has expired or expires soon.' : 'Passwords of logins, Wi-Fi, databases and servers are checked once you add some; cards and documents for expiry.'}</p>
+              {!filter.issue && health.counts.twofactor ? <button className="btn btn-secondary" onClick={() => setFilter({ kind: 'health', issue: 'twofactor' })}>{health.counts.twofactor} {health.counts.twofactor === 1 ? 'login' : 'logins'} could use one-time codes</button> : null}</div>
           ) : visible.length === 0 && filter.kind === 'archive' ? (
             <div className="empty"><div className="empty-icon"><IconInbox size={28} /></div><h3>Nothing archived</h3>
               <p>Archive an item you no longer use but want to keep: it leaves your lists, search and health check until you restore it.</p></div>

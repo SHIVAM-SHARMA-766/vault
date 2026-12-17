@@ -2,6 +2,7 @@
 // on them. Everything is encrypted here before it leaves and decrypted here
 // after it arrives; the server sees ids and ciphertext.
 
+import { stampPasswordChange } from '@vault/core'
 import { byName } from '../../lib/sort.js'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -145,10 +146,7 @@ export function useVault(vaultKey: Uint8Array) {
     const vaultId = previous ? previous.vaultId : opts.vaultId
     const key = keyOf(vaultId)
     // Record when the password changed, for the health check's "old" finding.
-    const content: EntryContent = { ...input }
-    if (input.password && input.password !== (previous?.password ?? '')) content.passwordChangedAt = new Date().toISOString()
-    else if (previous?.passwordChangedAt) content.passwordChangedAt = previous.passwordChangedAt
-    else delete content.passwordChangedAt
+    const content = stampPasswordChange(input, previous)
     const blob = await sealEntry(entryId, content, key)
     if (!isWithinSizeLimit(blob)) throw new Error('That entry is too large to store. Shorten the notes.')
     const token = await session.token()

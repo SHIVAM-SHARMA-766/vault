@@ -94,22 +94,24 @@ export function save(vaultKey: Uint8Array, change: PrefsChange): Promise<void> {
   generation++
   const patch = (p: Prefs) => normalizePrefs({ ...p, ...(typeof change === 'function' ? change(p) : change) })
   apply(patch(current))
-  const run = queue.then(async () => {
+  const run = session.finishBeforeLock(queue.then(async () => {
     for (let attempt = 0; ; attempt++) {
-      const token = await session.token()
+      // Locking a moment after a change still saves it (session.lock waits).
+      const token = await session.tokenFor(vaultKey)
       const { blob, updatedAt } = await api.prefs(token)
       let stored = current
       if (blob) { try { stored = normalizePrefs(await unsealJson(vaultKey, blob, AAD)) } catch { /* unreadable: what this tab has */ } }
       const next = patch(stored)
       try {
         await api.putPrefs(token, await sealJson(vaultKey, next, AAD), blob ? updatedAt ?? '' : '')
-        apply(next)
+        // Locked meanwhile: the lock already put the preferences back.
+        if (session.get()?.vaultKey === vaultKey) apply(next)
         return
       } catch (err) {
         if (!(err instanceof ApiError && err.status === 409) || attempt >= 2) throw err
       }
     }
-  })
+  }))
   queue = run.catch(() => {})
   return run
 }
