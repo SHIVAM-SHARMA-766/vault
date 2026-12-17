@@ -716,6 +716,18 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] O4 An invitation says what accepting means and how long their wait is; the fingerprint
   hint names the page it is on.
 
+**Fifteenth pass** (vaults and folders: making, naming, filling)
+
+- [x] P1 A vault cannot be renamed to another vault's name or to Personal (only making one
+  checked), and a folder cannot take the name of a folder beside it; two of one name could not be
+  told apart in the sidebar or the folder list.
+- [x] P2 Every vault wears the lock Personal and an item's vault badge wear; the others had the
+  folder icon, and looked like folders.
+- [x] P3 An empty folder or vault says so, and how to fill it, with **Add an item**; it said no
+  items matched, as if a search had found nothing, or that the whole vault was empty.
+- [x] P4 Beside an empty vault, the home pane and Get started count the whole account: it said
+  the vault was empty and offered to add a first item, with Personal full.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

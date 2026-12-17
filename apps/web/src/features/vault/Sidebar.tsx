@@ -63,7 +63,7 @@ export function Sidebar({ filter, setFilter, counts, folders, folderCounts, coll
             <SideItem active={scope === ''} onClick={() => setScope('')} icon={<IconLock size={16} />} label="Personal" count={vaultCounts?.get('')} />
             {vaults.map((v) => (
               <div key={v.id} className="vault-row">
-                <SideItem active={scope === v.id} onClick={() => setScope(v.id)} icon={<IconFolder size={16} />} label={v.name} count={vaultCounts?.get(v.id)} />
+                <SideItem active={scope === v.id} onClick={() => setScope(v.id)} icon={<IconLock size={16} />} label={v.name} count={vaultCounts?.get(v.id)} />
                 <span className="vault-actions">
                   {onRenameVault ? <button className="icon-btn icon-sm" title={`Rename ${v.name}`} aria-label={`Rename vault ${v.name}`} onClick={() => onRenameVault(v.id, v.name)}><IconEdit size={13} /></button> : null}
                   {onDeleteVault ? <button className="icon-btn icon-sm icon-danger" title={`Delete ${v.name}`} aria-label={`Delete vault ${v.name}`} onClick={() => onDeleteVault(v.id, v.name)}><IconTrash size={13} /></button> : null}

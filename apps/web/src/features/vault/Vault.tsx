@@ -172,6 +172,10 @@ export function Vault({ state }: { state: session.Unlocked }) {
 
   // Archived items stay out of every list, count and check but the Archive.
   const active = useMemo(() => entries.filter((e) => !e.archived), [entries])
+  // Whether the account holds anything at all, in any vault: an empty vault
+  // beside a full one is not a new account.
+  const anyItems = vault.entries.length + teams.shared.length > 0
+  const scopeName = scope === null ? undefined : scope === '' ? PERSONAL : vault.vaults.find((v) => v.id === scope)?.name
   // Links stay within one place: personal items, or one collection's.
   const placeOf = (e: Decrypted | null | undefined) => sharedOf(e)?.collectionId ?? ''
   const samePlace = (place: string) => entries.filter((e) => !e.unreadable && placeOf(e) === place)
@@ -446,19 +450,36 @@ export function Vault({ state }: { state: session.Unlocked }) {
     { f: { kind: 'archive' }, label: t('Archive') },
   ]
 
+  // A folder or vault with nothing in it says so, and how to fill it.
+  const emptyPlace = query.trim() ? undefined
+    : filter.kind === 'folder' && !entries.some((e) => e.folderId === filter.id) ? { kind: 'folder' as const, name: folderPath(folders, filter.id) || 'Folder' }
+    : filter.kind === 'all' && scopeName !== undefined ? { kind: 'vault' as const, name: scopeName }
+    : undefined
   const close = () => setDialog(null)
+  // Two vaults of one name, or one called Personal beside Personal, could not
+  // be told apart in the sidebar or on an item.
+  const folderNameFree = (name: string, parentId: string | undefined, except?: string) => {
+    const n = name.trim().toLowerCase()
+    if (folders.some((f) => f.id !== except && (f.parentId ?? '') === (parentId ?? '') && f.name.trim().toLowerCase() === n)) throw new Error(parentId ? 'A folder with that name is already in this one.' : 'A folder with that name already exists.')
+  }
+  const vaultNameFree = (name: string, except?: string) => {
+    const n = name.trim().toLowerCase()
+    if (n === PERSONAL.toLowerCase() || vault.vaults.some((v) => v.id !== except && v.name.trim().toLowerCase() === n)) throw new Error('A vault with that name already exists.')
+  }
   // Naming or deleting a folder or a vault: a step in the detail pane.
   const step = !dialog ? null
     : dialog.kind === 'new' ? (
       <NameStep key={`new-${dialog.parentId ?? ''}`} title={dialog.parentId ? 'New folder inside' : 'New folder'}
                 {...(dialog.parentId ? { parentPath: folderPath(folders, dialog.parentId) } : {})} onCancel={close}
                 onSave={async (name) => {
+                  folderNameFree(name, dialog.parentId)
                   const id = await vault.saveFolder({ name, ...(dialog.parentId ? { parentId: dialog.parentId } : {}) })
                   close(); setFilter({ kind: 'folder', id }); toast('Folder created')
                 }} />
     ) : dialog.kind === 'rename' ? (
       <NameStep key={`rename-${dialog.folder.id}`} title="Rename folder" initial={dialog.folder.name} onCancel={close}
                 onSave={async (name) => {
+                  folderNameFree(name, dialog.folder.parentId, dialog.folder.id)
                   const { id, ...content } = dialog.folder
                   await vault.saveFolder({ ...content, name }, id)
                   close(); toast('Folder renamed')
@@ -477,13 +498,13 @@ export function Vault({ state }: { state: session.Unlocked }) {
     ) : dialog.kind === 'vault-new' ? (
       <NameStep key="vault-new" title="New vault" label="Vault name" onCancel={close}
                 onSave={async (name) => {
-                  if (vault.vaults.some((v) => v.name.toLowerCase() === name.toLowerCase()) || name.toLowerCase() === PERSONAL.toLowerCase()) throw new Error('A vault with that name already exists.')
+                  vaultNameFree(name)
                   const id = await vault.createVault({ name })
                   close(); setScope(id); setSelectedId(null); toast(`Vault “${name}” created`)
                 }} />
     ) : dialog.kind === 'vault-rename' ? (
       <NameStep key={`vault-rename-${dialog.id}`} title="Rename vault" label="Vault name" initial={dialog.name} onCancel={close}
-                onSave={async (name) => { await vault.renameVault(dialog.id, { name }); close(); toast('Vault renamed') }} />
+                onSave={async (name) => { vaultNameFree(name, dialog.id); await vault.renameVault(dialog.id, { name }); close(); toast('Vault renamed') }} />
     ) : (
       <DeleteStep key={`vault-delete-${dialog.id}`} title={`Delete the vault “${dialog.name}”?`} submit="Delete vault" onCancel={close}
                   onDelete={async () => {
@@ -657,8 +678,8 @@ export function Vault({ state }: { state: session.Unlocked }) {
             <div className="empty"><div className="empty-icon"><IconInbox size={28} /></div><h3>Nothing archived</h3>
               <p>Archive an item you no longer use but want to keep: it leaves your lists, search and health check until you restore it.</p></div>
           ) : visible.length === 0 ? (
-            <EmptyState hasEntries={entries.length > 0} onNew={startNew} filtered={filter.kind !== 'all' || !!query.trim()}
-                        onShowAll={() => { setFilter({ kind: 'all' }); setQuery('') }} />
+            <EmptyState hasEntries={anyItems} onNew={startNew} filtered={filter.kind !== 'all' || !!query.trim()}
+                        onShowAll={() => { setFilter({ kind: 'all' }); setQuery('') }} place={emptyPlace} />
           ) : (
             <ul className={`rows ${view.density === 'compact' ? 'rows-compact' : ''}`}>
               {visible.slice(0, shown).map((e) => (
@@ -751,7 +772,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
           ) : unread ? (
             <div className="pane-empty"><IconAlert size={40} /><h2>Your items are not shown</h2><p>The vault could not be read from the server. They appear here as soon as it answers.</p></div>
           ) : (
-            state.userId ? <VaultHome userId={state.userId} entries={active} health={health} sharedCount={active.filter((e) => !!sharedOf(e)).length}
+            state.userId ? <VaultHome userId={state.userId} entries={active} anyItems={anyItems} {...(scopeName !== undefined ? { place: scopeName } : {})} health={health} sharedCount={active.filter((e) => !!sharedOf(e)).length}
                                        onOpen={(id) => { setSelectedId(id); setMode({ kind: 'view' }) }} onNew={startNew} onReview={() => setFilter({ kind: 'health' })} onTwoFactor={() => setFilter({ kind: 'health', issue: 'twofactor' })}
                                        {...(phone ? {} : { onShortcuts: () => setDialog({ kind: 'shortcuts' }) })} /> : null
           )}
@@ -783,11 +804,21 @@ function withTypeDefaults(c: EntryContent): EntryContent {
   return { ...c, fields: c.fields ?? {}, customFields: c.customFields ?? [], tags: c.tags ?? [], type: typeSpec(c.type).type as EntryType }
 }
 
-function EmptyState({ hasEntries, onNew, filtered = false, onShowAll }: { hasEntries: boolean; onNew: () => void; filtered?: boolean; onShowAll?: () => void }) {
+function EmptyState({ hasEntries, onNew, filtered = false, onShowAll, place }: {
+  hasEntries: boolean; onNew: () => void; filtered?: boolean; onShowAll?: () => void
+  /** A folder or vault with nothing in it yet: not a search that found nothing. */
+  place?: { kind: 'folder' | 'vault'; name: string } | undefined
+}) {
   return (
     <div className="empty">
       <div className="empty-icon"><IconShield size={28} /></div>
-      {hasEntries ? (
+      {place ? (
+        <><h3>{place.kind === 'folder' ? `“${place.name}” is empty` : `The vault “${place.name}” is empty`}</h3>
+          <p>{place.kind === 'folder'
+            ? 'A new item made here goes into this folder. To move items in, choose Select in another list, then Move to folder.'
+            : `A new item made here is kept in this vault. To move an item in, open it and choose “${place.name}” under Move to….`}</p>
+          <button className="btn btn-primary" onClick={onNew}><IconPlus size={16} />Add an item</button></>
+      ) : hasEntries ? (
         <><h3>Nothing here</h3><p>No items in this view match. Try another folder or search.</p>
           {filtered && onShowAll ? <button className="btn btn-secondary" onClick={onShowAll}>Show all items</button> : null}</>
       ) : (
