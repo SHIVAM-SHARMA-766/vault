@@ -690,6 +690,18 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] M4 Clearing the generator history asks first: a password not yet saved in an item is
   nowhere else. American spelling ("Capitalize").
 
+**Thirteenth pass** (Password health and the vault's home)
+- [x] N1 "All issues" lists what the sidebar counts. Logins that only could use a one-time code
+  were in the list but not the count; they are under their own chip, and an otherwise empty list
+  points to them.
+- [x] N2 How old a password is survives other edits. An item with no recorded change date (an
+  import, an older item) took the date of its last save, so a star made an old password look new;
+  a shared item never updated the date, so changing its password did not clear "Old".
+- [x] N3 A router, printer or NAS on the local network (172.16–31, link-local, IPv6 private,
+  `.local`, `.lan`, `.home.arpa`, a bare name) is not an "Unencrypted site".
+- [x] N4 The vault's home names expired and expiring cards and documents; its score is about
+  passwords only, so they were in the sidebar count and nowhere on the home pane.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

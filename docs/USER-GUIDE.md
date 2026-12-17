@@ -172,11 +172,17 @@ lists the ones with a problem:
 | **Weak** | Easy to guess: short, common, a word plus a number, a keyboard run | Replace it with a generated password |
 | **Reused** | The same password is on more than one item | Give each site its own |
 | **Old** | Not changed in over a year | Change it at the site, then here |
-| **Unencrypted site** | The saved website starts with `http://` | Use the site's `https://` address |
+| **Unencrypted site** | The saved website starts with `http://`. A router, printer or NAS on your own network (a private address such as `192.168.…` or `172.16.…`, or a name like `printer.local`) is not counted | Use the site's `https://` address |
 | **Breached** | Found in known data breaches (after **Check for breaches**) | Change it everywhere it is used |
 | **Change due** | You set **Remind me to change the password** on the item (every 30, 90 or 180 days, or yearly) and the time has passed | Change it at the site, then here |
 | **Seen by someone who left** | A shared item someone who has since left the organization could open | Change it at the site, then here |
 | **Expired** / **Expiring soon** | A card, passport, licence, membership or API credential whose expiry date has passed, or falls within 30 days (not scored) | Renew it, or update the date |
+
+**All issues** lists exactly what the number in the left column counts. Logins whose site offers
+sign-in codes from an authenticator app are under **2FA available** instead, since nothing is
+wrong with them; the vault's home says how many there are, and how many cards or documents have
+expired or expire soon. Starring, moving or renaming an item does not reset how old its password
+is: only a new password does, also on shared items.
 
 These checks run in your browser. **Check for breaches** is the one exception, and only when you
 press it: for each password it sends just the first 5 characters of its SHA-1 hash, through

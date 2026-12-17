@@ -4,6 +4,7 @@
 // the org keys and collection keys sealed to this account, which open names
 // and items. The server sees none of them.
 
+import { stampPasswordChange } from '@vault/core'
 import { byName } from '../../lib/sort.js'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -560,7 +561,9 @@ export function useTeams(vaultKey: Uint8Array) {
     // A star is each person's own (prefs.sharedFavorites): none is stored in
     // what everyone in the collection reads.
     const { folderId: _f, exposed: _x, sensitive: _s, ...rest } = content as EntryContent & { exposed?: unknown; sensitive?: unknown }
-    const blob = await sealSharedItem(c.id, itemId, c.keyVersion, { ...rest, favorite: false }, c.key)
+    // As for personal items: when the password last changed, for "Old" and "Change due".
+    const before = id ? shared.find((e) => e.id === id) : undefined
+    const blob = await sealSharedItem(c.id, itemId, c.keyVersion, { ...stampPasswordChange(rest, before), favorite: false }, c.key)
     if (!isWithinSizeLimit(blob)) throw new Error('That item is too large to store.')
     // A new password clears the "someone who left could have seen it" mark (B9).
     const previous = id ? shared.find((e) => e.id === id) : undefined

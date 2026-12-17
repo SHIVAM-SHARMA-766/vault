@@ -32,7 +32,7 @@ function greeting(): string {
 export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew, onReview, onTwoFactor, onShortcuts }: {
   userId: string
   entries: Decrypted[]
-  health: { checked: number; failing: number; counts?: { twofactor?: number } }
+  health: { checked: number; failing: number; counts?: { twofactor?: number; expired?: number; expiring?: number } }
   sharedCount: number
   onOpen: (id: string) => void
   onNew: () => void
@@ -74,6 +74,12 @@ export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew,
             <p className="score-grade">{grade ?? 'Nothing to check yet'}</p>
             <p className="muted small">{score === null ? 'Passwords are checked as you add them.' : health.failing ? `${health.failing} of ${health.checked} passwords need attention.` : `All ${health.checked} passwords are strong, unique and recent.`}</p>
             {health.failing ? <button className="btn btn-secondary btn-sm" onClick={onReview}>Review issues</button> : null}
+            {health.counts?.expired || health.counts?.expiring ? (
+              <button className="twofactor-nudge expiry-nudge" onClick={onReview}>
+                {[health.counts.expired ? `${health.counts.expired} expired` : '', health.counts.expiring ? `${health.counts.expiring} expiring soon` : ''].filter(Boolean).join(' · ')}: cards and documents to renew
+                <IconChevron size={13} />
+              </button>
+            ) : null}
             {health.counts?.twofactor ? (
               <button className="twofactor-nudge" onClick={onTwoFactor}>
                 {health.counts.twofactor} login{health.counts.twofactor === 1 ? '' : 's'} could use two-factor codes
