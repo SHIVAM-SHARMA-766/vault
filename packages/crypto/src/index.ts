@@ -144,6 +144,7 @@ export {
   type TotpConfig,
   generateTotp,
   parseOtpauthUri,
+  totpFromStored,
   totpFromBytes,
 } from './totp.js'
 export {

@@ -74,6 +74,8 @@ export {
   effectiveLockMinutes,
   normalizePrefs,
   rememberGenerated,
+  SHARED_FAVORITES_MAX,
+  toggleSharedFavorite,
 } from './prefs.js'
 export { type Failure, friendlyError } from './errors.js'
 export {

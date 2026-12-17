@@ -12,7 +12,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import {
-  type KdfParams, Keyring, type SealedVault, costOf, deriveAccountProof, deriveLoginKeys, fromBase64Url, generateTotp, kdfProblem, openEntry, openVaults,
+  type KdfParams, Keyring, type SealedVault, costOf, deriveAccountProof, deriveLoginKeys, fromBase64Url, totpFromStored, kdfProblem, openEntry, openVaults,
   parseSecretKey, unwrapVaultKey, wipe,
 } from '@vault/crypto'
 
@@ -121,7 +121,7 @@ export async function unlock(c: Config, masterPassword: string, secretKeyText?: 
     }
     return {
       items,
-      totp: async (secret) => (await generateTotp(secret)).code,
+      totp: async (secret) => (await totpFromStored(secret)).code,
       done: async () => { await call(c.server, 'POST', '/api/auth/logout', { token: res.accessToken, body: { refreshToken: res.refreshToken } }).catch(() => {}) },
     }
   } finally { wipe(vaultKey) }

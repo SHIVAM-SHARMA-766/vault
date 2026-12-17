@@ -77,6 +77,10 @@ export interface Prefs {
   generatorHistory: GeneratedPassword[]
   /** The person's own item templates (packages/core/src/templates.ts). */
   templates: ItemTemplate[]
+  /** Shared items this person starred. A shared item's own content is the
+   *  same for everyone in its collection, so a star kept there would star it
+   *  for all of them; it is kept here instead, newest first. */
+  sharedFavorites: string[]
 }
 
 export interface GeneratedPassword { value: string; at: string }
@@ -84,6 +88,15 @@ export interface GeneratedPassword { value: string; at: string }
 /** How many generated passwords are kept, and the longest kept. */
 export const GENERATOR_HISTORY_MAX = 20
 const GENERATED_MAX_LENGTH = 160
+/** How many starred shared items are kept: enough for anyone, small enough
+ *  for the sealed preferences' limit. */
+export const SHARED_FAVORITES_MAX = 200
+
+/** The starred shared items with one added or taken away. */
+export function toggleSharedFavorite(list: readonly string[], id: string, on: boolean): string[] {
+  const rest = list.filter((x) => x !== id)
+  return (on ? [id, ...rest] : rest).slice(0, SHARED_FAVORITES_MAX)
+}
 
 /** The history with one more password at the front: no repeats, the oldest
  *  dropped past the limit. */
@@ -108,6 +121,7 @@ export const DEFAULT_PREFS: Prefs = Object.freeze({
   siteIcons: true,
   generatorHistory: Object.freeze([]) as unknown as GeneratedPassword[],
   templates: Object.freeze([]) as unknown as ItemTemplate[],
+  sharedFavorites: Object.freeze([]) as unknown as string[],
   generator: Object.freeze({ mode: 'password', length: 20, upper: true, digits: true, symbols: true, words: 6, separator: '-', capitalize: false, digit: false }),
 }) as Prefs
 
@@ -137,6 +151,9 @@ export function normalizePrefs(raw: unknown): Prefs {
     language: pick(r['language'], LANGUAGES, d.language),
     siteIcons: bool(r['siteIcons'], d.siteIcons),
     templates: normalizeTemplates(r['templates']),
+    sharedFavorites: Array.isArray(r['sharedFavorites'])
+      ? [...new Set((r['sharedFavorites'] as unknown[]).filter((x): x is string => typeof x === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(x)))].slice(0, SHARED_FAVORITES_MAX)
+      : [],
     generatorHistory: Array.isArray(r['generatorHistory'])
       ? (r['generatorHistory'] as unknown[]).filter((h): h is GeneratedPassword => !!h && typeof h === 'object'
           && typeof (h as GeneratedPassword).value === 'string' && (h as GeneratedPassword).value.length > 0 && (h as GeneratedPassword).value.length <= GENERATED_MAX_LENGTH

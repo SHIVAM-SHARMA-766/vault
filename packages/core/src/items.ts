@@ -62,7 +62,7 @@ export const TYPE_SPECS: readonly TypeSpec[] = [
       { key: 'username', label: 'Username or email', kind: 'text', at: 'username' },
       { key: 'password', label: 'Password', kind: 'secret', at: 'password', generate: true },
       { key: 'url', label: 'Website', kind: 'url', at: 'url', placeholder: 'https://' },
-      { key: 'totpSecret', label: 'One-time code (TOTP key)', kind: 'totp', at: 'totpSecret', placeholder: 'Base32 key from the site' },
+      { key: 'totpSecret', label: 'One-time code (TOTP key)', kind: 'totp', at: 'totpSecret', placeholder: 'Setup key, or an otpauth:// link' },
     ],
   },
   { type: 'note', label: 'Secure note', plural: 'Secure notes', group: 'Everyday', fields: [] },

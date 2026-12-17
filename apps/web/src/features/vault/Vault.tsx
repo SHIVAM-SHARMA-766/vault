@@ -6,11 +6,11 @@ import { byName } from '../../lib/sort.js'
 import { useEdition } from '../../lib/instance.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { ISSUES, type ListSort, analyse, applyTemplate, relatedItems, descendants, flattenTree, folderTree, folderPath, matches, subtitle, typeSpec } from '@vault/core'
+import { ISSUES, type ListSort, analyse, toggleSharedFavorite, applyTemplate, relatedItems, descendants, flattenTree, folderTree, folderPath, matches, subtitle, typeSpec } from '@vault/core'
 
 import { Link } from '../../lib/router.js'
 import { ApiError, api, changedElsewhere } from '../../lib/api.js'
-import { changedFields } from './changes.js'
+import { changedFields, restoredVersion } from './changes.js'
 import { checkBreaches } from '../../lib/breach.js'
 import { deleteAttachments } from '../../lib/attachments.js'
 import { useInstance } from '../../lib/instance.js'
@@ -19,8 +19,8 @@ import { IconAlert, IconFolder, IconGlobe, IconInbox, IconPlus, IconRows, IconSe
 import { usePhone } from '../../ui/usePhone.js'
 import { LoadFailed, Monogram, TYPES, copySecret, typeInfo, useToast } from '../../ui/kit.js'
 import * as prefs from '../../lib/prefs.js'
-import { href, navigate, setLeaveGuard } from '../../lib/router.js'
-import { CommandPalette, type PaletteAction, ShortcutsDialog } from './CommandPalette.js'
+import { href, setLeaveGuard } from '../../lib/router.js'
+import { ShortcutsPane } from './Shortcuts.js'
 import { Shell } from '../../ui/Shell.js'
 import { EntryDetail } from './EntryDetail.js'
 import { EntryForm } from './EntryForm.js'
@@ -36,7 +36,8 @@ type Mode = { kind: 'view' } | { kind: 'edit'; draft: EntryContent; id?: string;
   /** The version being edited, and whether a save from it was refused because the item changed elsewhere. */
   base?: string; stale?: boolean }
 type Dialog = { kind: 'new'; parentId?: string } | { kind: 'rename'; folder: Folder } | { kind: 'delete'; folder: Folder }
-  | { kind: 'vault-new' } | { kind: 'vault-rename'; id: string; name: string } | { kind: 'vault-delete'; id: string; name: string } | null
+  | { kind: 'vault-new' } | { kind: 'vault-rename'; id: string; name: string } | { kind: 'vault-delete'; id: string; name: string }
+  | { kind: 'shortcuts' } | null
 
 /** Which vault the screen shows: null for all of them, '' for Personal. */
 const scopeKey = (userId: string | undefined) => `vault.scope.${userId ?? ''}`
@@ -60,12 +61,18 @@ export function Vault({ state }: { state: session.Unlocked }) {
     try { if (next === null) localStorage.removeItem(scopeKey(state.userId)); else localStorage.setItem(scopeKey(state.userId), next) } catch { /* storage blocked */ }
   }
   const vaultName = (id: string | undefined) => (id ? vault.vaults.find((v) => v.id === id)?.name ?? 'Vault' : PERSONAL)
+  // A shared item's star is this person's own (prefs.sharedFavorites), not
+  // what its content says.
+  const view = prefs.usePrefs()
+  const sharedStarred = useMemo(() => new Set(view.sharedFavorites), [view.sharedFavorites])
   // Personal entries and the shared items this account can open, together;
   // inside one vault, only that vault's own items.
   const entries: (Decrypted | SharedEntry)[] = useMemo(() => {
-    const all = [...vault.entries, ...teams.shared].sort(byName)
+    const shared = teams.shared.map((e) => ({ ...e, favorite: sharedStarred.has(e.id) }))
+    const all = [...vault.entries, ...shared].sort(byName)
     return scope === null ? all : all.filter((e) => !('collectionId' in e) && (e.vaultId ?? '') === scope)
-  }, [vault.entries, teams.shared, scope])
+  }, [vault.entries, teams.shared, sharedStarred, scope])
+  const starShared = (id: string, on: boolean) => prefs.save(state.vaultKey, { sharedFavorites: toggleSharedFavorite(prefs.get().sharedFavorites, id, on) })
   const vaultCounts = useMemo(() => {
     const c = new Map<string, number>()
     for (const e of vault.entries) if (!e.archived) c.set(e.vaultId ?? '', (c.get(e.vaultId ?? '') ?? 0) + 1)
@@ -111,25 +118,24 @@ export function Vault({ state }: { state: session.Unlocked }) {
   const [dialog, setDialog] = useState<Dialog>(null)
   // Going somewhere else leaves a half-done folder or vault step behind.
   useEffect(() => setDialog(null), [selectedId, filter, scope])
-  const [palette, setPalette] = useState(false)
-  const [shortcuts, setShortcuts] = useState(false)
   // Several items picked for one action (E5); null when not selecting.
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [bulkConfirm, setBulkConfirm] = useState(false)
   const [bulkBusy, setBulkBusy] = useState(false)
-  const view = prefs.usePrefs()
   const searchRef = useRef<HTMLInputElement>(null)
 
-  // Keyboard shortcuts (E4; the list is in CommandPalette.tsx). Single keys
-  // only when nothing is being typed and no dialog is open.
-  const keyState = useRef({ mode, dialog, palette, shortcuts, picked, selectedId, visible: [] as Decrypted[] })
+  // Keyboard shortcuts (E4; the list is in Shortcuts.tsx). Single keys
+  // only when nothing is being typed and no step is open in the pane.
+  const keyState = useRef({ mode, dialog, picked, selectedId, visible: [] as Decrypted[] })
+  const toSearch = () => { searchRef.current?.focus(); searchRef.current?.select() }
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const k = keyState.current
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); return }
-      if (typing || k.dialog || k.palette || k.shortcuts || e.ctrlKey || e.metaKey || e.altKey) {
-        if (e.key === 'Escape' && !typing && !k.dialog && !k.palette && !k.shortcuts && k.mode.kind !== 'edit') setSelectedId(null)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); toSearch(); return }
+      if (k.dialog?.kind === 'shortcuts' && !typing && (e.key === 'Escape' || e.key === '?')) { e.preventDefault(); setDialog(null); return }
+      if (typing || k.dialog || e.ctrlKey || e.metaKey || e.altKey) {
+        if (e.key === 'Escape' && !typing && !k.dialog && k.mode.kind !== 'edit') setSelectedId(null)
         return
       }
       const step = (d: number) => {
@@ -141,14 +147,14 @@ export function Vault({ state }: { state: session.Unlocked }) {
         document.querySelector(`[data-row="${next.id}"]`)?.scrollIntoView({ block: 'nearest' })
       }
       switch (e.key) {
-        case '/': e.preventDefault(); searchRef.current?.focus(); break
+        case '/': e.preventDefault(); toSearch(); break
         case 'n': if (k.mode.kind !== 'edit') { e.preventDefault(); startNew() } break
         case 'j': e.preventDefault(); step(1); break
         case 'k': e.preventDefault(); step(-1); break
         case 'e': { const sel = entries.find((x) => x.id === k.selectedId); if (sel && k.mode.kind !== 'edit' && !sel.unreadable) { e.preventDefault(); edit(sel) } break }
         case 's': e.preventDefault(); setPicked((p) => (p ? null : new Set())); break
         case 'l': e.preventDefault(); session.lock(); break
-        case '?': e.preventDefault(); setShortcuts(true); break
+        case '?': e.preventDefault(); setDialog({ kind: 'shortcuts' }); break
         case 'Escape':
           if (k.picked) setPicked(null)
           else if (k.mode.kind === 'edit') leave(() => setMode({ kind: 'view' }))
@@ -235,7 +241,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
       return matches(e, query, folderPath(folders, inFolder(e)))
     }).sort(sorter(view.listSort))
   }, [entries, folders, filter, query, folderIds, health, view.listSort])
-  keyState.current = { mode, dialog, palette, shortcuts, picked, selectedId, visible }
+  keyState.current = { mode, dialog, picked, selectedId, visible }
 
   const selected = entries.find((e) => e.id === selectedId) ?? null
 
@@ -335,6 +341,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
       const { folderId: _f, ...content } = contentOf(entry)
       const id = await teams.saveShared(collectionId, content)
       await vault.deleteEntry(entry.id)
+      if (entry.favorite) await starShared(id, true).catch(() => {})
       setSelectedId(id)
       toast(`Moved to ${openCollections.find((c) => c.id === collectionId)?.name ?? 'the collection'}`)
     } catch (err) { toast(err instanceof Error ? err.message : 'Could not move it.', 'error') }
@@ -371,7 +378,12 @@ export function Vault({ state }: { state: session.Unlocked }) {
     setBulkBusy(true)
     try {
       const token = await session.token()
-      for (const e of pickedItems) await api.deleteEntry(token, e.id)
+      for (const e of pickedItems) {
+        await api.deleteEntry(token, e.id)
+        // Its files go with it, as when one item is deleted; left behind, they
+        // would fill the account's file space with nothing able to remove them.
+        void deleteAttachments((e.attachments ?? []).map((a) => a.id)).catch(() => {})
+      }
       if (selectedId && picked?.has(selectedId)) setSelectedId(null)
       toast(`${pickedItems.length} ${pickedItems.length === 1 ? 'item' : 'items'} deleted`)
       setPicked(null)
@@ -391,30 +403,17 @@ export function Vault({ state }: { state: session.Unlocked }) {
     } finally { await vault.load(); setBulkBusy(false) }
   }
 
-  // ── Command palette actions (E4).
-  const go = (f: Filter) => leave(() => { setFilter(f); setSelectedId(null); setMode({ kind: 'view' }) })
-  const paletteActions: PaletteAction[] = [
-    { id: 'new', label: 'New item', keys: 'N', run: startNew },
-    { id: 'all', label: 'Go to All items', run: () => go({ kind: 'all' }) },
-    { id: 'fav', label: 'Go to Favorites', run: () => go({ kind: 'favorites' }) },
-    { id: 'health', label: 'Go to Password health', hint: 'weak, reused, breached, expiring', run: () => go({ kind: 'health' }) },
-    { id: 'archive', label: 'Go to Archive', run: () => go({ kind: 'archive' }) },
-    { id: 'select', label: 'Select several items', keys: 'S', run: () => setPicked(new Set()) },
-    { id: 'sort-name', label: 'Sort by name', run: () => void prefs.save(state.vaultKey, { listSort: 'name' }) },
-    { id: 'sort-updated', label: 'Sort by recently changed', run: () => void prefs.save(state.vaultKey, { listSort: 'updated' }) },
-    { id: 'sort-type', label: 'Sort by type', run: () => void prefs.save(state.vaultKey, { listSort: 'type' }) },
-    { id: 'density', label: view.density === 'compact' ? 'Comfortable list' : 'Compact list', run: () => void prefs.save(state.vaultKey, { density: view.density === 'compact' ? 'comfortable' : 'compact' }) },
-    { id: 'settings', label: 'Open Settings', run: () => navigate('/app/settings') },
-    { id: 'security', label: 'Open Settings → Security', hint: 'two-factor, devices, share links', run: () => navigate('/app/settings/security') },
-    { id: 'prefs', label: 'Open Settings → Preferences', hint: 'theme, auto-lock, clipboard', run: () => navigate('/app/settings/preferences') },
-    { id: 'backups', label: 'Open Settings → Backups', run: () => navigate('/app/settings/backups') },
-    { id: 'transfer', label: 'Import or export', run: () => navigate('/app/import-export') },
-    { id: 'orgs', label: 'Open Organizations', run: () => navigate('/app/orgs') },
-    ...(state.isAdmin ? [{ id: 'admin', label: 'Open the admin panel', run: () => navigate('/app/admin') }] : []),
-    { id: 'theme', label: 'Switch to dark or light theme', run: () => { const t = view.theme === 'dark' ? 'light' : 'dark'; void prefs.save(state.vaultKey, { theme: t }) } },
-    { id: 'keys', label: 'Keyboard shortcuts', keys: '?', run: () => setShortcuts(true) },
-    { id: 'lock', label: 'Lock the vault', keys: 'L', run: () => session.lock() },
-  ]
+  /** From the search box (Enter, Shift+Enter): the first item it found. */
+  const firstFound = () => visible.find((e) => !e.unreadable)
+  function copyPassword(item: Decrypted) {
+    if (!item.password) { toast(`${item.name || 'That item'} has no password`, 'error'); return }
+    if (sharedOf(item)?.hidePasswords) { toast('Hidden by your organization’s policy', 'error'); return }
+    void copySecret(item.password).then(() => {
+      toast(`Password for ${item.name || 'Untitled'} copied`)
+      const sh = sharedOf(item)
+      if (sh) void session.token().then((t) => api.orgs.report(t, sh.orgId, 'copy', sh.collectionId, sh.id)).catch(() => {})
+    }, () => toast('The browser refused clipboard access', 'error'))
+  }
 
   function startNew() { leave(openNew) }
   function openNew() {
@@ -471,6 +470,8 @@ export function Vault({ state }: { state: session.Unlocked }) {
                   }}>
         {dialog.folder.parentId ? `Its items and subfolders move up to “${folderPath(folders, dialog.folder.parentId)}”.` : 'Its subfolders move to the top level, and its items to “No folder”.'} Nothing inside is deleted.
       </DeleteStep>
+    ) : dialog.kind === 'shortcuts' ? (
+      <ShortcutsPane onClose={close} />
     ) : dialog.kind === 'vault-new' ? (
       <NameStep key="vault-new" title="New vault" label="Vault name" onCancel={close}
                 onSave={async (name) => {
@@ -503,8 +504,22 @@ export function Vault({ state }: { state: session.Unlocked }) {
                    setQuery(e.target.value); setBrowsing(false)
                    // One pane at a time on a phone: the results are behind an open item.
                    if (phone && mode.kind === 'view') setSelectedId(null)
+                 }}
+                 onKeyDown={(e) => {
+                   if (e.key === 'Enter' && query.trim()) {
+                     e.preventDefault()
+                     const top = firstFound()
+                     if (!top) return
+                     if (e.shiftKey) copyPassword(top)
+                     else leave(() => { setSelectedId(top.id); setMode({ kind: 'view' }) })
+                   } else if (e.key === 'ArrowDown') {
+                     const row = document.querySelector<HTMLButtonElement>('.rows .row-item')
+                     if (row) { e.preventDefault(); row.focus() }
+                   } else if (e.key === 'Escape') {
+                     if (query) { e.preventDefault(); setQuery('') } else e.currentTarget.blur()
+                   }
                  }} />
-          <kbd>/</kbd>
+          <kbd title="Ctrl K or /">/</kbd>
         </div>
       }
       actions={<button className="btn btn-primary" onClick={startNew}><IconPlus size={16} /><span className="hide-sm">{t('New item')}</span></button>}
@@ -709,6 +724,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
                            try {
                              const r = await teams.shareWithPerson(email, contentOf(selected))
                              await vault.deleteEntry(selected.id)
+                             if (selected.favorite) await starShared(r.itemId, true).catch(() => {})
                              setSelectedId(r.itemId)
                              toast(r.waiting ? `Shared. ${email} can open it after they accept and you confirm their fingerprint in Organizations.` : `Shared with ${email}`)
                            } catch (err) { toast(err instanceof Error ? err.message : 'Could not share it.', 'error') }
@@ -717,7 +733,10 @@ export function Vault({ state }: { state: session.Unlocked }) {
                          onAudit={(action) => { const sh = sharedOf(selected); if (sh) void session.token().then((t) => api.orgs.report(t, sh.orgId, action, sh.collectionId, sh.id)).catch(() => {}) }}
                          onBack={() => setSelectedId(null)}
                          onEdit={() => edit(selected)}
-                         onToggleFavorite={() => { void save({ ...contentOf(selected), favorite: !selected.favorite }, selected.id) }}
+                         onToggleFavorite={() => {
+                           if (!sharedOf(selected)) { void save({ ...contentOf(selected), favorite: !selected.favorite }, selected.id); return }
+                           void starShared(selected.id, !selected.favorite).catch(() => toast('Could not save the star. Try again.', 'error'))
+                         }}
                          onToggleArchive={sharedOf(selected) ? undefined : () => {
                            const archived = !selected.archived
                            const { archived: _a, ...rest } = contentOf(selected)
@@ -725,27 +744,17 @@ export function Vault({ state }: { state: session.Unlocked }) {
                          }}
                          onDelete={() => remove(selected.id)}
                          loadHistory={() => vault.history(selected.id)}
-                         onRestore={async (content) => { await vault.saveEntry({ ...content, favorite: selected.favorite, ...(selected.folderId ? { folderId: selected.folderId } : {}) }, selected.id) }} />
+                         onRestore={async (content) => { await vault.saveEntry(restoredVersion(content, contentOf(selected)), selected.id) }} />
           ) : unread ? (
             <div className="pane-empty"><IconAlert size={40} /><h2>Your items are not shown</h2><p>The vault could not be read from the server. They appear here as soon as it answers.</p></div>
           ) : (
             state.userId ? <VaultHome userId={state.userId} entries={active} health={health} sharedCount={active.filter((e) => !!sharedOf(e)).length}
-                                       onOpen={(id) => { setSelectedId(id); setMode({ kind: 'view' }) }} onNew={startNew} onReview={() => setFilter({ kind: 'health' })} onTwoFactor={() => setFilter({ kind: 'health', issue: 'twofactor' })} /> : null
+                                       onOpen={(id) => { setSelectedId(id); setMode({ kind: 'view' }) }} onNew={startNew} onReview={() => setFilter({ kind: 'health' })} onTwoFactor={() => setFilter({ kind: 'health', issue: 'twofactor' })}
+                                       {...(phone ? {} : { onShortcuts: () => setDialog({ kind: 'shortcuts' }) })} /> : null
           )}
         </section>
       </div>
 
-      {palette ? (
-        <CommandPalette items={entries.filter((e) => !e.archived)} actions={paletteActions}
-                        onOpenItem={(id) => { go({ kind: 'all' }); setSelectedId(id) }}
-                        onCopyPassword={(item) => {
-                          if (!item.password) { toast('That item has no password', 'error'); return }
-                          if (sharedOf(item)?.hidePasswords) { toast('Hidden by your organization’s policy', 'error'); return }
-                          void copySecret(item.password).then(() => toast(`Password for ${item.name} copied`), () => toast('The browser refused clipboard access', 'error'))
-                        }}
-                        onClose={() => setPalette(false)} />
-      ) : null}
-      {shortcuts ? <ShortcutsDialog onClose={() => setShortcuts(false)} /> : null}
     </Shell>
   )
 }

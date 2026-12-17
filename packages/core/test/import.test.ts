@@ -16,6 +16,13 @@ test('TOTP keys come out of otpauth URIs and bare keys; junk is dropped', () => 
   assert.equal(totpKey('jbsw y3dp ehpk 3pxp'), 'JBSWY3DPEHPK3PXP')
   assert.equal(totpKey('not a key!'), undefined)
   assert.equal(totpKey(''), undefined)
+  // Other digits, period or algorithm: the link is kept whole, or the codes would be wrong.
+  const steam8 = 'otpauth://totp/Bank:me?secret=JBSWY3DP&digits=8&period=60&algorithm=SHA256'
+  assert.equal(totpKey(steam8), steam8)
+  assert.equal(totpKey('otpauth://totp/x?secret=JBSWY3DP&digits=6&period=30&algorithm=sha1'), 'JBSWY3DP')
+  // A counter-based (HOTP) link cannot make a time-based code.
+  assert.equal(totpKey('otpauth://hotp/x?secret=JBSWY3DP&counter=1'), undefined)
+  assert.equal(totpKey('otpauth://totp/x?secret=not*base32'), undefined)
 })
 
 test('Chrome / Edge CSV', () => {

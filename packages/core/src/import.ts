@@ -95,13 +95,22 @@ function hostName(url: string): string {
   try { return new URL(url.includes('://') ? url : `https://${url}`).hostname.replace(/^www\./, '') } catch { return url }
 }
 
-/** An otpauth:// URI or a bare base32 key, as a base32 key. */
+/** An otpauth:// URI or a bare base32 key, as an item stores it: the bare
+ *  key, unless the link sets other digits, another period or another
+ *  algorithm than the usual 6, 30 and SHA-1. Then the whole link is kept, or
+ *  every code made from the key alone would be wrong. */
 export function totpKey(value: string | undefined): string | undefined {
   if (!value) return undefined
   const v = value.trim()
   if (v.toLowerCase().startsWith('otpauth://')) {
+    if (!/^otpauth:\/\/totp\//i.test(v)) return undefined
     const m = v.match(/[?&]secret=([^&]+)/i)
-    return m ? decodeURIComponent(m[1]!).replace(/\s/g, '').toUpperCase() : undefined
+    let key: string
+    try { key = m ? decodeURIComponent(m[1]!).replace(/\s/g, '').toUpperCase() : '' } catch { return undefined }
+    if (!/^[A-Z2-7]+=*$/.test(key)) return undefined
+    const param = (name: string) => v.match(new RegExp(`[?&]${name}=([^&#]*)`, 'i'))?.[1]?.toUpperCase()
+    const usual = [param('digits') ?? '6', param('period') ?? '30', param('algorithm') ?? 'SHA1']
+    return usual[0] === '6' && usual[1] === '30' && usual[2] === 'SHA1' ? key : v
   }
   const bare = v.replace(/\s/g, '').toUpperCase()
   return /^[A-Z2-7]+=*$/.test(bare) ? bare : undefined

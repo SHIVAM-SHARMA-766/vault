@@ -17,7 +17,7 @@ import {
   deriveLoginKeys,
   kdfProblem,
   fromBase64Url,
-  generateTotp,
+  totpFromStored,
   openCollectionKey,
   openCollectionMeta,
   Keyring,
@@ -432,7 +432,7 @@ async function reveal(id: string, field: 'username' | 'password' | 'totp'): Prom
   void report(item, 'copy')
   if (field === 'totp') {
     if (!item.totpSecret) return { value: null }
-    const code = await generateTotp(item.totpSecret.replace(/\s+/g, ''))
+    const code = await totpFromStored(item.totpSecret)
     return { value: code.code, expiresIn: code.secondsRemaining }
   }
   return { value: (field === 'username' ? item.username : item.password) ?? null }
