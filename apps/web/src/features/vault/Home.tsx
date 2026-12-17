@@ -29,9 +29,13 @@ function greeting(): string {
   return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew, onReview, onTwoFactor, onShortcuts }: {
+export function VaultHome({ userId, entries, anyItems = entries.length > 0, place, health, sharedCount, onOpen, onNew, onReview, onTwoFactor, onShortcuts }: {
   userId: string
   entries: Decrypted[]
+  /** Whether the account holds anything, in any vault (entries may be one vault's). */
+  anyItems?: boolean
+  /** The one vault shown, when the person picked one. */
+  place?: string | undefined
   health: { checked: number; failing: number; counts?: { twofactor?: number; expired?: number; expiring?: number } }
   sharedCount: number
   onOpen: (id: string) => void
@@ -57,9 +61,10 @@ export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew,
       <header className="home-head">
         <div>
           <h2>{greeting()}</h2>
-          <p className="muted">{entries.length ? `${entries.length} item${entries.length === 1 ? '' : 's'} in your vault, encrypted on this device.` : 'Your vault is empty. Add your first item to begin.'}</p>
+          <p className="muted">{entries.length ? `${entries.length} item${entries.length === 1 ? '' : 's'} in ${place ? `“${place}”` : 'your vault'}, encrypted on this device.`
+            : anyItems ? `“${place ?? 'This vault'}” is empty.` : 'Your vault is empty. Add your first item to begin.'}</p>
         </div>
-        {entries.length === 0 ? <button className="btn btn-primary" onClick={onNew}><IconPlus size={16} />Add your first item</button> : null}
+        {!anyItems ? <button className="btn btn-primary" onClick={onNew}><IconPlus size={16} />Add your first item</button> : null}
       </header>
 
       <div className="home-grid">
@@ -99,7 +104,7 @@ export function VaultHome({ userId, entries, health, sharedCount, onOpen, onNew,
       {lately.length ? <ItemStrip title="Opened lately" items={lately} onOpen={onOpen} /> : null}
       {favorites.length ? <ItemStrip title="Favorites" icon={<IconStar size={14} filled />} items={favorites} onOpen={onOpen} /> : null}
 
-      <GettingStarted userId={userId} hasItems={entries.length > 0} onNew={onNew} compact />
+      <GettingStarted userId={userId} hasItems={anyItems} onNew={onNew} compact />
       {onShortcuts ? <p className="home-foot muted small"><button type="button" className="link" onClick={onShortcuts}>Keyboard shortcuts</button> · press <kbd>?</kbd> anywhere in the vault</p> : null}
     </div>
   )
