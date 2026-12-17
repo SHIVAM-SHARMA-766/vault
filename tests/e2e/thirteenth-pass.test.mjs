@@ -79,12 +79,13 @@ test('N5 a setting changed a moment before the vault locks is still saved', asyn
     const page = await s.person()
     await s.register(page, 'dev@example.test')
     await add(page, { name: 'Bank', password: 'Zq8!vN3#pL6@wR1x-long-enough' })
+    // Locked before the save reached the server; it finishes all the same.
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/prefs') && r.request().method() === 'PUT')
     await page.getByRole('button', { name: 'Compact rows' }).click()
     await page.waitForSelector('.rows-compact')
     await page.keyboard.press('l')
     await page.waitForSelector('#unlock-password, input[type="password"]')
-    // Locked before the save reached the server; it finishes all the same.
-    await page.waitForResponse((r) => r.url().endsWith('/api/auth/signout'))
+    assert.ok((await saved).ok())
     await s.unlock(page, 'dev@example.test')
     await page.waitForSelector('.rows-compact')
     assert.deepEqual(s.errors, [])
