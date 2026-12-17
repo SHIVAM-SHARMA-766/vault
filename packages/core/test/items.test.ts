@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 
 import {
   TYPE_SPECS, cardBrand, depthOf, descendants, flattenTree, folderPath, folderTree,
-  formatCardNumber, formatDate, isPast, matches, readField, subtitle, typeSpec, typesByGroup, writeField,
+  fieldsLeftOut, formatCardNumber, formatDate, isPast, keepTypeFields, matches, readField, subtitle, typeSpec, typesByGroup, writeField,
 } from '../src/index.js'
 
 test('every type has a spec, and field keys are unique within it', () => {
@@ -124,4 +124,25 @@ test('dates format by locale and know when they are past', () => {
   assert.equal(isPast('2026-11-07', now), true)
   assert.equal(isPast('2026-11-08', now), false, 'the day itself has not passed')
   assert.equal(isPast('soon', now), false)
+})
+
+test('a type change names what it leaves out, and saves only the new type\'s fields', () => {
+  const login = { name: 'Old forum', type: 'login', username: 'me', password: 'password1', url: 'https://f.example', fields: {}, rotateDays: 90 }
+  const note = { ...login, type: 'note' }
+  assert.deepEqual(fieldsLeftOut(note), ['Username or email', 'Password', 'Website'])
+  const kept = keepTypeFields(note)
+  assert.equal(kept.password, undefined)
+  assert.equal(kept.username, undefined)
+  assert.equal(kept.rotateDays, undefined)
+  assert.equal(kept.name, 'Old forum')
+  // Login to Wi-Fi keeps what both have (the username, as the network name).
+  const wifi = { ...login, type: 'wifi' }
+  assert.equal(keepTypeFields(wifi).username, 'me')
+  assert.ok(!fieldsLeftOut(wifi).includes('Username or email'))
+  // A card's number does not ride along into a note.
+  const card = { name: 'Visa', type: 'card', fields: { number: '4111111111111111', cvv: '123' } }
+  assert.deepEqual(fieldsLeftOut({ ...card, type: 'note' }), ['Card number', 'Security code'])
+  assert.deepEqual(keepTypeFields({ ...card, type: 'note' }).fields, {})
+  // Empty fields are not worth a warning.
+  assert.deepEqual(fieldsLeftOut({ name: 'x', type: 'note', fields: {} }), [])
 })

@@ -728,6 +728,15 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] P4 Beside an empty vault, the home pane and Get started count the whole account: it said
   the vault was empty and offered to add a first item, with Personal full.
 
+**Sixteenth pass** (the item editor)
+
+- [x] Q1 Switching an item to another type names the filled-in fields the new type has none for
+  ("A secure note has no password: it is not saved. Switch back to keep it.") and saves only the
+  new type's fields; a login made into a note kept its password, out of sight, in the sealed copy
+  and in exports.
+- [x] Q2 **Attach a file** is a button; it took the form label's layout and stretched across the
+  form with its icon above the words.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

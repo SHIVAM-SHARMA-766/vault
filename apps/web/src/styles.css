@@ -1063,6 +1063,11 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px; margin: 0 1px; 
 .attachment-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
 .attachment-list li .truncate { flex: 1; min-width: 0; }
 .attach-btn { cursor: pointer; position: relative; }
+/* A file picker is a label dressed as a button; inside a form field it must
+   not take the field label's block layout, size and colour. */
+.field label.btn { display: inline-flex; margin-bottom: 0; font-weight: 550; }
+.field label.btn-sm { font-size: 13px; }
+.field label.btn-secondary { color: var(--text); }
 
 /* Member onboarding (B4) */
 .alert-info { background: var(--accent-soft); color: var(--text); }
