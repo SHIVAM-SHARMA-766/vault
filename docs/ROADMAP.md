@@ -705,6 +705,17 @@ project can do now. One item at a time, each finished in detail before the next.
   the newest copy first, and a lock in between ended the session under it. The lock now
   waits up to five seconds for a save already on its way (not when the page closes).
 
+**Fourteenth pass** (Emergency access, from both sides)
+
+- [x] O1 Your trusted contacts and the people who trust you are two cards; an invitation from
+  someone sat under "Nobody yet." in the card about your own contacts.
+- [x] O2 A vault left to you opens on a page of its own (Settings → Emergency access → Open), with
+  an address that an unlock returns to; it opened at the bottom of the card. Closed again, the
+  address says so.
+- [x] O3 **Approve now** asks first and says what it cannot undo: one click gave a whole vault away.
+- [x] O4 An invitation says what accepting means and how long their wait is; the fingerprint
+  hint names the page it is on.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

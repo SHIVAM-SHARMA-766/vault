@@ -25,7 +25,7 @@ import { SecretKey } from './SecretKey.js'
 import { Activity, Devices } from './Devices.js'
 import { Backups } from './Backups.js'
 import { DeleteAccount } from './DeleteAccount.js'
-import { AddContact, Emergency } from './Emergency.js'
+import { AddContact, Emergency, EmergencyVault } from './Emergency.js'
 import { ShareLinks } from './ShareLinks.js'
 import { AccountPassword } from './AccountPassword.js'
 import { KdfUpgrade } from './KdfUpgrade.js'
@@ -48,11 +48,11 @@ const TABS = [
   { id: 'security', label: 'Security', Icon: IconShield, intro: 'Two-factor sign-in, the devices signed in to your account, and recent activity.' },
   { id: 'preferences', label: 'Preferences', Icon: IconSliders, intro: 'How Vault looks and behaves. Saved encrypted, so they follow you to every device.' },
   { id: 'backups', label: 'Backups', Icon: IconDownload, intro: 'Your own encrypted backups, on your schedule, kept here or in your own storage.' },
-  { id: 'emergency', label: 'Emergency access', Icon: IconUsers, intro: 'People you trust to reach your vault if something happens to you.' },
+  { id: 'emergency', label: 'Emergency access', Icon: IconUsers, intro: 'People you trust to reach your vault if something happens to you, and the vaults others have left to you.' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
-export function Settings({ state, tab: requested, page = null, template = null }: { state: session.Unlocked; tab: string | null; page?: 'new' | null; template?: string | null }) {
+export function Settings({ state, tab: requested, page = null, template = null, vault = null }: { state: session.Unlocked; tab: string | null; page?: 'new' | null; template?: string | null; vault?: string | null }) {
   const [me, setMe] = useState<{ createdAt: string; fingerprint: string | null; twoFactor: TwoFactorStatus; passkeys: UnlockPasskey[]; account: { set: boolean; setAt?: string }; policy: { minPasswordScore: number; requireTwoFactor: boolean }; policyGap: string | null } | null>(null)
   const [meError, setMeError] = useState('')
   const [version, setVersion] = useState(0)
@@ -63,6 +63,8 @@ export function Settings({ state, tab: requested, page = null, template = null }
   const info = TABS.find((t) => t.id === tab)!
   // Adding a trusted contact has a page of its own, under Emergency access.
   const adding = tab === 'emergency' && page === 'new'
+  // And reading a vault someone left you, read only.
+  const reading = tab === 'emergency' && !adding && vault ? vault : null
   // So does making or changing an item template, under Preferences.
   const templatePage = tab === 'preferences' && template ? template : null
   const myTemplates = prefs.usePrefs().templates
@@ -104,6 +106,10 @@ export function Settings({ state, tab: requested, page = null, template = null }
               <button type="button" className="back-link entity-back" onClick={() => go('emergency')}><IconArrowLeft size={16} />{t(info.label)}</button>
               <h1>Add a trusted contact</h1>
               <p className="muted">They need an account on this server. They accept, then you confirm them by fingerprint; until then they can open nothing.</p>
+            </> : reading ? <>
+              <button type="button" className="back-link entity-back" onClick={() => go('emergency')}><IconArrowLeft size={16} />{t(info.label)}</button>
+              <h1>A vault left to you</h1>
+              <p className="muted">Read only: nothing here can be changed. Its owner can see in their account activity that it was opened.</p>
             </> : templatePage ? <>
               <button type="button" className="back-link entity-back" onClick={() => go('preferences')}><IconArrowLeft size={16} />{t(info.label)}</button>
               <h1>{templateTitle(templatePage, myTemplates)}</h1>
@@ -152,6 +158,7 @@ export function Settings({ state, tab: requested, page = null, template = null }
           {tab === 'preferences' ? (templatePage ? <TemplatePage key={templatePage} state={state} id={templatePage} /> : <Preferences state={state} />) : null}
           {tab === 'backups' ? <Backups /> : null}
           {tab === 'emergency' ? (adding ? <AddContact state={state} onClose={() => go('emergency')} />
+            : reading ? <EmergencyVault key={reading} state={state} id={reading} />
             : <Emergency state={state} onAdd={() => navigate(href({ name: 'settings', tab: 'emergency', page: 'new' }))} />) : null}
         </main>
       </div>
