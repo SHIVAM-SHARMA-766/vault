@@ -755,6 +755,14 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] S3 Choosing a recovery code says that each works once and what to use instead. A wrong code is
   called a wrong code; the extension said the email or password was wrong.
 
+**Nineteenth pass** (the browser extension: inside pages)
+
+- [x] T1 Saving or updating a login from a page says whether it worked. A save that failed closed the
+  box as if it had worked, and the password was lost; it now says why and can be tried again.
+- [x] T2 Only signing in offers to save a password. "Show password" and other buttons in the form
+  counted too, so half a password could be offered.
+- [x] T3 A login chosen from the menu in a field that cannot be filled says why.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its
