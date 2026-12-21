@@ -770,6 +770,15 @@ project can do now. One item at a time, each finished in detail before the next.
   opening, showing and copying a shared item is reported as in the web app.
 - [x] U2 The popup says that a copied password stays on the clipboard.
 
+**Twenty-first pass** (the browser extension: passkeys)
+
+- [x] V1 A passkey that could not be saved or used says why, and can be tried again. The card closed
+  first, so nothing was said.
+- [x] V2 With Vault locked, the site's request waits and goes on once it is unlocked. Opening Vault
+  cancelled it, and the person had to start again at the site.
+- [x] V3 A page that asks twice gets an answer to both; the first request was left hanging.
+- [x] V4 An item's page in the popup lists its passkeys.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

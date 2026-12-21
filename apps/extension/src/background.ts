@@ -573,6 +573,7 @@ async function detail(id: string): Promise<ItemDetail> {
   void report(item, 'view')
   return {
     id, name: item.name, type: spec.label, fields, attachments: item.attachments?.length ?? 0,
+    passkeys: (item.passkeys ?? []).map((p) => ({ user: p.userDisplayName || p.userName, site: p.rpId })),
     ...(item.notes ? { notes: item.notes } : {}),
     ...(item.shared ? { where: item.shared.where, sensitive: item.shared.sensitive } : {}),
   }
@@ -807,9 +808,20 @@ async function passkeyBegin(req: { kind?: unknown; options?: unknown }, tab: chr
   return { fallback: true }
 }
 
-/** The person chose. The request must be this tab's, on the same origin, and
- *  recent; it is used once. */
+/** The person chose. A request Vault could not carry out (offline, or the
+ *  server refused) is put back, so it can be tried again. */
 async function passkeyFinish(req: { requestId?: unknown; credentialId?: unknown }, tab: chrome.tabs.Tab): Promise<unknown> {
+  const before = typeof req.requestId === 'string' ? (await passkeyRequests())[req.requestId] : undefined
+  try { return await passkeyAnswer(req, tab) } catch (err) {
+    if (err instanceof Locked) return fail('NotAllowedError', 'Vault is locked.')
+    if (before) await setPasskeyRequests({ ...(await passkeyRequests()), [req.requestId as string]: before })
+    return { failed: err instanceof Error ? err.message : 'Something went wrong. Try again.' }
+  }
+}
+
+/** The request must be this tab's, on the same origin, and recent; it is
+ *  answered once. */
+async function passkeyAnswer(req: { requestId?: unknown; credentialId?: unknown }, tab: chrome.tabs.Tab): Promise<unknown> {
   const reqs = await passkeyRequests()
   const p = typeof req.requestId === 'string' ? reqs[req.requestId] : undefined
   if (p) { delete reqs[req.requestId as string]; await setPasskeyRequests(reqs) }

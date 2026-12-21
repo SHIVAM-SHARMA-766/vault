@@ -322,9 +322,10 @@ function Detail({ id, onBack, onLocked, onFill, fillError }: { id: string; onBac
           <p className="muted small">{item.type}{item.where ? <> · <span className="where">{item.where}</span></> : null}</p>
           {item.sensitive ? <p className="muted small">Sensitive: the organization&apos;s admins are told when it is opened, shown or copied.</p> : null}
           {item.fields.map((f) => <FieldLine key={f.ref} id={id} field={f} onCopy={() => void copy(f)} onError={failed} />)}
+          {item.passkeys.length ? <div className="field"><span className="field-label">{item.passkeys.length === 1 ? 'Passkey' : 'Passkeys'}</span>{item.passkeys.map((p, i) => <div key={i}>{p.user ? `${p.user} · ` : ''}{p.site}</div>)}</div> : null}
           {item.notes ? <div className="field"><span className="field-label">Notes</span><pre>{item.notes}</pre></div> : null}
           {item.attachments ? <p className="muted small">{item.attachments === 1 ? 'One attached file' : `${item.attachments} attached files`}, in Vault itself.</p> : null}
-          {!item.fields.length && !item.notes && !item.attachments ? <p className="muted small">Nothing is filled in.</p> : null}
+          {!item.fields.length && !item.passkeys.length && !item.notes && !item.attachments ? <p className="muted small">Nothing is filled in.</p> : null}
         </article>
       ) : error ? null : <p className="muted pad">Opening…</p>}
     </div>
