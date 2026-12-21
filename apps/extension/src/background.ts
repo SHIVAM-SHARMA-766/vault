@@ -602,7 +602,9 @@ async function setInline(on: boolean): Promise<{ ok: true } | { ok: false; error
  *  often asks for its offer before that finishes; it waits for it. */
 const submitting = new Map<number, Promise<unknown>>()
 
-interface Pending { kind: 'save' | 'update'; key?: string; name?: string; url: string; host: string; username: string; password: string; at: number }
+interface Pending { kind: 'save' | 'update'; key?: string; name?: string; url: string; host: string; username: string; password: string; at: number
+  /** The new login's id, chosen once: a save tried again writes the same item, not a second one. */
+  id: string }
 const OFFER_MS = 3 * 60_000
 
 async function pendingFor(tabId: number): Promise<Pending | null> {
@@ -630,7 +632,7 @@ async function offerFor(url: string, username: string, password: string): Promis
   if (candidates.some((e) => e.password === password)) return null
   const mine = candidates.find((e) => !e.shared)
   if (candidates.length && !mine) return null
-  const base = { url, host: hostLabel(url), username: username || mine?.username || '', password, at: Date.now() }
+  const base = { url, host: hostLabel(url), username: username || mine?.username || '', password, at: Date.now(), id: crypto.randomUUID() }
   return mine ? { ...base, kind: 'update', key: mine.key, name: mine.name } : { ...base, kind: 'save' }
 }
 
@@ -648,18 +650,18 @@ async function answer(p: Pending): Promise<void> {
       // Read again first: the copy here may be older than a change made elsewhere.
       cache = null
       const prev = (await items()).find((e) => e.key === p.key && !e.shared)
-      if (!prev) return
+      if (!prev) throw new Error('That login is no longer in your vault, so it was not updated.')
       const id = prev.id
       const before = contentOf(prev)
       const after: EntryContent = { ...before, password: p.password, passwordChangedAt: now }
       // Sealed for the vault it is in, and saved there.
       const itemKey = (await keyring(key)).keyFor(prev.vaultId)
-      if (!itemKey) return
+      if (!itemKey) throw new Error('That login\'s vault could not be opened, so it was not updated.')
       const t = await token()
       await a.addHistory(t, id, await sealHistory(id, before, itemKey))
       await a.putEntry(t, id, await sealEntry(id, after, itemKey), prev.vaultId)
     } else {
-      const id = crypto.randomUUID()
+      const id = p.id
       let origin = p.url
       try { origin = new URL(p.url).origin } catch { /* as given */ }
       const entry: EntryContent = { name: p.host, type: 'login', username: p.username, password: p.password, url: origin, tags: [], customFields: [], favorite: false, passwordChangedAt: now }
@@ -869,8 +871,13 @@ async function handleContent(req: ContentRequest, tab: chrome.tabs.Tab): Promise
     }
     case 'inline:answer': {
       const p = await pendingFor(tabId)
+      if (!req.save) { await setPending(tabId, null); return { ok: true } }
+      // Kept until it is saved, so a save that fails can be tried again.
+      if (!unlocked) return { error: 'Vault is locked, so this was not saved. Unlock it, then sign in here again.' }
+      if (!p || !matchSite(p.url, url)) return { error: 'Too much time passed, so this was not saved. Sign in here again to be asked again.' }
+      await touch()
+      try { await answer(p) } catch (err) { return { error: err instanceof Error ? err.message : 'It was not saved. Try again.', again: !(err instanceof Locked) } }
       await setPending(tabId, null)
-      if (req.save && p && matchSite(p.url, url)) { await touch(); await answer(p) }
       return { ok: true }
     }
     case 'inline:unlock': await chrome.action.openPopup().catch(() => {}); return { ok: true }

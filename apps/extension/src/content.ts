@@ -77,6 +77,9 @@ style.textContent = `
 .menu span, .bar span, .muted { color: #4a5263; font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .muted { padding: 7px 9px; white-space: normal; }
 .bar { top: 16px; right: 16px; padding: 12px; }
+.said { margin: 8px 0 0; }
+.said:empty { display: none; }
+.bad { color: #c0262d; }
 .bar .row { display: flex; gap: 6px; margin-top: 10px; }
 .bar .row button { width: auto; text-align: center; border: 1px solid #dfe3ea; padding: 6px 12px; }
 .bar .row .primary { background: #4f46e5; border-color: #4f46e5; color: #fff; font-weight: 600; }
@@ -85,6 +88,7 @@ style.textContent = `
   .menu button:hover, .menu button:focus-visible { background: #1d1b3a; }
   .menu span, .bar span, .muted { color: #b4bac7; }
   .bar .row button { border-color: #262b36; }
+  .bad { color: #ff7b7b; }
 }`
 shadow.append(style)
 
@@ -162,7 +166,15 @@ async function openMenu() {
   for (const m of res.matches) {
     const item = el('button', { type: 'button' }, el('strong', {}, m.name), el('span', {}, m.username || '—'))
     item.setAttribute('role', 'menuitem')
-    item.addEventListener('click', () => { void send({ type: 'inline:fill', id: m.id }); closeMenu() })
+    item.addEventListener('click', async () => {
+      closeMenu()
+      const r = await send<{ filled: number; error?: string; locked?: boolean }>({ type: 'inline:fill', id: m.id })
+      if (r?.filled || field !== target) return
+      menu = el('div', { className: 'menu' }, el('p', { className: 'muted' }, r?.locked ? 'Vault has locked. Unlock it from the toolbar button.' : r?.error ?? 'It could not be filled. Try again.'))
+      menu.setAttribute('role', 'alert')
+      shadow.append(menu)
+      place()
+    })
     menu.append(item)
   }
 }
@@ -203,11 +215,22 @@ function capture(form: ParentNode) {
   })
 }
 
+/** Whether a button may send the form. "Show password" and its like sit in the
+ *  same form and send nothing; what is typed by then may be half a password. */
+function submits(b: Element): boolean {
+  if (b.hasAttribute('aria-pressed') || b.getAttribute('role') === 'switch' || b.hasAttribute('aria-haspopup')) return false
+  const label = `${b.getAttribute('aria-label') ?? ''} ${b.getAttribute('title') ?? ''} ${b.textContent ?? ''}`.trim()
+  // An icon with no name, not a submit button, beside a password field.
+  if (!label && (b as HTMLButtonElement).type !== 'submit') return false
+  if (/\b(sign|log|continue|next|submit|save|change|update|create|register|join)\b/i.test(label)) return true
+  return !/\b(show|hide|reveal|view|toggle|generate|copy|clear|cancel|close|back)\b/i.test(label)
+}
+
 document.addEventListener('submit', (e) => { if (active && e.target instanceof HTMLFormElement) capture(e.target) }, true)
 document.addEventListener('click', (e) => {
   if (!active) return
   const b = (e.composedPath()[0] as Element | undefined)?.closest?.('button, input[type=submit]')
-  if (!b) return
+  if (!b || !submits(b)) return
   const form = (b as HTMLButtonElement).form ?? b.closest('form') ?? document
   if (inputs(form).some((i) => i.type === 'password' && i.value)) capture(form)
 }, true)
@@ -218,15 +241,36 @@ document.addEventListener('keydown', (e) => {
 async function showOffer() {
   const offer = (await send<{ offer?: Offer }>({ type: 'inline:offer' }))?.offer
   if (!offer || bar) return
-  const answer = async (save: boolean) => { bar?.remove(); bar = null; await send({ type: 'inline:answer', save }) }
   const yes = el('button', { type: 'button', className: 'primary' }, offer.kind === 'save' ? 'Save' : 'Update')
   const no = el('button', { type: 'button' }, 'Not now')
-  yes.addEventListener('click', () => void answer(true))
-  no.addEventListener('click', () => void answer(false))
-  bar = el('div', { className: 'bar' },
+  const said = el('p', { className: 'said' })
+  said.setAttribute('role', 'status')
+  const box = el('div', { className: 'bar' },
     el('strong', {}, offer.kind === 'save' ? `Save this login to Vault?` : `Update the password for ${offer.name ?? offer.host}?`),
     el('span', {}, `${offer.username || 'No username'} · ${offer.host}`),
-    el('div', { className: 'row' }, yes, no))
+    said, el('div', { className: 'row' }, yes, no))
+  const close = () => { box.remove(); if (bar === box) bar = null }
+  no.addEventListener('click', () => { close(); void send({ type: 'inline:answer', save: false }) })
+  yes.addEventListener('click', async () => {
+    yes.disabled = no.disabled = true
+    said.textContent = 'Saving…'
+    const r = await send<{ ok?: true; error?: string; again?: boolean }>({ type: 'inline:answer', save: true })
+    if (r?.ok) {
+      said.textContent = offer.kind === 'save' ? 'Saved to Vault.' : 'Updated in Vault.'
+      yes.remove(); no.remove()
+      setTimeout(close, 1500)
+      return
+    }
+    // Not saved: say so, and keep the password until it is or the person gives up.
+    lastSent = ''
+    said.textContent = r?.error ?? 'It was not saved. Try again.'
+    said.className = 'said bad'
+    no.disabled = false
+    no.textContent = 'Close'
+    if (r && !r.again) yes.remove()
+    else { yes.disabled = false; yes.textContent = 'Try again' }
+  })
+  bar = box
   bar.setAttribute('role', 'dialog')
   bar.setAttribute('aria-label', 'Vault')
   shadow.append(bar)
