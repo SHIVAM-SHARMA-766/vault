@@ -763,6 +763,13 @@ project can do now. One item at a time, each finished in detail before the next.
   counted too, so half a password could be offered.
 - [x] T3 A login chosen from the menu in a field that cannot be filled says why.
 
+**Twentieth pass** (the browser extension: the popup)
+
+- [x] U1 Every item opens on a page of its own in the popup, with its fields and notes. Cards, notes
+  and other items were listed as "—" with nothing to press. Hidden passwords stay hidden there, and
+  opening, showing and copying a shared item is reported as in the web app.
+- [x] U2 The popup says that a copied password stays on the clipboard.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

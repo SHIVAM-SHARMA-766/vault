@@ -16,11 +16,25 @@ export interface ItemSummary {
   hasPassword: boolean
   hasTotp: boolean
   favorite: boolean
+  /** The line under its name, as in the web app; never a secret. */
+  subtitle: string
   /** Where a shared item lives ("Acme / Finance"); absent for your own. */
   where?: string
   /** The collection hides passwords: it can be filled, not copied (0015). */
   passwordHidden?: boolean
 }
+
+/** One line of an item's own page. A secret comes without its value, which is
+ *  asked for when the person shows or copies it. */
+export interface DetailField {
+  ref: string
+  label: string
+  kind: 'text' | 'block' | 'url' | 'secret' | 'secretBlock' | 'code'
+  value?: string
+  /** The organization hides it: there is nothing to ask for. */
+  withheld?: true
+}
+export interface ItemDetail { id: string; name: string; type: string; where?: string; sensitive?: boolean; fields: DetailField[]; notes?: string; attachments: number }
 
 export type SecondFactorInput = { totpCode: string } | { recoveryCode: string }
 
@@ -41,6 +55,8 @@ export type Request =
   | { type: 'forgetSecretKey'; email: string }
   | { type: 'items'; pageUrl?: string }
   | { type: 'reveal'; id: string; field: 'username' | 'password' | 'totp' }
+  | { type: 'item'; id: string }
+  | { type: 'field'; id: string; ref: string; to: 'reveal' | 'copy' }
   | { type: 'fill'; id: string; tabId: number }
   | { type: 'sync' }
   | { type: 'lock' }
@@ -67,6 +83,8 @@ export type Reply<R extends Request> =
   : R extends { type: 'setPasskeys' } ? { ok: true } | { ok: false; error: string }
   : R extends { type: 'unlock' | 'unlockWithKey' } ? UnlockReply | { ok: true; waiting: true }
   : R extends { type: 'items' } ? ItemsReply
+  : R extends { type: 'item' } ? ItemDetail
+  : R extends { type: 'field' } ? { value: string }
   : R extends { type: 'reveal' } ? { value: string | null; expiresIn?: number }
   : R extends { type: 'fill' } ? { filled: number; error?: string }
   : { ok: true }

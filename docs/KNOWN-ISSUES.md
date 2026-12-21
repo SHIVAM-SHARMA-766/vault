@@ -100,7 +100,9 @@ criterion asks for real files from three managers.
 - With the vault locked, a password you submit on a site is not offered for saving; unlock
   first.
 - It fills the top frame only, so a login form inside a same-site frame is not filled yet.
-- A copied password is not cleared from the clipboard later, as the web app does.
+- A copied password is not cleared from the clipboard later, as the web app does; the popup says
+  so. Clearing it after the popup closes needs new browser permissions, one of them to read the
+  clipboard.
 - Unlocking with a security key opens a Vault tab each time, and has been tested in Chromium only,
   not yet in Firefox.
 </details>

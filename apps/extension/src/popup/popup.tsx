@@ -5,7 +5,7 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { INLINE_ORIGINS, type ItemSummary, type KeyOffer, type SecondFactorInput, type StateReply, ask } from '../messages.js'
+import { INLINE_ORIGINS, type DetailField, type ItemDetail, type ItemSummary, type KeyOffer, type SecondFactorInput, type StateReply, ask } from '../messages.js'
 
 type Tab = { id: number; url: string } | null
 
@@ -196,12 +196,13 @@ function Vault({ state, onLock }: { state: StateReply; onLock: () => void }) {
   const [matches, setMatches] = useState<string[]>([])
   const [tab, setTab] = useState<Tab>(null)
   const [query, setQuery] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const timer = useRef<number | undefined>(undefined)
 
-  const flash = (text: string) => { setNote(text); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setNote(''), 2500) }
+  const flash = (text: string) => { setNote(text); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setNote(''), 5000) }
   const failed = (err: unknown) => {
     if ((err as { locked?: boolean }).locked) { onLock(); return }
     setError(err instanceof Error ? err.message : 'Something went wrong.')
@@ -223,7 +224,7 @@ function Vault({ state, onLock }: { state: StateReply; onLock: () => void }) {
       const { value } = await ask({ type: 'reveal', id: item.id, field })
       if (!value) return
       await navigator.clipboard.writeText(value)
-      flash(field === 'totp' ? 'Code copied' : field === 'password' ? 'Password copied' : 'Username copied')
+      flash(field === 'totp' ? 'Code copied' : field === 'password' ? `Password copied. ${STAYS}` : 'Username copied')
     } catch (err) { failed(err) }
   }
 
@@ -239,9 +240,14 @@ function Vault({ state, onLock }: { state: StateReply; onLock: () => void }) {
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items])
   const suggested = matches.map((id) => byId.get(id)).filter((i): i is ItemSummary => !!i)
   const q = query.trim().toLowerCase()
-  const shown = (items ?? []).filter((i) => !q || [i.name, i.username, i.host, i.where ?? ''].some((t) => t.toLowerCase().includes(q)))
+  const shown = (items ?? []).filter((i) => !q || [i.name, i.username, i.host, i.subtitle, i.where ?? ''].some((t) => t.toLowerCase().includes(q)))
   let pageHost = ''
   try { pageHost = tab ? new URL(tab.url).hostname : '' } catch { /* not a web page */ }
+
+  if (open) {
+    const item = byId.get(open)
+    return <Detail id={open} onBack={() => setOpen(null)} onLocked={onLock} {...(item && matches.includes(open) ? { onFill: () => fill(item) } : {})} fillError={error} />
+  }
 
   return (
     <div className="vault">
@@ -260,19 +266,92 @@ function Vault({ state, onLock }: { state: StateReply; onLock: () => void }) {
         {!q && pageHost ? (
           <section aria-label={`For ${pageHost}`}>
             <h2>For {pageHost}</h2>
-            {suggested.length ? <ul>{suggested.map((i) => <Row key={i.id} item={i} onFill={() => void fill(i)} onCopy={(f) => void copy(i, f)} />)}</ul>
+            {suggested.length ? <ul>{suggested.map((i) => <Row key={i.id} item={i} onOpen={() => { setError(''); setOpen(i.id) }} onFill={() => void fill(i)} onCopy={(f) => void copy(i, f)} />)}</ul>
               : <p className="muted small pad-x">No saved login matches this site.</p>}
           </section>
         ) : null}
         <section aria-label="All items">
           <h2>{q ? `${shown.length} found` : 'All items'}</h2>
-          {shown.length ? <ul>{shown.map((i) => <Row key={i.id} item={i} onCopy={(f) => void copy(i, f)} {...(matches.includes(i.id) ? { onFill: () => void fill(i) } : {})} />)}</ul>
+          {shown.length ? <ul>{shown.map((i) => <Row key={i.id} item={i} onOpen={() => { setError(''); setOpen(i.id) }} onCopy={(f) => void copy(i, f)} {...(matches.includes(i.id) ? { onFill: () => void fill(i) } : {})} />)}</ul>
             : <p className="muted small pad-x">{q ? 'Nothing matches.' : 'Your vault is empty.'}</p>}
         </section>
       </>}
       <InlineSetting on={state.inline} />
       <PasskeySetting on={state.passkeys} />
       <p className="foot muted small">Signed in as {state.email} · <a href={`${state.server}/app/`} target="_blank" rel="noreferrer">Open Vault</a></p>
+    </div>
+  )
+}
+
+/** A browser clears nothing for an extension whose popup has closed, so the
+ *  person is told instead. */
+const STAYS = 'It stays on the clipboard until you copy something else.'
+
+/** One item, on a page of its own: every field of its type, so a card, a note
+ *  or a Wi-Fi password can be read and copied here too. */
+function Detail({ id, onBack, onLocked, onFill, fillError }: { id: string; onBack: () => void; onLocked: () => void; onFill?: () => Promise<void>; fillError: string }) {
+  const [item, setItem] = useState<ItemDetail | null>(null)
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const failed = (err: unknown) => {
+    if ((err as { locked?: boolean }).locked) { onLocked(); return }
+    setError(err instanceof Error ? err.message : 'Something went wrong.')
+  }
+  useEffect(() => { void ask({ type: 'item', id }).then(setItem).catch(failed) }, [id])
+
+  async function copy(f: DetailField) {
+    setError('')
+    try {
+      const { value } = await ask({ type: 'field', id, ref: f.ref, to: 'copy' })
+      await navigator.clipboard.writeText(value)
+      setNote(`${f.label} copied.${f.kind === 'secret' || f.kind === 'secretBlock' ? ` ${STAYS}` : ''}`)
+    } catch (err) { failed(err) }
+  }
+
+  return (
+    <div className="vault">
+      <header>
+        <button type="button" className="ghost sm" autoFocus onClick={onBack}>← Back</button>
+        {onFill ? <button type="button" className="primary sm" onClick={() => void onFill()}>Fill</button> : null}
+      </header>
+      {error || fillError ? <p className="alert" role="alert">{error || fillError}</p> : null}
+      {note ? <p className="note" role="status">{note}</p> : null}
+      {item ? (
+        <article className="item" aria-label={item.name}>
+          <h1>{item.name || 'Untitled'}</h1>
+          <p className="muted small">{item.type}{item.where ? <> · <span className="where">{item.where}</span></> : null}</p>
+          {item.sensitive ? <p className="muted small">Sensitive: the organization&apos;s admins are told when it is opened, shown or copied.</p> : null}
+          {item.fields.map((f) => <FieldLine key={f.ref} id={id} field={f} onCopy={() => void copy(f)} onError={failed} />)}
+          {item.notes ? <div className="field"><span className="field-label">Notes</span><pre>{item.notes}</pre></div> : null}
+          {item.attachments ? <p className="muted small">{item.attachments === 1 ? 'One attached file' : `${item.attachments} attached files`}, in Vault itself.</p> : null}
+          {!item.fields.length && !item.notes && !item.attachments ? <p className="muted small">Nothing is filled in.</p> : null}
+        </article>
+      ) : error ? null : <p className="muted pad">Opening…</p>}
+    </div>
+  )
+}
+
+function FieldLine({ id, field: f, onCopy, onError }: { id: string; field: DetailField; onCopy: () => void; onError: (err: unknown) => void }) {
+  const [shown, setShown] = useState<string | null>(null)
+  const masked = f.kind === 'secret' || f.kind === 'secretBlock'
+  const value = masked ? shown : f.value ?? ''
+  const link = f.kind === 'url' ? (/^[a-z]+:/i.test(value ?? '') ? value! : `https://${value}`) : ''
+  return (
+    <div className="field">
+      <span className="field-label">{f.label}</span>
+      {f.withheld ? <span className="muted small">Hidden by your organization&apos;s policy</span> : (
+        <div className="field-line">
+          {f.kind === 'block' || (f.kind === 'secretBlock' && shown !== null) ? <pre>{value}</pre>
+            : f.kind === 'code' ? <span className="muted">Copy the current code</span>
+            : <span className={masked ? 'mono' : ''}>{masked && shown === null ? '••••••••••••' : value}</span>}
+          <span className="row-actions">
+            {masked ? <button type="button" className="ghost sm" aria-label={`${shown === null ? 'Show' : 'Hide'} ${f.label}`}
+              onClick={() => { if (shown !== null) setShown(null); else void ask({ type: 'field', id, ref: f.ref, to: 'reveal' }).then((r) => setShown(r.value)).catch(onError) }}>{shown === null ? 'Show' : 'Hide'}</button> : null}
+            {/^https?:\/\//i.test(link) ? <a className="open" href={link} target="_blank" rel="noopener noreferrer">Open</a> : null}
+            <button type="button" className="ghost sm" aria-label={`Copy ${f.label}`} onClick={onCopy}>Copy</button>
+          </span>
+        </div>
+      )}
     </div>
   )
 }
@@ -330,14 +409,14 @@ function PasskeySetting({ on: initial }: { on: boolean }) {
   )
 }
 
-function Row({ item, onFill, onCopy }: { item: ItemSummary; onFill?: () => void; onCopy: (field: 'username' | 'password' | 'totp') => void }) {
+function Row({ item, onOpen, onFill, onCopy }: { item: ItemSummary; onOpen: () => void; onFill?: () => void; onCopy: (field: 'username' | 'password' | 'totp') => void }) {
   return (
     <li className="row" aria-label={item.name}>
-      <div className="row-main">
-        <strong>{item.name}</strong>
-        <span className="muted small">{item.username || item.host || '—'}</span>
+      <button type="button" className="row-main" onClick={onOpen} aria-label={`Open ${item.name || 'Untitled'}`}>
+        <strong>{item.name || 'Untitled'}</strong>
+        <span className="muted small">{item.subtitle}</span>
         {item.where ? <span className="where" title="Shared collection">{item.where}</span> : null}
-      </div>
+      </button>
       <div className="row-actions">
         {onFill ? <button type="button" className="primary sm" onClick={onFill}>Fill</button> : null}
         {item.username ? <button type="button" className="ghost sm" onClick={() => onCopy('username')} aria-label={`Copy username for ${item.name}`}>User</button> : null}

@@ -248,6 +248,13 @@ test('shared collections: signed keys only, filled not copied when passwords are
     const itemKey = await popup.evaluate(async () => (await chrome.runtime.sendMessage({ type: 'items' })).result.items.find((i) => i.name === 'Payroll').id)
     const reveal = await popup.evaluate(async (k) => chrome.runtime.sendMessage({ type: 'reveal', id: k, field: 'password' }), itemKey)
     assert.match(reveal.error, /hides this password/, 'and the background refuses when asked directly')
+    // The item's own page keeps to the same rule.
+    await row.getByRole('button', { name: 'Open Payroll' }).click()
+    await popup.getByText('Hidden by your organization’s policy').or(popup.getByText("Hidden by your organization's policy")).waitFor()
+    assert.equal(await popup.getByRole('button', { name: 'Show Password' }).count(), 0)
+    const field = await popup.evaluate(async (k) => chrome.runtime.sendMessage({ type: 'field', id: k, ref: 'f:password', to: 'reveal' }), itemKey)
+    assert.match(field.error, /hides this/)
+    await popup.getByRole('button', { name: '← Back' }).click()
 
     // It fills, and the organization is told.
     await Promise.all([popup.waitForEvent('close'), row.getByRole('button', { name: 'Fill' }).click()])
