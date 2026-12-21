@@ -692,8 +692,10 @@ Fill passwords without opening Vault: the extension for Chrome and Firefox
 2. **Connect.** Click the Vault button in the toolbar and enter your server's address, the one
    you open Vault at. The extension asks to reach that address, and no other.
 3. **Unlock** with your email and master password, plus your secret key the first time if you
-   have one. A second factor works with an authenticator app or a recovery code. A security
-   key cannot be used from an extension.
+   have one. If you have two-factor sign-in, enter the code from your authenticator app, or
+   choose **Use my key**: a Vault tab opens, you touch your security key or confirm with your
+   passkey there, and the tab closes once the extension is unlocked. A recovery code works
+   too, but each one works only once.
 
 On a login page, open the extension: logins saved for that site are listed first. Click **Fill**,
 or press **Ctrl+Shift+L** (⌘⇧L on a Mac) to fill the best match without opening it. **User**,

@@ -42,7 +42,8 @@ import { checkGrant, openTrust, sealTrust, trustedSigners } from '../../web/src/
 import { forgetSecretKey, loadSecretKey, storeSecretKey } from '../../web/src/lib/secretkey.js'
 import { ApiError, type Session, api } from './api.js'
 import { fillLogin } from './fill.js'
-import { INLINE_ORIGINS, type ItemSummary, type ItemsReply, type Request, type StateReply, type UnlockReply, type Wire } from './messages.js'
+import { askPage, tellPage } from './keytab.js'
+import { INLINE_ORIGINS, type KeyOffer, type ItemSummary, type ItemsReply, type Request, type StateReply, type UnlockReply, type Wire } from './messages.js'
 
 interface Server { url: string; name: string }
 interface Unlocked {
@@ -288,7 +289,9 @@ async function setServer(input: string): Promise<{ ok: true; name: string } | { 
   }
 }
 
-async function unlock(req: Extract<Request, { type: 'unlock' }>): Promise<UnlockReply> {
+type UnlockInput = Omit<Extract<Request, { type: 'unlock' }>, 'type' | 'second'> & { second?: Record<string, unknown> }
+
+async function unlock(req: UnlockInput): Promise<UnlockReply> {
   const server = await getServer()
   if (!server) return { ok: false, error: 'Choose your Vault server first.' }
   const a = api(server.url)
@@ -299,11 +302,22 @@ async function unlock(req: Extract<Request, { type: 'unlock' }>): Promise<Unlock
   catch (err) { return { ok: false, needSecretKey: true, error: err instanceof SecretKeyFormatError ? err.message : 'That is not a valid secret key.' } }
 
   // The second factor, asked for by whichever step checks it.
-  const secondOrError = (err: unknown, wrong: string): UnlockReply => {
+  const secondOrError = async (err: unknown, wrong: string): Promise<UnlockReply> => {
     if (err instanceof ApiError && err.code === 'two_factor_required') {
-      const methods = ((err.details as { methods?: string[] } | undefined)?.methods ?? ['totp', 'recovery']).filter((m) => m !== 'webauthn')
-      return { ok: false, needSecond: methods, error: methods.includes('totp') ? 'Enter the code from your authenticator app.' : 'A security key cannot be used from the extension. Enter one of your recovery codes.' }
+      const details = (err.details ?? {}) as { methods?: string[]; webauthn?: Record<string, unknown> | null }
+      const methods = details.methods ?? ['totp', 'recovery']
+      const kept = await loadSecretKey(email)
+      kept?.fill(0)
+      return {
+        ok: false, needSecond: methods, error: 'This account has two-factor sign-in.',
+        ...(details.webauthn ? { key: { options: details.webauthn, at: Date.now() } } : {}),
+        // Asked for along with the key: whether the account has one is known
+        // only after the second factor, and a key's answer works once.
+        ...(kept || typed ? {} : { secretKeyMissing: true }),
+      }
     }
+    // The passwords were right; the code or key was not.
+    if (err instanceof ApiError && err.code === 'invalid_two_factor') return { ok: false, needSecond: [], error: err.message }
     if (err instanceof ApiError && err.status === 401) return { ok: false, error: wrong, ...(req.second ? { needSecond: [] } : {}) }
     return { ok: false, error: err instanceof Error ? err.message : 'Could not sign in.' }
   }
@@ -319,7 +333,7 @@ async function unlock(req: Extract<Request, { type: 'unlock' }>): Promise<Unlock
       const r = await a.accountLogin(email, await deriveAccountProof(req.accountPassword, account), req.second)
       kdf = r.kdf
       accountToken = r.accountToken
-    } catch (err) { return secondOrError(err, 'Wrong email or account password.') }
+    } catch (err) { return await secondOrError(err, 'Wrong email or account password.') }
   } else {
     try { ({ kdf } = await a.prelogin(email)) } catch (err) { return { ok: false, error: err instanceof Error ? err.message : 'Could not reach the server.' } }
   }
@@ -353,11 +367,11 @@ async function unlock(req: Extract<Request, { type: 'unlock' }>): Promise<Unlock
     } else {
       try { res = await a.login(email, keys.authKey, req.second) } catch (err) {
         if (err instanceof ApiError && err.code === 'account_password_required') return { ok: false, needAccountPassword: true, error: 'This account signs in with its account password first. Enter it above.' }
-        return secondOrError(err, kdf.version === 2 ? 'Wrong email, master password or secret key.' : 'Wrong email or master password.')
+        return await secondOrError(err, kdf.version === 2 ? 'Wrong email, master password or secret key.' : 'Wrong email or master password.')
       }
     }
     const vaultKey = await unwrapVaultKey(res.wrappedVaultKey, keys.kek, 'master')
-    if (typed && !held) await storeSecretKey(email, typed).catch(() => {})
+    if (typed && !held && kdf.version === 2) await storeSecretKey(email, typed).catch(() => {})
     // The person's own auto-lock and generator choices (sealed preferences),
     // shortened by the server's policy, as in the web app.
     let idleMinutes = DEFAULT_IDLE_MINUTES
@@ -379,6 +393,102 @@ async function unlock(req: Extract<Request, { type: 'unlock' }>): Promise<Unlock
   } finally {
     wipe(keys.kek)
     typed?.fill(0)
+  }
+}
+
+// ── Unlocking with a security key or passkey ─────────────────────────────────
+//
+// A key answers only to the server's own origin, so it cannot be asked from
+// here. The server's page in a tab asks it, and hands back the signed answer;
+// the sign-in itself stays here. What was typed waits in this worker's memory,
+// never in storage, for three minutes at most.
+
+const KEY_WAIT_MS = 3 * 60_000
+/** A challenge older than this is asked for again: the server keeps it for five minutes. */
+const OFFER_FRESH_MS = 60_000
+const KEY_PAGE = '/app/extension-key'
+const TAB_CLOSED = 'The Vault tab was closed before the key answered. Try again.'
+
+let keyWait: { tabId: number; stop: (why: string) => void } | null = null
+let keyError = ''
+
+function cancelKey(why = ''): void {
+  keyWait?.stop(why)
+  keyWait = null
+  keyError = why
+}
+
+async function unlockWithKey(req: Extract<Request, { type: 'unlockWithKey' }>): Promise<UnlockReply | { ok: true; waiting: true }> {
+  cancelKey()
+  const server = await getServer()
+  if (!server) return { ok: false, error: 'Choose your Vault server first.' }
+  let offer: KeyOffer | undefined = req.offer
+  if (!offer || Date.now() - offer.at > OFFER_FRESH_MS) {
+    const first = await unlock(req)
+    if (first.ok || !first.key) return first
+    offer = first.key
+  }
+  const [opener] = await chrome.tabs.query({ active: true, lastFocusedWindow: true })
+  const tab = await chrome.tabs.create({ url: `${server.url}${KEY_PAGE}`, ...(opener?.id !== undefined ? { openerTabId: opener.id } : {}) })
+  const tabId = tab.id!
+  void finishWithKey(req, server.url, tabId, offer.options)
+  return { ok: true, waiting: true }
+}
+
+async function finishWithKey(req: UnlockInput, server: string, tabId: number, options: Record<string, unknown>): Promise<void> {
+  let stop!: (why: string) => void
+  const stopped = new Promise<{ stopped: string }>((resolve) => { stop = (why) => resolve({ stopped: why }) })
+  const wait = { tabId, stop }
+  keyWait = wait
+  const closed = (id: number) => { if (id === tabId) stop(TAB_CLOSED) }
+  chrome.tabs.onRemoved.addListener(closed)
+  // An idle worker is stopped after 30 seconds, which would drop what was
+  // typed; any extension call keeps it.
+  const awake = setInterval(() => void chrome.runtime.getPlatformInfo(), 20_000)
+  const late = setTimeout(() => stop('The key did not answer in time. Try again.'), KEY_WAIT_MS)
+  const run = async <A extends unknown[], R>(func: (...args: A) => R, args: A) =>
+    (await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, func, args }))[0]?.result
+  let failure = ''
+  try {
+    const asked = await Promise.race([stopped, (async () => {
+      await loaded(tabId)
+      return await run(askPage, [server, JSON.stringify(options)])
+    })()])
+    if (asked && 'stopped' in asked) {
+      failure = asked.stopped
+      if (!failure) { await chrome.tabs.remove(tabId).catch(() => {}); return }
+    } else if (!asked || 'problem' in asked) {
+      failure = asked?.problem === 'missing' ? 'Your Vault server is older than this extension and cannot ask for the key here. Use a recovery code, or ask for the server to be updated.'
+        : 'The Vault tab did not open at your server\'s address. Check the address the extension is connected to.'
+    } else {
+      const res = await unlock({ email: req.email, password: req.password, ...(req.accountPassword ? { accountPassword: req.accountPassword } : {}), ...(req.secretKey ? { secretKey: req.secretKey } : {}), second: { webauthn: JSON.parse(asked.answer) as unknown } })
+      if (res.ok) {
+        // Cancelled, or another server chosen, while the answer was checked.
+        if (keyWait !== wait) { await lock(); return }
+        keyWait = null
+        // Back to the page the person came from, with the popup open.
+        await chrome.tabs.remove(tabId).catch(() => {})
+        await chrome.action.openPopup().catch(() => {})
+        return
+      }
+      failure = res.error
+    }
+  } catch {
+    const open = await chrome.tabs.get(tabId).then(() => true, () => false)
+    failure = open ? 'The key could not be used in that tab. Try again.' : TAB_CLOSED
+  } finally {
+    clearInterval(awake); clearTimeout(late)
+    chrome.tabs.onRemoved.removeListener(closed)
+    if (keyWait === wait) { keyWait = null; keyError = failure }
+  }
+  await run(tellPage, [server, failure]).catch(() => {})
+}
+
+/** Resolves once a tab has loaded its page. */
+async function loaded(tabId: number): Promise<void> {
+  while (keyWait?.tabId === tabId) {
+    if ((await chrome.tabs.get(tabId)).status === 'complete') return
+    await new Promise((r) => setTimeout(r, 100))
   }
 }
 
@@ -452,17 +562,19 @@ async function handle(req: Request): Promise<unknown> {
     case 'state': {
       const server = await getServer()
       const u = await getUnlocked()
-      return { server: server?.url ?? null, serverName: server?.name ?? null, locked: !u, email: u?.email ?? null, inline: await inlineOn(), passkeys: await passkeysOn() } satisfies StateReply
+      return { server: server?.url ?? null, serverName: server?.name ?? null, locked: !u, email: u?.email ?? null, inline: await inlineOn(), passkeys: await passkeysOn(), key: keyWait ? { waiting: true } : keyError ? { error: keyError } : null } satisfies StateReply
     }
-    case 'setServer': return setServer(req.url)
-    case 'forgetServer': await lock(); await chrome.storage.local.remove('server'); return { ok: true }
-    case 'unlock': return unlock(req)
+    case 'setServer': cancelKey(); return setServer(req.url)
+    case 'forgetServer': cancelKey(); await lock(); await chrome.storage.local.remove('server'); return { ok: true }
+    case 'unlock': cancelKey(); return unlock(req)
+    case 'unlockWithKey': return unlockWithKey(req)
+    case 'cancelKey': cancelKey(); return { ok: true }
     case 'forgetSecretKey': await forgetSecretKey(req.email); return { ok: true }
     case 'items': return listItems(req.pageUrl)
     case 'reveal': return reveal(req.id, req.field)
     case 'fill': return fill(req.id, req.tabId)
     case 'sync': cache = null; await items(); return { ok: true }
-    case 'lock': await lock(); return { ok: true }
+    case 'lock': cancelKey(); await lock(); return { ok: true }
     case 'setInline': return setInline(req.on)
     case 'setPasskeys': return setPasskeys(req.on)
   }

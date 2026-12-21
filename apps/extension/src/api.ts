@@ -63,11 +63,11 @@ async function request<T>(server: string, method: string, path: string, options:
 export const api = (server: string) => ({
   instance: () => request<{ name: string; registration: string; edition?: string; features?: { organizations: boolean } }>(server, 'GET', '/api/instance'),
   prelogin: (email: string) => request<{ kdf: KdfParams }>(server, 'POST', '/api/auth/prelogin', { body: { email } }),
-  login: (email: string, authKey: string, second?: Record<string, string>) =>
+  login: (email: string, authKey: string, second?: Record<string, unknown>) =>
     request<Session & { wrappedVaultKey: string; kdf: KdfParams }>(server, 'POST', '/api/auth/login', { body: { email, authKey, ...second } }),
   /** Signing in in two steps (decisions/0036). */
   accountPrelogin: (email: string) => request<{ account: { salt: string; m: number; t: number; p: number } }>(server, 'POST', '/api/auth/account/prelogin', { body: { email } }),
-  accountLogin: (email: string, accountProof: string, second?: Record<string, string>) =>
+  accountLogin: (email: string, accountProof: string, second?: Record<string, unknown>) =>
     request<{ accountToken: string; kdf: KdfParams }>(server, 'POST', '/api/auth/account/login', { body: { email, accountProof, ...second } }),
   unlockVault: (accountToken: string, authKey: string) =>
     request<Session & { accountToken: string; wrappedVaultKey: string; kdf: KdfParams }>(server, 'POST', '/api/auth/unlock', { body: { accountToken, authKey } }),

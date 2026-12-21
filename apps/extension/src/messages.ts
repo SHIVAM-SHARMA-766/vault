@@ -24,11 +24,20 @@ export interface ItemSummary {
 
 export type SecondFactorInput = { totpCode: string } | { recoveryCode: string }
 
+/** The server's challenge for the account's security keys, and when it came:
+ *  the server forgets it after five minutes. */
+export interface KeyOffer { options: Record<string, unknown>; at: number }
+
+interface UnlockFields { email: string; password: string; accountPassword?: string; secretKey?: string }
+
 export type Request =
   | { type: 'state' }
   | { type: 'setServer'; url: string }
   | { type: 'forgetServer' }
-  | { type: 'unlock'; email: string; password: string; accountPassword?: string; secretKey?: string; second?: SecondFactorInput }
+  | ({ type: 'unlock'; second?: SecondFactorInput } & UnlockFields)
+  /** Unlock with a security key or passkey, in a tab on the server's own page. */
+  | ({ type: 'unlockWithKey'; offer?: KeyOffer } & UnlockFields)
+  | { type: 'cancelKey' }
   | { type: 'forgetSecretKey'; email: string }
   | { type: 'items'; pageUrl?: string }
   | { type: 'reveal'; id: string; field: 'username' | 'password' | 'totp' }
@@ -38,11 +47,14 @@ export type Request =
   | { type: 'setInline'; on: boolean }
   | { type: 'setPasskeys'; on: boolean }
 
-export interface StateReply { server: string | null; serverName: string | null; locked: boolean; email: string | null; inline: boolean; passkeys: boolean }
+export interface StateReply { server: string | null; serverName: string | null; locked: boolean; email: string | null; inline: boolean; passkeys: boolean
+  /** Unlocking with a key: waiting for it in the Vault tab, or why it stopped. */
+  key: { waiting: true } | { error: string } | null
+}
 
 export type UnlockReply =
   | { ok: true }
-  | { ok: false; error: string; needSecretKey?: boolean; heldButRefused?: boolean; needSecond?: string[]; needAccountPassword?: boolean }
+  | { ok: false; error: string; needSecretKey?: boolean; heldButRefused?: boolean; needSecond?: string[]; needAccountPassword?: boolean; key?: KeyOffer; secretKeyMissing?: boolean }
 
 /** `notice`: something the person should know, such as a shared collection
  *  whose key was refused (0025). */
@@ -53,7 +65,7 @@ export type Reply<R extends Request> =
   : R extends { type: 'setServer' } ? { ok: true; name: string } | { ok: false; error: string }
   : R extends { type: 'setInline' } ? { ok: true } | { ok: false; error: string }
   : R extends { type: 'setPasskeys' } ? { ok: true } | { ok: false; error: string }
-  : R extends { type: 'unlock' } ? UnlockReply
+  : R extends { type: 'unlock' | 'unlockWithKey' } ? UnlockReply | { ok: true; waiting: true }
   : R extends { type: 'items' } ? ItemsReply
   : R extends { type: 'reveal' } ? { value: string | null; expiresIn?: number }
   : R extends { type: 'fill' } ? { filled: number; error?: string }

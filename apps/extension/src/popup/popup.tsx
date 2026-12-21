@@ -5,7 +5,7 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { INLINE_ORIGINS, type ItemSummary, type SecondFactorInput, type StateReply, ask } from '../messages.js'
+import { INLINE_ORIGINS, type ItemSummary, type KeyOffer, type SecondFactorInput, type StateReply, ask } from '../messages.js'
 
 type Tab = { id: number; url: string } | null
 
@@ -27,6 +27,7 @@ function App() {
   if (error) return <p className="alert" role="alert">{error}</p>
   if (!state) return <p className="muted pad">Loading…</p>
   if (!state.server) return <Setup onDone={refresh} />
+  if (state.locked && state.key && 'waiting' in state.key) return <KeyWaiting state={state} onChange={refresh} />
   if (state.locked) return <Unlock state={state} onDone={refresh} />
   return <Vault state={state} onLock={refresh} />
 }
@@ -68,19 +69,42 @@ function Setup({ onDone }: { onDone: () => void }) {
   )
 }
 
+/** The key is being asked for in the Vault tab. A toolbar popup closes when
+ *  that tab opens; this is what it shows when opened again meanwhile. */
+function KeyWaiting({ state, onChange }: { state: StateReply; onChange: () => void }) {
+  useEffect(() => {
+    const again = window.setInterval(onChange, 700)
+    return () => window.clearInterval(again)
+  }, [])
+  return (
+    <div className="pad">
+      <Brand name={state.serverName} />
+      <h1>Waiting for your key</h1>
+      <p className="muted" role="status">Go to the Vault tab that opened and choose <strong>Use my key</strong>. Nothing you typed is sent to that tab.</p>
+      <button type="button" className="block" onClick={() => { void ask({ type: 'cancelKey' }).then(onChange) }}>Cancel</button>
+    </div>
+  )
+}
+
 function Unlock({ state, onDone }: { state: StateReply; onDone: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [secretKey, setSecretKey] = useState('')
   const [needKey, setNeedKey] = useState(false)
+  /** Unlocking with a key works once per touch, so the secret key is asked for before it. */
+  const [mayNeedKey, setMayNeedKey] = useState(false)
   const [second, setSecond] = useState<string[] | null>(null)
   const [code, setCode] = useState('')
-  const [useRecovery, setUseRecovery] = useState(false)
+  const [way, setWay] = useState<'key' | 'totp' | 'recovery'>('totp')
+  const [offer, setOffer] = useState<KeyOffer | undefined>()
   const [refused, setRefused] = useState(false)
   // Step one of signing in (decisions/0036).
   const [accountPassword, setAccountPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Why the last try with a key stopped, however soon that was.
+  const stopped = state.key && 'error' in state.key ? state.key.error : ''
+  useEffect(() => { if (stopped) setError(stopped) }, [state])
 
   useEffect(() => {
     void chrome.storage.local.get('lastEmail').then((r) => { if (typeof r['lastEmail'] === 'string') setEmail(r['lastEmail']) })
@@ -91,26 +115,40 @@ function Unlock({ state, onDone }: { state: StateReply; onDone: () => void }) {
     setError('')
     setBusy(true)
     try {
-      const recovery = useRecovery || (second !== null && !second.includes('totp'))
-      const factor: SecondFactorInput | undefined = second && code.trim() ? (recovery ? { recoveryCode: code.trim() } : { totpCode: code.replace(/\s+/g, '') }) : undefined
-      const res = await ask({ type: 'unlock', email, password, ...(accountPassword ? { accountPassword } : {}), ...(secretKey.trim() ? { secretKey } : {}), ...(factor ? { second: factor } : {}) })
+      const factor: SecondFactorInput | undefined = second && code.trim() ? (way === 'recovery' ? { recoveryCode: code.trim() } : { totpCode: code.replace(/\s+/g, '') }) : undefined
+      const typed = { email, password, ...(accountPassword ? { accountPassword } : {}), ...(secretKey.trim() ? { secretKey } : {}) }
+      // The popup closes as the Vault tab opens, so the address is kept first.
+      if (second && way === 'key') await chrome.storage.local.set({ lastEmail: email.trim() })
+      const res = second && way === 'key' ? await ask({ type: 'unlockWithKey', ...typed, ...(offer ? { offer } : {}) })
+        : await ask({ type: 'unlock', ...typed, ...(factor ? { second: factor } : {}) })
       if (res.ok) {
         await chrome.storage.local.set({ lastEmail: email.trim() })
         setPassword(''); setAccountPassword(''); setSecretKey(''); setCode('')
+        // A challenge works once: another try starts from the passwords.
+        setSecond(null); setOffer(undefined)
         onDone()
         return
       }
-      setError(res.error)
+      // Being asked for the second factor is the next step, not an error.
+      const asked = !!res.needSecond?.length
+      setError(asked && !second ? '' : res.error)
+      if (res.secretKeyMissing && res.key) setMayNeedKey(true)
       if (res.needSecretKey) setNeedKey(true)
       if (res.heldButRefused) setRefused(true)
-      if (res.needSecond && res.needSecond.length) setSecond(res.needSecond)
+      if (res.needSecond && asked) {
+        setSecond(res.needSecond)
+        setOffer(res.key)
+        if (!second) setWay(res.needSecond.includes('totp') ? 'totp' : res.key ? 'key' : 'recovery')
+      }
       if (res.needSecond) setCode('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.')
     } finally { setBusy(false) }
   }
 
-  const recoveryOnly = second !== null && !second.includes('totp')
+  const hasTotp = !!second?.includes('totp')
+  const hasKey = !!second?.includes('webauthn')
+  const choose = (next: typeof way) => { setWay(next); setCode(''); setError('') }
   return (
     <form className="pad" onSubmit={submit}>
       <Brand name={state.serverName} />
@@ -122,18 +160,30 @@ function Unlock({ state, onDone }: { state: StateReply; onDone: () => void }) {
       <p className="muted small hint-tight">Leave it empty only if your account has none yet.</p>
       <label htmlFor="password">Master password</label>
       <input id="password" type="password" autoComplete="current-password" required autoFocus={!!email} value={password} onChange={(e) => setPassword(e.target.value)} />
-      {needKey ? <>
-        <label htmlFor="secret-key">Secret key</label>
+      {needKey || (mayNeedKey && way === 'key') ? <>
+        <label htmlFor="secret-key">{needKey ? 'Secret key' : 'Secret key, if your account uses one'}</label>
         <input id="secret-key" autoComplete="off" spellCheck={false} placeholder="SK1-XXXX-XXXX-…" value={secretKey} onChange={(e) => setSecretKey(e.target.value)} />
       </> : null}
-      {second ? <>
-        <label htmlFor="code">{recoveryOnly || useRecovery ? 'Recovery code' : 'Authenticator code'}</label>
-        <input id="code" autoComplete="one-time-code" inputMode={recoveryOnly || useRecovery ? 'text' : 'numeric'} autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
-        {!recoveryOnly ? <button type="button" className="link" onClick={() => setUseRecovery(!useRecovery)}>{useRecovery ? 'Use the authenticator app' : 'Use a recovery code instead'}</button> : null}
+      {second && way === 'key' ? <>
+        <h2 className="step">Two-factor sign-in</h2>
+        <p className="muted small">Your security key or passkey answers only to your Vault server, so a Vault tab opens to ask for it.</p>
       </> : null}
+      {second && way !== 'key' ? <>
+        <label htmlFor="code">{way === 'recovery' ? 'Recovery code' : 'Authenticator code'}</label>
+        <input id="code" autoComplete="one-time-code" required inputMode={way === 'recovery' ? 'text' : 'numeric'} autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
+      </> : null}
+      {second && way === 'recovery' ? (
+        <p className="warn">Each recovery code works once, so this uses one up at every unlock.{' '}
+          {hasTotp ? 'Your authenticator app does not run out.' : 'Your key does not run out, and neither does an authenticator app, which you can add in Vault under Settings → Security.'}</p>
+      ) : null}
+      {second ? <div className="ways">
+        {hasKey && way !== 'key' ? <button type="button" className="link" onClick={() => choose('key')}>Use my security key or passkey</button> : null}
+        {hasTotp && way !== 'totp' ? <button type="button" className="link" onClick={() => choose('totp')}>Use the authenticator app</button> : null}
+        {way !== 'recovery' ? <button type="button" className="link" onClick={() => choose('recovery')}>Use a recovery code instead</button> : null}
+      </div> : null}
       {error ? <p className="alert" role="alert">{error}</p> : null}
       {refused ? <button type="button" className="link" onClick={() => { void ask({ type: 'forgetSecretKey', email }).then(() => { setRefused(false); setError('') }) }}>I removed it — forget the secret key on this browser</button> : null}
-      <button className="primary block" type="submit" disabled={busy || !email || !password}>{busy ? 'Unlocking…' : 'Unlock'}</button>
+      <button className="primary block" type="submit" disabled={busy || !email || !password}>{second && way === 'key' ? (busy ? 'Opening Vault…' : 'Use my key') : busy ? 'Unlocking…' : 'Unlock'}</button>
       <p className="foot muted small">
         Connected to <code>{state.server}</code> · <button type="button" className="link" onClick={() => { void ask({ type: 'forgetServer' }).then(onDone) }}>Change</button>
       </p>
