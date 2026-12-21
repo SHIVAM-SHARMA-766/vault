@@ -737,6 +737,15 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] Q2 **Attach a file** is a button; it took the form label's layout and stretched across the
   form with its icon above the words.
 
+**Seventeenth pass** (the public website and sign-up, as a first-time visitor)
+
+- [x] R1 Every public page fits a phone. The Security page's key diagram widened the whole page to
+  720px (its grid column grew to the diagram's longest line), so every line of text shrank; the
+  diagram now scrolls inside its own box.
+- [x] R2 The website names the key derivation the app uses: Argon2id, 64 MiB, as the sign-in page
+  says. Home, How it works, Security and the FAQ still said 600,000 rounds of PBKDF2; Security now
+  says PBKDF2 is only for accounts made before, until their owner upgrades.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

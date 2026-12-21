@@ -202,7 +202,9 @@ code { font-family: var(--mono); font-size: .9em; }
 .toc span { margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .toc a { padding: 5px 10px; border-left: 2px solid var(--line); color: var(--text-2); }
 .toc a:hover { border-color: var(--accent); color: var(--text); text-decoration: none; }
-.prose { max-width: 720px; }
+/* min-width: 0 lets a grid column shrink below its widest line, so a wide
+   diagram scrolls inside itself instead of widening the page on a phone. */
+.prose { max-width: 720px; min-width: 0; }
 .prose h2 { font-size: 26px; margin: 56px 0 16px; padding-top: 8px; scroll-margin-top: 90px; }
 .prose h2:first-child { margin-top: 0; }
 .prose h3 { font-size: 18px; margin: 28px 0 10px; }
