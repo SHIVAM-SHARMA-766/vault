@@ -83,8 +83,8 @@ export const api = (server: string) => ({
   collections: (token: string, org: string) => request<{ collections: CollectionRow[] }>(server, 'GET', `/api/orgs/${org}/collections`, { token }),
   items: (token: string, org: string, coll: string) =>
     request<{ items: { id: string; blob: string; keyVersion: number; sensitive?: boolean }[] }>(server, 'GET', `/api/orgs/${org}/collections/${coll}/items`, { token }),
-  /** Filling and copying a shared item are reported, as in the web app. */
-  report: (token: string, org: string, action: 'copy' | 'fill', collectionId: string, itemId: string) =>
+  /** Opening, showing, copying and filling a shared item are reported, as in the web app. */
+  report: (token: string, org: string, action: 'view' | 'reveal' | 'copy' | 'fill', collectionId: string, itemId: string) =>
     request<{ ok: true }>(server, 'POST', `/api/orgs/${org}/events`, { token, body: { action, collectionId, itemId } }),
   prefs: (token: string) => request<{ blob: string | null }>(server, 'GET', '/api/prefs', { token }),
   /** Saving from a page (stage 3): a new login, or a new password with the

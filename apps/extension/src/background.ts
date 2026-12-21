@@ -6,7 +6,7 @@
 // decrypted items are cached in this worker's memory only and rebuilt from the
 // server when the worker restarts.
 
-import { DEFAULT_PREFS, type GeneratorPrefs, type StoredPasskey, assertPasskey, createPasskey, effectiveLockMinutes, generateFromPrefs, matchSite, normalizePrefs, rankForPage, rpIdAllowed } from '@vault/core'
+import { DEFAULT_PREFS, type GeneratorPrefs, type StoredPasskey, assertPasskey, createPasskey, effectiveLockMinutes, generateFromPrefs, formatDate, matchSite, normalizePrefs, rankForPage, readField, rpIdAllowed, subtitle, typeSpec } from '@vault/core'
 import { WORDS } from '@vault/core/words'
 import {
   type EntryContent,
@@ -43,7 +43,7 @@ import { forgetSecretKey, loadSecretKey, storeSecretKey } from '../../web/src/li
 import { ApiError, type Session, api } from './api.js'
 import { fillLogin } from './fill.js'
 import { askPage, tellPage } from './keytab.js'
-import { INLINE_ORIGINS, type KeyOffer, type ItemSummary, type ItemsReply, type Request, type StateReply, type UnlockReply, type Wire } from './messages.js'
+import { INLINE_ORIGINS, type DetailField, type ItemDetail, type KeyOffer, type ItemSummary, type ItemsReply, type Request, type StateReply, type UnlockReply, type Wire } from './messages.js'
 
 interface Server { url: string; name: string }
 interface Unlocked {
@@ -263,7 +263,7 @@ async function loadShared(server: string, token1: string, vaultKey: Uint8Array):
 
 /** Tell the organization a shared item was filled or copied (its audit, and
  *  its admins when the item is sensitive). Best effort. */
-async function report(item: Item, action: 'copy' | 'fill') {
+async function report(item: Item, action: 'view' | 'reveal' | 'copy' | 'fill') {
   if (!item.shared) return
   const server = await getServer()
   if (!server) return
@@ -494,7 +494,7 @@ async function loaded(tabId: number): Promise<void> {
 
 const summary = (e: Item): ItemSummary => ({
   id: e.key, name: e.name, username: e.username ?? '', host: e.url ? hostOfUrl(e.url) : '',
-  hasPassword: !!e.password, hasTotp: !!e.totpSecret, favorite: e.favorite,
+  hasPassword: !!e.password, hasTotp: !!e.totpSecret, favorite: e.favorite, subtitle: subtitle(e),
   ...(e.shared ? { where: e.shared.where, ...(e.shared.hidePasswords ? { passwordHidden: true } : {}) } : {}),
 })
 function hostOfUrl(url: string): string {
@@ -548,6 +548,49 @@ async function reveal(id: string, field: 'username' | 'password' | 'totp'): Prom
   return { value: (field === 'username' ? item.username : item.password) ?? null }
 }
 
+/** An item's own page: what its type holds, its own fields and its notes. The
+ *  same rules as the web app: secrets are masked, and withheld altogether when
+ *  the organization hides passwords. */
+async function detail(id: string): Promise<ItemDetail> {
+  const item = await find(id)
+  const spec = typeSpec(item.type)
+  const withhold = item.shared?.hidePasswords === true
+  const secret = (ref: string, label: string, kind: 'secret' | 'secretBlock'): DetailField => ({ ref, label, kind, ...(withhold ? { withheld: true as const } : {}) })
+  const fields: DetailField[] = []
+  for (const f of spec.fields) {
+    const value = readField(item, f)
+    if (!value) continue
+    const ref = `f:${f.key}`
+    if (f.kind === 'secret' || f.kind === 'secretBlock') fields.push(secret(ref, f.label, f.kind))
+    else if (f.kind === 'totp') fields.push({ ref, label: 'One-time code', kind: 'code' }) // the current code, never its key
+    else if (f.kind === 'select') fields.push({ ref, label: f.label, kind: 'text', value: f.options?.find(([k]) => k === value)?.[1] ?? value })
+    else fields.push({ ref, label: f.label, kind: f.kind === 'url' ? 'url' : f.kind === 'multiline' ? 'block' : 'text', value: f.kind === 'date' ? formatDate(value) : value })
+  }
+  item.customFields.forEach((c, i) => {
+    if (!c.value) return
+    fields.push(c.hidden ? secret(`c:${i}`, c.label || 'Hidden field', 'secret') : { ref: `c:${i}`, label: c.label || 'Field', kind: 'text', value: c.value })
+  })
+  void report(item, 'view')
+  return {
+    id, name: item.name, type: spec.label, fields, attachments: item.attachments?.length ?? 0,
+    ...(item.notes ? { notes: item.notes } : {}),
+    ...(item.shared ? { where: item.shared.where, sensitive: item.shared.sensitive } : {}),
+  }
+}
+
+/** The value of one field, when the person shows or copies it. */
+async function fieldValue(id: string, ref: string, to: 'reveal' | 'copy'): Promise<{ value: string }> {
+  const item = await find(id)
+  const custom = ref.startsWith('c:') ? item.customFields[Number(ref.slice(2))] : undefined
+  const spec = ref.startsWith('f:') ? typeSpec(item.type).fields.find((f) => f.key === ref.slice(2)) : undefined
+  if (!custom && !spec) throw new Error('That field is no longer there.')
+  const isSecret = custom ? custom.hidden : ['secret', 'secretBlock'].includes(spec!.kind)
+  if (isSecret && item.shared?.hidePasswords) throw new Error('Your organization hides this. It can be filled, not seen or copied.')
+  void report(item, to)
+  const value = custom ? custom.value : readField(item, spec!)
+  return { value: spec?.kind === 'totp' && value ? (await totpFromStored(value)).code : value }
+}
+
 /** Locks when the idle limit has passed. Checked by the alarm and before
  *  every request, so a computer that slept through the alarm still locks. */
 async function lockIfIdle(): Promise<void> {
@@ -572,6 +615,8 @@ async function handle(req: Request): Promise<unknown> {
     case 'forgetSecretKey': await forgetSecretKey(req.email); return { ok: true }
     case 'items': return listItems(req.pageUrl)
     case 'reveal': return reveal(req.id, req.field)
+    case 'item': return detail(req.id)
+    case 'field': return fieldValue(req.id, req.ref, req.to)
     case 'fill': return fill(req.id, req.tabId)
     case 'sync': cache = null; await items(); return { ok: true }
     case 'lock': cancelKey(); await lock(); return { ok: true }

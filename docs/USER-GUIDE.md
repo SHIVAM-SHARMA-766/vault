@@ -704,6 +704,10 @@ or press **Ctrl+Shift+L** (⌘⇧L on a Mac) to fill the best match without open
 - It fills only logins whose saved website matches the page: the same address, or the same
   site over https (`accounts.example.com` for `www.example.com`). A look-alike address gets
   nothing.
+- Click an item's name to open it: a card, a note, a Wi-Fi password or anything else you keep,
+  with a **Copy** button for each field and **Show** for the hidden ones.
+- What you copy stays on the clipboard until you copy something else. Vault itself clears a
+  copied password after a while; the extension cannot.
 - It cannot read or change any page until you click it or press the shortcut.
 - **Inside pages (optional).** In the popup, turn on *Show Vault in login fields and offer to
   save passwords*. Your browser asks for access to the sites you visit. Then:
