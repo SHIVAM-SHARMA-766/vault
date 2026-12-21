@@ -56,8 +56,15 @@ item.
 **Unlock.** The same as the web app: email, master password, the secret key when the account has
 one (kept in the extension's own IndexedDB under a non-extractable device key, the web app's
 scheme from 0027), and a second factor. WebAuthn cannot be used from an extension page, because
-the security key is bound to the server's own origin. An account whose only second factor is a
-security key signs in with a recovery code, and the popup says so.
+the security key is bound to the server's own origin.
+
+*Changed 2026-12-21.* Until then, an account whose only second factor was a security key used up a
+recovery code at every unlock. The extension now opens `/app/extension-key` on the server in a tab
+and injects one function there (`keytab.ts`). It passes in the server's challenge and takes back
+the key's signed answer; the extension then finishes the sign-in itself. The page gets no
+password, key or session. What was typed waits in the background's memory, never in extension
+storage, for three minutes at most. The other choice, keeping the session alive while locked, was
+turned down: a locked extension would then hold a live session.
 
 **Locking.** The idle rule is the account's own: the server policy's maximum, else 15 minutes.
 A one-minute alarm compares it with the last thing the person did. Closing the browser locks it

@@ -28,6 +28,8 @@ extension. The server stores only ciphertext it cannot read.
 - While unlocked, the keys and session tokens, in session storage. That storage is memory only,
   is cleared when the browser closes or the vault locks, and content scripts cannot read it.
 - If your account uses a secret key, that key, under a non-extractable device key.
+- While you unlock with a security key, the passwords you typed, in memory only, until the key
+  answers or for three minutes at most.
 
 ## Passkeys
 

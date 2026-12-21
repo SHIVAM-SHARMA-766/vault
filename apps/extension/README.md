@@ -32,7 +32,8 @@ Content-Security-Policy. Changing any of these means changing that check on purp
 |---|---|
 | `src/background.ts` | Holds the unlocked state (in `chrome.storage.session`), talks to the API, decrypts, matches, fills, locks |
 | `src/content.ts` | The optional inline script (stage 3): icon in login fields, generate, save and update. Registered at run time, top frame only, UI in a closed shadow root |
-| `src/fill.ts` | The one function that runs in a web page, injected on demand. Checks the origin again before it writes |
+| `src/fill.ts` | The function that fills a login into a web page, injected on demand. Checks the origin again before it writes |
+| `src/keytab.ts` | Runs in the server's own `/app/extension-key` page: passes the challenge in and the security key's answer out |
 | `src/popup/` | The toolbar popup (React): connect, unlock, list, fill, copy |
 | `src/messages.ts` | What the popup may ask the background |
 | `src/api.ts` | The Vault API at the chosen server address |

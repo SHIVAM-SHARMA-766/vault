@@ -18,6 +18,7 @@ import { Recover } from './features/auth/Recover.js'
 import { Register } from './features/auth/Register.js'
 import { Unlock } from './features/auth/Unlock.js'
 import { ResetAccountPassword } from './features/auth/AccountSteps.js'
+import { ExtensionKey } from './features/auth/ExtensionKey.js'
 import { PublicRequest } from './features/desk/PublicRequest.js'
 import { Vault } from './features/vault/Vault.js'
 import { t, useLocale } from './lib/i18n.js'
@@ -46,6 +47,8 @@ export function App() {
     <ToastProvider key={locale}>
       {/* A share link opens the same way signed in or not, and never touches the vault. */}
       {location.pathname.startsWith('/app/s/') ? <Suspense fallback={<Loading />}><ShareView /></Suspense>
+        // The browser extension asks for a security key here; signed in or not makes no difference.
+        : location.pathname === '/app/extension-key' ? <ExtensionKey />
         : unlocked ? <Signed state={unlocked} /> : <AuthScreen />}
     </ToastProvider>
   )

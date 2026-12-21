@@ -101,7 +101,8 @@ criterion asks for real files from three managers.
   first.
 - It fills the top frame only, so a login form inside a same-site frame is not filled yet.
 - A copied password is not cleared from the clipboard later, as the web app does.
-- An account whose only second factor is a security key signs in with a recovery code.
+- Unlocking with a security key opens a Vault tab each time, and has been tested in Chromium only,
+  not yet in Firefox.
 </details>
 
 <details>

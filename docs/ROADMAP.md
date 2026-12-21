@@ -746,6 +746,15 @@ project can do now. One item at a time, each finished in detail before the next.
   says. Home, How it works, Security and the FAQ still said 600,000 rounds of PBKDF2; Security now
   says PBKDF2 is only for accounts made before, until their owner upgrades.
 
+**Eighteenth pass** (the browser extension: unlocking)
+
+- [x] S1 The extension unlocks with a security key or passkey, asked for in a Vault tab on the
+  server's own page. An account with nothing but a key used up one of its ten recovery codes at
+  every unlock.
+- [x] S2 That page, opened without the extension asking, says so and leads back to Vault.
+- [x] S3 Choosing a recovery code says that each works once and what to use instead. A wrong code is
+  called a wrong code; the extension said the email or password was wrong.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

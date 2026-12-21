@@ -539,6 +539,12 @@ it. Its build refuses a manifest that adds any of these. The vault key and token
 `chrome.storage.session`, which is memory only and closed to content scripts. It reaches only
 the server origin the person approved.
 
+**Unlocking with a security key** happens on the server's own page, `/app/extension-key`, in a tab.
+The page is given the server's challenge and gives back the key's signed answer, which works once,
+for that sign-in. The passwords stay in the background's memory, for three minutes at most, and are
+not written to extension storage. The page takes no challenge from its address, so a link to it
+does nothing.
+
 **Inside pages** (stage 3) is off by default. Once the person turns it on, a content script runs
 in the top frame of every site, except the Vault server's own origin, where the master password
 is typed. It holds no keys.
