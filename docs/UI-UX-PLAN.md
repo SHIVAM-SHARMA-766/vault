@@ -26,8 +26,8 @@ wording on screen and ease of use.
 | D | Item page and editor | 4 | Done (#163) |
 | E | Password health | 3 | Done (#164) |
 | F | Settings | 4 | Done (#165) |
-| G | Organizations and sharing | 3 | Next |
-| H | Admin console | 5 | Open |
+| G | Organizations and sharing | 3 | Done (#166) |
+| H | Admin console | 5 | Next |
 | I | Sign-in and sign-up | 3 | Open |
 | J | Public website | 3 | Open |
 | K | Accessibility and finish | 5 | Open |
@@ -143,10 +143,19 @@ Shared pieces every screen uses. Fixing them here fixes them everywhere.
 Reviewed as the person receiving something, on desktop and phone (pass 22 of the functional
 review covers the logic).
 
-- [ ] **G1 A share link opened by someone without an account.**
-- [ ] **G2 An organization invitation accepted, and waiting to be confirmed.**
-- [ ] **G3 A shared collection in daily use:** where shared items show, what "Use only" looks
-  like, and how a member tells shared items from their own.
+- [x] **G1 A share link opened by someone without an account.** Clear on a desktop: one card,
+  what it is, one button. On a phone the card sat mid-screen under an empty band. *Done:* on a
+  phone it starts near the top.
+- [x] **G2 An organization invitation accepted, and waiting to be confirmed.** The one thing to
+  do is read your fingerprint to an admin, but it was in a separate card below, and the card
+  offered "Owners locked out? Recover…" as a bold link. *Done:* the fingerprint is in the
+  organization's own card; recovery (which decisions/0026 allows a waiting member) is folded
+  under "If every owner is locked out", as for a confirmed member; the separate fingerprint
+  card shows for members only.
+- [x] **G3 A shared collection in daily use:** where shared items show, what "Use only" looks
+  like, and how a member tells shared items from their own. Shared items have a "Shared" heading
+  in the sidebar and a collection badge, so they are easy to tell apart. A view-only item still
+  showed Edit and Delete, greyed out. *Done:* they are left out; the "View only" badge says why.
 
 ## H. Admin console
 

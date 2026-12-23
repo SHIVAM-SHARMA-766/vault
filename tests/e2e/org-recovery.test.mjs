@@ -57,7 +57,9 @@ test('a member recovers an organization with its recovery key and opens what it 
     await bob.getByRole('button', { name: 'Accept' }).click()
     await bob.waitForSelector('text=An admin must confirm you')
 
-    // A wrong key is refused; the right one makes him the owner.
+    // A wrong key is refused; the right one makes him the owner. While
+    // waiting, recovery is folded away under its own heading.
+    await bob.locator('details.org-more summary').click()
     await bob.getByRole('button', { name: /Recover with the recovery key/ }).click()
     await bob.fill('input[aria-label="Organization recovery key"]', 'ABCDE-FGHJK-MNPQR-STVWX-YZ234-56789-ABCDE')
     await bob.getByRole('button', { name: 'Recover', exact: true }).click()
