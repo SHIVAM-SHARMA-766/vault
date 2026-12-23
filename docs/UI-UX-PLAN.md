@@ -22,8 +22,8 @@ wording on screen and ease of use.
 |---|---|---|---|
 | A | Foundations: buttons, widths, cards, links, controls | 9 | Done (#160) |
 | B | App shell and navigation | 4 | Done (#161) |
-| C | Vault list and home | 5 | Next |
-| D | Item page and editor | 4 | Open |
+| C | Vault list and home | 5 | Done (#162) |
+| D | Item page and editor | 4 | Next |
 | E | Password health | 3 | Open |
 | F | Settings | 4 | Open |
 | G | Organizations and sharing | 3 | Open |
@@ -81,18 +81,19 @@ Shared pieces every screen uses. Fixing them here fixes them everywhere.
 
 ## C. Vault list and home
 
-- [ ] **C1 Three ways to add the first item.** An empty vault shows *Add an item* in the list,
+- [x] **C1 Three ways to add the first item.** An empty vault shows *Add an item* in the list,
   *Add your first item* at the top right and *Add an item* in the checklist. *Fix:* one primary
   call in the list's empty state; the checklist links to it.
-- [ ] **C2 Crowded list header.** Title, count, a wide sort select, an unlabelled density icon
+- [x] **C2 Crowded list header.** Title, count, a wide sort select, an unlabelled density icon
   and *Select* share one row; under Password health the sort control drops to a second line,
   out of line with the title. *Fix:* a compact sort control, a labelled density toggle, one row
-  at every width the layout allows.
-- [ ] **C3 Home repeats itself.** *Opened lately* and *Favorites* can show the same item, one
+  at every width the layout allows. *Done:* the list column is 400px from 1360px wide, which
+  holds the row; narrower, it still wraps.
+- [x] **C3 Home repeats itself.** *Opened lately* and *Favorites* can show the same item, one
   under the other. *Fix:* leave out of Favorites what is already in Opened lately, or merge them.
-- [ ] **C4 Stats card.** Three numbers float in a tall card and "Shared with you" wraps. *Fix:*
+- [x] **C4 Stats card.** Three numbers float in a tall card and "Shared with you" wraps. *Fix:*
   a shorter card, labels that fit, the numbers as links to their lists.
-- [ ] **C5 Greeting pane during Password health.** The health score is shown in the list column
+- [x] **C5 Greeting pane during Password health.** The health score is shown in the list column
   and again in the home pane beside it. *Fix:* with health open, the right pane explains the
   selected issue instead of repeating the score.
 
@@ -111,7 +112,7 @@ Shared pieces every screen uses. Fixing them here fixes them everywhere.
 
 ## E. Password health
 
-- [ ] **E1 The score is shown twice** (list column and home pane). See C5.
+- [x] **E1 The score is shown twice** (list column and home pane). See C5.
 - [ ] **E2 The score circle is squeezed** into the list column with the filters wrapping under
   it. *Fix:* a compact score line at the top of the list.
 - [ ] **E3 Eleven filters.** See A7; group the rest by kind (password problems, site problems).
