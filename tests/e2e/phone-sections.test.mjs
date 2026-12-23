@@ -69,10 +69,11 @@ test('a phone shows where you are and scrolls nothing sideways', async () => {
     assert.match(name[0], /op@example\.test/)
     assert.ok(name[1] <= 1, 'the address is cut off')
 
-    // The vault, with the workspace switch beside it.
+    // The vault. On a phone the workspace switch gives way to the account
+    // menu, which names both places (UI/UX plan B1).
     await go('/app/')
     await op.locator('.topbar .search input').waitFor()
-    await op.locator('.workspace-switch').waitFor()
+    assert.equal(await op.locator('.workspace-switch').isVisible(), false)
     await fits('The vault')
     assert.ok((await op.locator('.topbar .search input').boundingBox()).width > 300, 'search is too narrow to use')
     assert.deepEqual(s.errors, [])

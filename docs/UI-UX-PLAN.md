@@ -21,8 +21,8 @@ wording on screen and ease of use.
 | Section | Area | Findings | Status |
 |---|---|---|---|
 | A | Foundations: buttons, widths, cards, links, controls | 9 | Done (#160) |
-| B | App shell and navigation | 4 | Next |
-| C | Vault list and home | 5 | Open |
+| B | App shell and navigation | 4 | Done (#161) |
+| C | Vault list and home | 5 | Next |
 | D | Item page and editor | 4 | Open |
 | E | Password health | 3 | Open |
 | F | Settings | 4 | Open |
@@ -67,15 +67,16 @@ Shared pieces every screen uses. Fixing them here fixes them everywhere.
 
 ## B. App shell and navigation
 
-- [ ] **B1 Phone top bar is six bare icons.** Brand, a two-icon switch (vault / console), New,
+- [x] **B1 Phone top bar is six bare icons.** Brand, a two-icon switch (vault / console), New,
   bell, avatar, lock: the switch in particular cannot be read without labels. *Fix:* label the
-  switch, or move "Admin console" into the account menu on phones.
-- [ ] **B2 Section chips are cut off on phones.** Settings ("Em…") and the console ("Invitati…")
+  switch, or move "Admin console" into the account menu on phones. *Done:* the account menu
+  already names both places, so on phones the switch is gone.
+- [x] **B2 Section chips are cut off on phones.** Settings ("Em…") and the console ("Invitati…")
   end mid-word at the screen edge with nothing saying they scroll. *Fix:* a fade and enough
   padding that the cut falls between chips, and the active chip scrolled into view.
-- [ ] **B3 Console accent line.** A purple line runs under the header for the sidebar's width
+- [x] **B3 Console accent line.** A purple line runs under the header for the sidebar's width
   only, which looks like a rendering fault. *Fix:* across the whole header, or not at all.
-- [ ] **B4 Repeated footer notes.** Every sidebar ends with a paragraph about encryption. *Fix:*
+- [x] **B4 Repeated footer notes.** Every sidebar ends with a paragraph about encryption. *Fix:*
   keep one short line, or show it only on the pages it explains.
 
 ## C. Vault list and home
