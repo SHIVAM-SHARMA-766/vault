@@ -40,7 +40,11 @@ time, top frame only, never on the Vault server's own origin:
   With none, the browser handles the request as before. **Cancel** gives the site
   `NotAllowedError`.
 - **Requests** are remembered for five minutes, per tab and origin, and used once.
-- **Locked:** the card says so, with **Open Vault** and **Use another device**.
+- **Locked:** the card says so, with **Unlock Vault**, **Use another device** and **Cancel**. The
+  site's request stays open for up to five minutes and goes on by itself once Vault is unlocked.
+- **Failed** (offline, or the server refused): the card says why, with **Try again**. The site is
+  answered only when the person succeeds, cancels or goes elsewhere.
+- **A second request** from the page ends the first with `AbortError`.
 
 **Keys and formats** (`packages/core/src/passkey.ts`):
 - ES256 keys come from WebCrypto, with 16 random bytes as the credential id.

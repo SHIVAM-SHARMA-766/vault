@@ -34,7 +34,7 @@ export interface DetailField {
   /** The organization hides it: there is nothing to ask for. */
   withheld?: true
 }
-export interface ItemDetail { id: string; name: string; type: string; where?: string; sensitive?: boolean; fields: DetailField[]; notes?: string; attachments: number }
+export interface ItemDetail { id: string; name: string; type: string; where?: string; sensitive?: boolean; fields: DetailField[]; notes?: string; attachments: number; passkeys: { user: string; site: string }[] }
 
 export type SecondFactorInput = { totpCode: string } | { recoveryCode: string }
 
