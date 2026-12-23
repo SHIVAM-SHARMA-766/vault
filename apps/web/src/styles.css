@@ -110,6 +110,11 @@ button { font: inherit; color: inherit; }
   cursor: pointer; transition: background .15s, border-color .15s, color .15s;
 }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
+/* A filled button that cannot be pressed loses its colour instead of fading
+   it, so it never reads as a faint version of the main action (A1). */
+.btn:is(.btn-primary, .btn-secondary, .btn-danger):disabled {
+  opacity: 1; background: var(--surface-2); border-color: var(--line); color: var(--muted); box-shadow: none; filter: none;
+}
 .btn-sm { height: 32px; padding: 0 11px; font-size: 13px; }
 .btn-block { width: 100%; height: 42px; margin-top: 8px; }
 .btn-primary { background: var(--accent); color: var(--accent-text); }
@@ -1309,7 +1314,9 @@ h1, h2, h3 { letter-spacing: -.015em; }
 
 /* Buttons: the primary one carries the brand. */
 .btn { border-radius: var(--radius-sm); }
-.btn-primary { background: var(--accent-grad); box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 25%, transparent), 0 4px 12px -2px color-mix(in srgb, var(--accent) 35%, transparent); }
+/* One quiet shadow, no coloured glow: several primary buttons on a screen
+   should not compete for light (A2). */
+.btn-primary { background: var(--accent-grad); box-shadow: 0 1px 2px rgb(16 24 40 / .14); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-grad); filter: brightness(1.06); }
 .btn-primary:active:not(:disabled) { filter: brightness(.96); }
 
@@ -1424,7 +1431,6 @@ a.btn, a.btn:hover { text-decoration: none; }
 .auth-nav { margin-bottom: 22px; }
 .auth-title { font-size: 26px; letter-spacing: -.025em; }
 .auth-tabs { padding: 4px; border-radius: 12px; }
-.btn-primary:disabled { filter: saturate(.55); opacity: .7; }
 @media (max-height: 760px) { .auth-preview { display: none; } }
 @media (max-width: 900px) { .auth-card { padding: 24px 20px; border-radius: 16px; } }
 @media (max-width: 600px) { .auth-card { border: 0; box-shadow: none; background: transparent; padding: 8px 0; } }
@@ -1879,3 +1885,37 @@ table.data td.cell-wrap { white-space: normal; overflow-wrap: anywhere; min-widt
 .list > .rows { flex: 1 1 auto; min-height: 0; }
 .row-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .row-star { flex: none; }
+
+/* ── UI/UX plan, section A (docs/UI-UX-PLAN.md) ──────────────────────── */
+
+/* A3: beside a sidebar, every page starts one gutter from it, at the same x
+   in settings and the console; a page without one is centred. Reading pages
+   (settings) are 780px wide, data pages (the console) 1120px. */
+@media (min-width: 1181px) {
+  .admin-layout .settings { padding-left: 40px; padding-right: 40px; }
+  .admin-layout .settings > * { margin-left: 0; margin-right: 0; }
+  .admin-layout .admin-section { margin-left: 0; padding-left: 40px; padding-right: 40px; }
+}
+
+/* A4: one card shape per job. A card at rest is a row: icon, title with its
+   state, a line of text, its actions on the right. It opens into a full card
+   only while a step is in progress. */
+.setting-row-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.setting-row-title { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 760px) { .setting-row > .setting-row-actions { margin-left: 54px; justify-content: flex-start; } }
+
+/* A5: a choice between short values is as wide as its options, not the card.
+   On a phone it still fills the line. */
+.settings-card .field > select { width: auto; min-width: 240px; max-width: 100%; }
+.settings-card > .segmented { max-width: 420px; }
+@media (max-width: 600px) { .settings-card .field > select, .settings-card > .segmented { width: 100%; max-width: none; } }
+
+/* A6: one inline-link style, for <a> and <button> alike: accent text with a
+   quiet underline that firms up on hover, so a link never relies on colour
+   alone. A setting named in text (an .env key) is code, not a faded link. */
+.link, a.link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.link:hover, a.link:hover { text-decoration-color: currentColor; }
+.admin-checklist code { font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); color: var(--text-2); }
+
+/* A8: a plain note is text, in the body font, in the same box as a formatted one. */
+.notes .notes-text { margin: 6px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -113,6 +113,30 @@ export function SecretKey({ state }: { state: session.Unlocked }) {
     )
   }
 
+  // At rest it is a row like the master password and recovery key beside it (A4);
+  // it opens into a card only while one of its steps is in progress.
+  if (mode === 'idle') {
+    return (
+      <section className="settings-card setting-row" aria-labelledby="s-secret">
+        <div className="setting-row-icon"><IconKey size={18} /></div>
+        <div className="setting-row-text">
+          <div className="setting-row-title"><h2 id="s-secret">Secret key</h2>{on ? <span className="pill pill-ok">On</span> : null}</div>
+          <p className="muted small">
+            {on
+              ? 'Your master password works only together with a secret key that never leaves your devices, so a copy of the server alone is not enough to guess it.'
+              : 'Optional. A 128-bit key kept on your devices, added to your master password, so a copy of the server alone is not enough to guess it.'}
+          </p>
+        </div>
+        <div className="setting-row-actions">
+          {on ? <>
+            <button type="button" className="btn btn-ghost" onClick={() => setMode('remove')}>Remove</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setMode('show')}>Show Emergency Kit</button>
+          </> : <button type="button" className="btn btn-secondary" onClick={() => setMode('add')}>Add a secret key</button>}
+        </div>
+      </section>
+    )
+  }
+
   return (
     <form className="settings-card" onSubmit={submit} aria-labelledby="s-secret">
       <div className="settings-card-head"><IconKey size={18} /><h2 id="s-secret">Secret key</h2>{on ? <span className="pill pill-ok">On</span> : null}</div>
@@ -121,30 +145,19 @@ export function SecretKey({ state }: { state: session.Unlocked }) {
           ? 'Your master password works only together with a secret key that never leaves your devices. Even someone with a full copy of the server cannot guess your password. Each new browser asks for it once.'
           : 'Optional. Adds a 128-bit secret key, kept on your devices, to your master password, so a copy of the server alone cannot be used to guess your password. Each new browser will ask for it once, from your Emergency Kit.'}
       </p>
-      {mode === 'idle' ? (
-        <div className="settings-actions">
-          {on ? <>
-            <button type="button" className="btn btn-secondary" onClick={() => setMode('show')}>Show Emergency Kit</button>
-            <button type="button" className="btn btn-ghost" onClick={() => setMode('remove')}>Remove the secret key</button>
-          </> : <button type="button" className="btn btn-secondary" onClick={() => setMode('add')}>Add a secret key</button>}
-        </div>
-      ) : (
-        <>
-          {mode === 'remove' ? <p className="alert alert-warn"><IconAlert size={16} /><span>Your master password alone will open the account again. Other devices are signed out.</span></p> : null}
-          {mode === 'add' ? <p className="hint">Other devices are signed out; they need the secret key to sign in again. If you ever lose it, your recovery key still gets you in.</p> : null}
-          <div className="field">
-            <label htmlFor="sk-password">Master password</label>
-            <PasswordInput id="sk-password" autoComplete="current-password" required value={password} onChange={setPassword} />
-          </div>
-          {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
-          <div className="settings-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => { setMode('idle'); setPassword(''); setError('') }}>Cancel</button>
-            <button className="btn btn-primary" type="submit" disabled={busy || !password}>
-              {busy ? <span className="spinner" /> : null}{mode === 'add' ? 'Add a secret key' : mode === 'remove' ? 'Remove it' : 'Show'}
-            </button>
-          </div>
-        </>
-      )}
+      {mode === 'remove' ? <p className="alert alert-warn"><IconAlert size={16} /><span>Your master password alone will open the account again. Other devices are signed out.</span></p> : null}
+      {mode === 'add' ? <p className="hint">Other devices are signed out; they need the secret key to sign in again. If you ever lose it, your recovery key still gets you in.</p> : null}
+      <div className="field">
+        <label htmlFor="sk-password">Master password</label>
+        <PasswordInput id="sk-password" autoComplete="current-password" required value={password} onChange={setPassword} />
+      </div>
+      {error ? <p className="alert alert-error"><IconAlert size={16} />{error}</p> : null}
+      <div className="settings-actions">
+        <button type="button" className="btn btn-ghost" onClick={() => { setMode('idle'); setPassword(''); setError('') }}>Cancel</button>
+        <button className="btn btn-primary" type="submit" disabled={busy || !password}>
+          {busy ? <span className="spinner" /> : null}{mode === 'add' ? 'Add a secret key' : mode === 'remove' ? 'Remove it' : 'Show'}
+        </button>
+      </div>
     </form>
   )
 }

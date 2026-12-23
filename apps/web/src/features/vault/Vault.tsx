@@ -639,9 +639,10 @@ export function Vault({ state }: { state: session.Unlocked }) {
                 <span className="small">{health.checked ? `${health.checked - health.failing} of ${health.checked} passwords have no issues` : 'No passwords to check yet'}</span>
                 <div className="health-chips">
                   <button className={`chip ${!filter.issue ? 'chip-active' : ''}`} onClick={() => setFilter({ kind: 'health' })}>All issues</button>
-                  {ISSUES.map(({ issue, label }) => (
-                    <button key={issue} className={`chip ${filter.issue === issue ? 'chip-active' : ''}`} disabled={!health.counts[issue]}
-                            onClick={() => setFilter({ kind: 'health', issue })}>{label} {health.counts[issue]}</button>
+                  {/* A filter with nothing in it is left out, unless it is the one in use (A7). */}
+                  {ISSUES.filter(({ issue }) => health.counts[issue] || filter.issue === issue).map(({ issue, label }) => (
+                    <button key={issue} className={`chip ${filter.issue === issue ? 'chip-active' : ''}`}
+                            onClick={() => setFilter({ kind: 'health', issue })}>{label} <span className="chip-count">{health.counts[issue]}</span></button>
                   ))}
                 </div>
                 {instance?.breachCheck && health.checked ? (

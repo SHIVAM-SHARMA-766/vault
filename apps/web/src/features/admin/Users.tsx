@@ -106,7 +106,7 @@ export function Users({ selfId, selfRole, canWrite, canRoles, item, go }: {
                <button className="btn btn-secondary btn-sm" onClick={() => void reload()}><IconRefresh size={15} />Refresh</button>
              </>}>
       <div className="chip-row" role="group" aria-label="Status">
-        {STATUS_CHIPS.map((c) => (
+        {STATUS_CHIPS.filter((c) => !c.id || (query.status ?? '') === c.id || !page || page.counts[c.count]).map((c) => (
           <button key={c.id || 'all'} type="button" className={`chip ${(query.status ?? '') === c.id ? 'chip-active' : ''}`} aria-pressed={(query.status ?? '') === c.id} onClick={() => set({ status: c.id })}>
             {c.label}{page ? <span className="chip-count">{page.counts[c.count]}</span> : null}
           </button>
@@ -197,12 +197,17 @@ export function Users({ selfId, selfRole, canWrite, canRoles, item, go }: {
           </table>
         </div>
       )}
-      {page && page.total > 0 ? (
+      {/* Paging shows only when there is more than fits (A9): the size choice
+          once there are more rows than the smallest page, the arrows once
+          there is a second page. */}
+      {page && page.total > PAGE_SIZES[0]! ? (
         <div className="pager">
           <span className="muted small">{from}–{to} of {page.total}</span>
           <label className="muted small">Rows <select aria-label="Rows per page" value={query.limit} onChange={(e) => set({ limit: Number(e.target.value) })}>{PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
-          <button className="btn btn-secondary btn-sm" disabled={page.offset === 0} onClick={() => setQuery((q) => ({ ...q, offset: Math.max(0, (q.offset ?? 0) - (q.limit ?? 50)) }))}>Previous</button>
-          <button className="btn btn-secondary btn-sm" disabled={to >= page.total} onClick={() => setQuery((q) => ({ ...q, offset: (q.offset ?? 0) + (q.limit ?? 50) }))}>Next</button>
+          {page.offset > 0 || to < page.total ? <>
+            <button className="btn btn-secondary btn-sm" disabled={page.offset === 0} onClick={() => setQuery((q) => ({ ...q, offset: Math.max(0, (q.offset ?? 0) - (q.limit ?? 50)) }))}>Previous</button>
+            <button className="btn btn-secondary btn-sm" disabled={to >= page.total} onClick={() => setQuery((q) => ({ ...q, offset: (q.offset ?? 0) + (q.limit ?? 50) }))}>Next</button>
+          </> : null}
         </div>
       ) : null}
     </Section>

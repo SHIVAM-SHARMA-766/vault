@@ -56,7 +56,8 @@ test('a note in Markdown is drawn safely, previews in the editor, and plain note
     await page.click('.editor-foot .btn-primary')
     await page.waitForSelector('.detail h2:has-text("Plain")')
     assert.equal(await page.locator('.detail .markdown').count(), 0)
-    assert.equal(await page.locator('.detail .notes pre').textContent(), 'PIN 4821, ask for Ravi')
+    assert.equal(await page.locator('.detail .notes .notes-text').textContent(), 'PIN 4821, ask for Ravi')
+    assert.doesNotMatch(await page.locator('.detail .notes .notes-text').evaluate((el) => getComputedStyle(el).fontFamily), /mono/i, 'a plain note is in the text font')
     assert.equal(dialogs, 0)
     assert.deepEqual(s.errors, [])
   } finally {

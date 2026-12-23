@@ -92,7 +92,7 @@ test('a server that drops the flag is refused, and removing the key is honoured'
     await phone.unroute('**/api/auth/account/session')
 
     // Removed on the laptop (still signed in); the phone is told and can forget it.
-    await laptop.getByRole('button', { name: 'Remove the secret key' }).click()
+    await laptop.locator('[aria-labelledby="s-secret"]').getByRole('button', { name: 'Remove', exact: true }).click()
     await laptop.fill('#sk-password', PASSWORD)
     await laptop.getByRole('button', { name: 'Remove it' }).click()
     await laptop.waitForSelector('text=Secret key removed', { state: 'attached', timeout: 60_000 })
