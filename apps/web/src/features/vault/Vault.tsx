@@ -778,6 +778,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
           ) : (
             state.userId ? <VaultHome userId={state.userId} entries={active} anyItems={anyItems} {...(scopeName !== undefined ? { place: scopeName } : {})} health={health} sharedCount={active.filter((e) => !!sharedOf(e)).length}
                                        onOpen={(id) => { setSelectedId(id); setMode({ kind: 'view' }) }} onNew={startNew} onReview={() => setFilter({ kind: 'health' })} onTwoFactor={() => setFilter({ kind: 'health', issue: 'twofactor' })}
+                                       healthOpen={filter.kind === 'health'} onAll={() => setFilter({ kind: 'all' })} onFavorites={() => setFilter({ kind: 'favorites' })}
                                        {...(phone ? {} : { onShortcuts: () => setDialog({ kind: 'shortcuts' }) })} /> : null
           )}
         </section>

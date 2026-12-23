@@ -1934,3 +1934,13 @@ table.data td.cell-wrap { white-space: normal; overflow-wrap: anywhere; min-widt
 
 /* B3: no accent line over the console's sidebar alone; the switch says where you are. */
 .console-layout .sidebar { border-top: 0; }
+
+/* ── UI/UX plan, section C: the vault list and home ───────────────────── */
+
+/* C4: one column for the score now the counts are in the greeting's line. */
+.home-grid { grid-template-columns: 1fr; }
+.home-counts .link { font-weight: 600; }
+/* C2: on a wide screen the list is wide enough for its title, count and
+   tools on one row, Password health included. */
+@media (min-width: 1360px) { .layout { grid-template-columns: 236px 400px 1fr; } }
+

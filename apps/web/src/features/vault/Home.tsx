@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 
 import type { Decrypted } from './model.js'
 import { GettingStarted } from './GettingStarted.js'
-import { IconChevron, IconPlus, IconStar } from '../../ui/icons.js'
+import { IconChevron, IconStar } from '../../ui/icons.js'
 import { Monogram } from '../../ui/kit.js'
 
 const RECENT_MAX = 6
@@ -29,7 +29,7 @@ function greeting(): string {
   return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-export function VaultHome({ userId, entries, anyItems = entries.length > 0, place, health, sharedCount, onOpen, onNew, onReview, onTwoFactor, onShortcuts }: {
+export function VaultHome({ userId, entries, anyItems = entries.length > 0, place, health, healthOpen = false, sharedCount, onOpen, onNew, onReview, onTwoFactor, onAll, onFavorites, onShortcuts }: {
   userId: string
   entries: Decrypted[]
   /** Whether the account holds anything, in any vault (entries may be one vault's). */
@@ -37,7 +37,11 @@ export function VaultHome({ userId, entries, anyItems = entries.length > 0, plac
   /** The one vault shown, when the person picked one. */
   place?: string | undefined
   health: { checked: number; failing: number; counts?: { twofactor?: number; expired?: number; expiring?: number } }
+  /** Password health is open in the list beside: its score is there already (C5). */
+  healthOpen?: boolean
   sharedCount: number
+  onAll?: () => void
+  onFavorites?: () => void
   onOpen: (id: string) => void
   onNew: () => void
   onReview: () => void
@@ -50,7 +54,9 @@ export function VaultHome({ userId, entries, anyItems = entries.length > 0, plac
   useEffect(() => { setRecent(readRecent(userId)) }, [userId, entries.length])
   const byId = new Map(entries.map((e) => [e.id, e]))
   const lately = recent.map((id) => byId.get(id)).filter((e): e is Decrypted => !!e && !e.unreadable).slice(0, RECENT_MAX)
-  const favorites = entries.filter((e) => e.favorite && !e.unreadable).slice(0, RECENT_MAX)
+  // A favourite already under "Opened lately" is not listed twice (C3).
+  const favorites = entries.filter((e) => e.favorite && !e.unreadable && !lately.includes(e)).slice(0, RECENT_MAX)
+  const favoriteCount = entries.filter((e) => e.favorite).length
   const score = health.checked ? Math.round((100 * (health.checked - health.failing)) / health.checked) : null
   const grade = score === null ? null : score >= 90 ? 'Excellent' : score >= 75 ? 'Good' : score >= 50 ? 'Fair' : 'Needs work'
   const tone = score === null ? 'none' : score >= 90 ? 'ok' : score >= 75 ? 'good' : score >= 50 ? 'warn' : 'bad'
@@ -58,16 +64,24 @@ export function VaultHome({ userId, entries, anyItems = entries.length > 0, plac
 
   return (
     <div className="home">
+      {/* The counts are the line under the greeting, each a way into its list
+          (C4); an empty vault is filled from the list's own button (C1). */}
       <header className="home-head">
         <div>
           <h2>{greeting()}</h2>
-          <p className="muted">{entries.length ? `${entries.length} item${entries.length === 1 ? '' : 's'} in ${place ? `“${place}”` : 'your vault'}, encrypted on this device.`
-            : anyItems ? `“${place ?? 'This vault'}” is empty.` : 'Your vault is empty. Add your first item to begin.'}</p>
+          {entries.length ? (
+            <p className="muted home-counts">
+              <button type="button" className="link" onClick={onAll}>{entries.length} item{entries.length === 1 ? '' : 's'}</button>
+              {' in '}{place ? `“${place}”` : 'your vault'}
+              {favoriteCount ? <>{' · '}<button type="button" className="link" onClick={onFavorites}>{favoriteCount} favorite{favoriteCount === 1 ? '' : 's'}</button></> : null}
+              {sharedCount ? ` · ${sharedCount} shared with you` : null}
+              {'. Encrypted on this device.'}
+            </p>
+          ) : <p className="muted">{anyItems ? `“${place ?? 'This vault'}” is empty.` : 'Your vault is empty. Add your first item, or import from another password manager.'}</p>}
         </div>
-        {!anyItems ? <button className="btn btn-primary" onClick={onNew}><IconPlus size={16} />Add your first item</button> : null}
       </header>
 
-      <div className="home-grid">
+      {entries.length && !healthOpen ? <div className="home-grid">
         <section className={`home-card score-card score-${tone}`} aria-labelledby="score-title">
           <svg className="score-ring" viewBox="0 0 84 84" role="img" aria-label={score === null ? 'No passwords checked yet' : `Security score ${score} out of 100`}>
             <circle className="ring-track" cx="42" cy="42" r={R} />
@@ -93,13 +107,7 @@ export function VaultHome({ userId, entries, anyItems = entries.length > 0, plac
             ) : null}
           </div>
         </section>
-
-        <section className="home-card stat-tiles" aria-label="Your vault at a glance">
-          <div><strong>{entries.length}</strong><span>Items</span></div>
-          <div><strong>{entries.filter((e) => e.favorite).length}</strong><span>Favorites</span></div>
-          <div><strong>{sharedCount}</strong><span>Shared with you</span></div>
-        </section>
-      </div>
+      </div> : null}
 
       {lately.length ? <ItemStrip title="Opened lately" items={lately} onOpen={onOpen} /> : null}
       {favorites.length ? <ItemStrip title="Favorites" icon={<IconStar size={14} filled />} items={favorites} onOpen={onOpen} /> : null}
