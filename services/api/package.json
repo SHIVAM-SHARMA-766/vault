@@ -17,7 +17,7 @@
     "@vault/crypto": "*",
     "@vault/site": "*",
     "better-sqlite3": "^11.7.0",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.27.0",
     "nodemailer": "^10.2.1",
     "pg": "^8.13.1"
   },
