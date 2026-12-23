@@ -67,6 +67,7 @@ test('an item changed on another device is never silently overwritten', async ()
     // Deleted elsewhere while being edited: kept as a new item.
     await computer.getByRole('button', { name: 'Edit', exact: true }).click()
     await computer.fill('#f-notes', 'typed before it went')
+    await phone.getByRole('button', { name: 'More actions' }).click()
     await phone.getByRole('button', { name: 'Delete', exact: true }).click()
     await phone.getByRole('button', { name: /^(Yes, delete|Delete permanently|Delete)/ }).last().click()
     await phone.getByText('Entry deleted').waitFor()
