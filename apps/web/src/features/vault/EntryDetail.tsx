@@ -7,7 +7,7 @@ import type { EntryContent } from '@vault/crypto'
 import { ISSUES, type Issue, folderPath, looksLikeMarkdown, readField, typeSpec } from '@vault/core'
 import { Markdown } from '../../ui/Markdown.js'
 
-import { IconAlert, IconArrowLeft, IconClock, IconCopy, IconExternal, IconKey, IconDownload, IconLink, IconUsers, IconEdit, IconInbox, IconLock, IconRefresh, IconShield, IconStar, IconTrash } from '../../ui/icons.js'
+import { IconAlert, IconArrowLeft, IconClock, IconCopy, IconExternal, IconKey, IconDownload, IconLink, IconMore, IconUsers, IconEdit, IconInbox, IconLock, IconRefresh, IconShield, IconStar, IconTrash } from '../../ui/icons.js'
 import { Monogram, copySecret, iconHost, typeInfo, useToast } from '../../ui/kit.js'
 import { FieldView, SecretRow, TextRow } from './fields.js'
 import { ShareLinkForm } from './ShareLink.js'
@@ -62,6 +62,7 @@ export function EntryDetail({ entry, folders, related = [], onOpenItem, vaultNam
   const [showHistory, setShowHistory] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [linking, setLinking] = useState(false)
+  const [more, setMore] = useState(false)
   const [target, setTarget] = useState('')
   const [person, setPerson] = useState('')
   const readOnly = shared?.permission === 'view'
@@ -84,27 +85,37 @@ export function EntryDetail({ entry, folders, related = [], onOpenItem, vaultNam
     <article className="detail">
       <div className="detail-bar">
         <button className="btn btn-ghost back-sm" onClick={onBack}><IconArrowLeft size={16} />{t('Back')}</button>
+        {/* D1: the everyday actions first, each with its name; the rest after
+            them, and on a phone behind "More", which opens a second labelled
+            row in place (no menu that floats over the page). */}
         <div className="detail-actions">
           <button className={`icon-btn ${entry.favorite ? 'is-fav' : ''}`} onClick={onToggleFavorite} disabled={entry.unreadable}
                   title={entry.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-label="Toggle favorite">
             <IconStar size={16} filled={entry.favorite} />
           </button>
-          {shared ? null : (
-            <button className={`btn btn-secondary btn-sm ${showHistory ? 'btn-pressed' : ''}`} onClick={() => setShowHistory(!showHistory)}
-                    disabled={entry.unreadable} aria-pressed={showHistory} aria-label={t('History')}><IconClock size={15} /><span className="btn-label">{t('History')}</span></button>
-          )}
+          <button className="btn btn-secondary btn-sm" onClick={onEdit} disabled={entry.unreadable || readOnly} aria-label={t('Edit')}><IconEdit size={15} /><span className="btn-label">{t('Edit')}</span></button>
           {!shared && (shareTargets.length || onShareWithPerson) ? (
             <button className={`btn btn-secondary btn-sm ${sharing ? 'btn-pressed' : ''}`} onClick={() => { setSharing(!sharing); setLinking(false) }} aria-label={t('Share')}><IconUsers size={15} /><span className="btn-label">{t('Share')}</span></button>
           ) : null}
           {vaultKey && !shared ? (
-            <button className={`btn btn-secondary btn-sm ${linking ? 'btn-pressed' : ''}`} aria-pressed={linking} onClick={() => { setLinking(!linking); setSharing(false) }} disabled={entry.unreadable} aria-label="Share by link"><IconLink size={15} /><span className="btn-label">{t('Link')}</span></button>
+            <button className={`btn btn-secondary btn-sm ${linking ? 'btn-pressed' : ''}`} aria-pressed={linking} onClick={() => { setLinking(!linking); setSharing(false) }} disabled={entry.unreadable} aria-label="Share by link"><IconLink size={15} /><span className="btn-label">{t('Send link')}</span></button>
           ) : null}
-          {onToggleArchive ? (
-            <button className="btn btn-secondary btn-sm" onClick={onToggleArchive} disabled={entry.unreadable}
-                    aria-label={entry.archived ? 'Restore from archive' : 'Archive'}><IconInbox size={15} /><span className="btn-label">{entry.archived ? 'Restore' : 'Archive'}</span></button>
+          {phone ? (
+            <button className={`btn btn-ghost btn-sm ${more ? 'btn-pressed' : ''}`} aria-expanded={more} aria-controls="detail-more" onClick={() => setMore(!more)} aria-label="More actions"><IconMore size={15} /><span className="btn-label">{t('More')}</span></button>
           ) : null}
-          <button className="btn btn-secondary btn-sm" onClick={onEdit} disabled={entry.unreadable || readOnly} aria-label={t('Edit')}><IconEdit size={15} /><span className="btn-label">{t('Edit')}</span></button>
-          <button className="btn btn-danger-ghost btn-sm" onClick={() => setConfirming(true)} disabled={readOnly} aria-label={t('Delete')}><IconTrash size={15} /><span className="btn-label">{t('Delete')}</span></button>
+          {!phone || more ? (
+            <div className="detail-more" id="detail-more" role="group" aria-label="More actions for this item">
+              {shared ? null : (
+                <button className={`btn btn-ghost btn-sm ${showHistory ? 'btn-pressed' : ''}`} onClick={() => setShowHistory(!showHistory)}
+                        disabled={entry.unreadable} aria-pressed={showHistory} aria-label={t('History')}><IconClock size={15} /><span className="btn-label">{t('History')}</span></button>
+              )}
+              {onToggleArchive ? (
+                <button className="btn btn-ghost btn-sm" onClick={onToggleArchive} disabled={entry.unreadable}
+                        aria-label={entry.archived ? 'Restore from archive' : 'Archive'}><IconInbox size={15} /><span className="btn-label">{entry.archived ? 'Restore' : 'Archive'}</span></button>
+              ) : null}
+              <button className="btn btn-danger-ghost btn-sm" onClick={() => setConfirming(true)} disabled={readOnly} aria-label={t('Delete')}><IconTrash size={15} /><span className="btn-label">{t('Delete')}</span></button>
+            </div>
+          ) : null}
         </div>
       </div>
 

@@ -24,7 +24,7 @@ test('archive an item, find it only in the Archive, and restore it', async () =>
 
     await page.locator('.row-item', { hasText: 'Old router' }).click()
     await page.locator('.detail-actions').getByRole('button', { name: 'Archive', exact: true }).click()
-    await page.waitForSelector('text=Archived')
+    await page.locator('.toasts').getByText('Archived', { exact: true }).waitFor()
     assert.deepEqual(await page.locator('.row-item .row-name').allTextContents(), ['Bank'])
     // The weak password no longer counts against health.
     await page.locator('.sidebar .side-item', { hasText: 'Password health' }).click()

@@ -23,8 +23,8 @@ wording on screen and ease of use.
 | A | Foundations: buttons, widths, cards, links, controls | 9 | Done (#160) |
 | B | App shell and navigation | 4 | Done (#161) |
 | C | Vault list and home | 5 | Done (#162) |
-| D | Item page and editor | 4 | Next |
-| E | Password health | 3 | Open |
+| D | Item page and editor | 4 | Done (#163) |
+| E | Password health | 3 | Next |
 | F | Settings | 4 | Open |
 | G | Organizations and sharing | 3 | Open |
 | H | Admin console | 5 | Open |
@@ -99,16 +99,19 @@ Shared pieces every screen uses. Fixing them here fixes them everywhere.
 
 ## D. Item page and editor
 
-- [ ] **D1 Seven toolbar buttons, unlabelled on phones.** History, Share, Link, Archive, Edit,
+- [x] **D1 Seven toolbar buttons, unlabelled on phones.** History, Share, Link, Archive, Edit,
   Delete and the star; on a phone they become bare icons, and *Share* and *Link* look alike.
   *Fix:* Edit as the main action; the rest grouped and labelled, with Share and Link told
-  apart. No popup menus: an inline "More" row if needed.
-- [ ] **D2 Editor fields out of line.** *Password* has a *Generate* link in its label row, so
+  apart. No popup menus: an inline "More" row if needed. *Done:* Edit, Share and "Send link"
+  first and named; History, Archive and Delete after them, and on a phone in a labelled row
+  under ⋯.
+- [x] **D2 Editor fields out of line.** *Password* has a *Generate* link in its label row, so
   its input sits lower than *Website* beside it. *Fix:* label rows of one height.
-- [ ] **D3 Editor grid.** Password and Website share a row, the one-time code is half-width and
+- [x] **D3 Editor grid.** Password and Website share a row, the one-time code is half-width and
   alone, reminders are full width. *Fix:* a regular grid: pairs only where both fields are short.
-- [ ] **D4 Website icons in dark mode.** Icons sit on a white square that glares on the dark
-  background. *Fix:* a softer tile in dark mode.
+- [x] **D4 Website icons in dark mode.** Icons sit on a white square that glares on the dark
+  background. *Fix:* a softer tile in dark mode. *Done:* a dimmed light-grey tile; a dark one would hide the
+  many icons drawn for a light background.
 
 ## E. Password health
 

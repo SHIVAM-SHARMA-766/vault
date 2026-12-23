@@ -841,11 +841,7 @@ a.brand:hover .brand-mark { filter: brightness(1.1); }
 .health-issues ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .health-issues { margin: 0 0 14px; }
 
-/* Narrow phones: entry actions become icons so the bar fits. */
-@media (max-width: 480px) {
-  .detail-actions .btn-label { display: none; }
-  .detail-actions .btn-sm { padding-left: 10px; padding-right: 10px; }
-}
+
 
 /* ── Service desk ──────────────────────────────────────────────────── */
 .ticket-list { list-style: none; margin: 0; padding: 0; }
@@ -1944,3 +1940,33 @@ table.data td.cell-wrap { white-space: normal; overflow-wrap: anywhere; min-widt
    tools on one row, Password health included. */
 @media (min-width: 1360px) { .layout { grid-template-columns: 236px 400px 1fr; } }
 
+/* ── UI/UX plan, section D: the item page and editor ──────────────────── */
+
+/* D1: History, Archive and Delete are a quieter group after the everyday
+   actions; on a phone they are a labelled row of their own under "More". */
+.detail-actions { flex-wrap: wrap; row-gap: 8px; }
+.detail-more { display: contents; }
+.detail-more .btn:first-child { margin-left: 8px; }
+@media (max-width: 760px) {
+  .detail-more { display: flex; flex-basis: 100%; justify-content: flex-start; gap: 6px; }
+  .detail-more .btn:first-child { margin-left: 0; }
+  .detail-actions .btn-sm { padding-left: 10px; padding-right: 10px; }
+}
+
+/* D2: a label row with a link in it (Password and Generate) is as tall as a
+   plain label, so the inputs beside each other line up. */
+.label-row { min-height: 0; }
+.label-row .link { padding: 0; line-height: inherit; }
+.label-row label { margin-bottom: 6px; }
+
+/* D3: a login is pairs of short fields: username and password, the website
+   on its own, then the one-time code beside the reminder. */
+.type-login .field:first-child { grid-column: auto; }
+.type-login .field:nth-child(3) { grid-column: 1 / -1; }
+
+/* D4: in the dark, a website icon sits on a dimmed tile, not a white one;
+   it stays light because most icons are drawn for a light background. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .monogram-icon { background: #d6dae2; box-shadow: none; } }
+:root[data-theme="dark"] .monogram-icon { background: #d6dae2; box-shadow: none; }
+/* "More" is the familiar ⋯ alone, so the named actions keep one row on a phone. */
+.detail-actions [aria-controls="detail-more"] .btn-label { display: none; }
