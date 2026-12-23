@@ -123,7 +123,7 @@ export const VARIABLES: readonly Variable[] = [
   { name: 'DB_USER', required: false, default: 'vault', description: 'Database user.' },
   { name: 'DB_NAME', required: false, default: 'vault', description: 'Database name. The schema is created and migrated on start.' },
   { name: 'DB_PASSWORD', required: false, secret: true, description: 'Database password. Required for MySQL and PostgreSQL.' },
-  { name: 'DB_SSL', required: false, default: 'false', description: 'PostgreSQL only: "true" to require a verified TLS connection.' },
+  { name: 'DB_SSL', required: false, default: 'false', description: 'MySQL or PostgreSQL: "true" to require a verified TLS connection. MySQL 8 needs it unless the password is cached on the server.' },
   { name: 'SECRETS_FILE', required: false, description: 'A file holding SERVER_PEPPER and TOKEN_SIGNING_KEY. If it does not exist, both are generated and written there (mode 0600) on first start. The container image sets /data/secrets.env. Back it up with the database: without the pepper nobody can sign in.' },
   { name: 'SERVER_PEPPER', required: true, secret: true, description: 'At least 32 characters (openssl rand -base64 32). Keys the address digests. Changing it locks every account out.' },
   { name: 'TOKEN_SIGNING_KEY', required: true, secret: true, description: 'At least 32 characters. Signs session tokens. Changing it signs everyone out.' },

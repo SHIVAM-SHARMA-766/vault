@@ -137,6 +137,14 @@ jobs:
       - name: Typecheck
         run: npm run typecheck --workspace @vault/api
 
+      # MySQL 8 signs in with caching_sha2_password. Over a plain connection
+      # mysql2 (3.27+) succeeds only once the server has the password cached,
+      # and no longer fetches the server's RSA key to get there. One sign-in
+      # over TLS from inside the container fills the cache, so the plain-text
+      # tests below run; a real install sets DB_SSL=true instead.
+      - name: Warm MySQL's sign-in cache
+        run: docker exec ${{ job.services.mysql.id }} mysql -uroot -p"$DB_PASSWORD" -h127.0.0.1 --ssl-mode=REQUIRED -e 'SELECT 1' >/dev/null
+
       # An S3-compatible server that verifies signatures, for the backup
       # upload test (test/backup.test.ts). Started here rather than as a
       # service because it needs arguments.

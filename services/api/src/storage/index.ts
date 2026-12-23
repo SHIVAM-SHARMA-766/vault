@@ -11,7 +11,7 @@ export async function openStore(config: Config): Promise<ManagedStore> {
   switch (db.driver) {
     case 'mysql': {
       const { MysqlStore } = await import('../store-mysql.js')
-      return new MysqlStore({ host: db.host, user: db.user, password: db.password, database: db.database, port: db.port })
+      return new MysqlStore({ host: db.host, user: db.user, password: db.password, database: db.database, port: db.port, ssl: db.ssl })
     }
     case 'postgres': {
       const { PostgresStore } = await import('./postgres.js')
