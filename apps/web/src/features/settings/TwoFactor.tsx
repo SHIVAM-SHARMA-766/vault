@@ -97,7 +97,7 @@ export function TwoFactor({ state, status, required = false, reload }: { state: 
           <p className="muted small">
             {app
               ? 'Signing in asks for a code from your authenticator app after your account password.'
-              : 'Ask for a code from an authenticator app (such as Aegis, Google Authenticator or 2FAS) after your account password. Someone who learns your passwords still cannot sign in on a new device.'}
+              : 'A code from an authenticator app (Aegis, Google Authenticator, 2FAS) after your account password, so a stolen password alone cannot sign in on a new device.'}
           </p>
           <div className="settings-actions">
             {app ? (

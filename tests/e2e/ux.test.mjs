@@ -98,7 +98,7 @@ test('sign-in offers only the ways in this server has', async () => {
   }
 })
 
-test('organizations: a newcomer sees how to start one before the fingerprint', async () => {
+test('organizations: a newcomer sees how to start one, and no fingerprint until there is an organization', async () => {
   const s = await start()
   try {
     const page = await s.person()
@@ -106,7 +106,7 @@ test('organizations: a newcomer sees how to start one before the fingerprint', a
     await s.menu(page, 'Organizations')
     await page.waitForSelector('text=No organizations yet')
     const order = await page.evaluate(() => [...document.querySelectorAll('main h2, main h3')].map((h) => h.textContent))
-    assert.deepEqual(order, ['No organizations yet', 'Your fingerprint'])
+    assert.deepEqual(order, ['No organizations yet'])
     // The form has a page of its own; Cancel and Back both lead to the list.
     assert.equal(await page.locator('#o-name').count(), 0)
     await page.getByRole('button', { name: 'New organization' }).click()

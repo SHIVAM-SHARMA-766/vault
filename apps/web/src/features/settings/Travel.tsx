@@ -67,9 +67,8 @@ export function Travel({ state }: { state: session.Unlocked }) {
       <div className="settings-card-head"><IconGlobe size={18} /><h2 id="s-travel">Travel mode</h2>
         <span className={`pill ${travel.on ? 'pill-accent' : ''}`}>{travel.on ? 'On' : 'Off'}</span></div>
       <p className="muted small">
-        Crossing a border, or lending a device? Mark the vaults that may travel, then turn this on. Every other vault disappears from
-        this browser, the extension, the command line and any new offline copy, on every device, until you turn it off again with
-        your master password. Nothing is deleted.
+        Crossing a border, or lending a device? Mark the vaults that may travel and turn this on: the others disappear from every
+        device until your master password turns it off. Nothing is deleted.
       </p>
 
       <ul className="travel-vaults" aria-label="Vaults">

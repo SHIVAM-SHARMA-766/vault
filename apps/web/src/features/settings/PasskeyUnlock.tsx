@@ -61,7 +61,7 @@ export function PasskeyUnlock({ state, passkeys, reload }: { state: session.Unlo
     <section className="settings-card" aria-labelledby="s-passkeys">
       <div className="settings-card-head"><IconFingerprint size={18} /><h2 id="s-passkeys">Unlock with a passkey</h2>
         {passkeys ? <span className={`pill ${list.length ? 'pill-ok' : ''}`}>{list.length ? `${list.length} added` : 'Off'}</span> : null}</div>
-      <p className="muted small">Sign in with Touch ID, Windows Hello, your phone or a security key instead of typing your master password. The passkey opens the vault in this browser; the server never sees what unlocks it. Your master password keeps working, and a passkey keeps working after you change it: remove any you no longer trust.</p>
+      <p className="muted small">Open the vault with Touch ID, Windows Hello, your phone or a security key instead of your master password; the server never sees what unlocks it. A passkey survives a password change, so remove any you stop trusting.</p>
       {list.length ? (
         <ul className="device-list">
           {list.map((k) => (

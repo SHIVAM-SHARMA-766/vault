@@ -25,8 +25,8 @@ wording on screen and ease of use.
 | C | Vault list and home | 5 | Done (#162) |
 | D | Item page and editor | 4 | Done (#163) |
 | E | Password health | 3 | Done (#164) |
-| F | Settings | 4 | Next |
-| G | Organizations and sharing | 3 | Open |
+| F | Settings | 4 | Done (#165) |
+| G | Organizations and sharing | 3 | Next |
 | H | Admin console | 5 | Open |
 | I | Sign-in and sign-up | 3 | Open |
 | J | Public website | 3 | Open |
@@ -126,14 +126,17 @@ Shared pieces every screen uses. Fixing them here fixes them everywhere.
 
 ## F. Settings
 
-- [ ] **F1 Long card texts.** Security cards have three to four lines each before the button.
+- [x] **F1 Long card texts.** Security cards have three to four lines each before the button.
   *Fix:* one or two lines that say what it is and why; the rest after a "How it works" toggle.
-- [ ] **F2 Empty states differ.** Emergency access says "Nobody yet." in plain text where other
+  *Done:* rewritten to two lines at most (Account password, passkey unlock, authenticator app,
+  security keys, travel mode); no toggle was needed once the text was short.
+- [x] **F2 Empty states differ.** Emergency access says "Nobody yet." in plain text where other
   pages show an icon, a title and one action. *Fix:* the same empty state everywhere.
-- [ ] **F3 Fingerprint card.** My organizations shows *Your fingerprint* to someone with no
+- [x] **F3 Fingerprint card.** My organizations shows *Your fingerprint* to someone with no
   organization. *Fix:* show it only once there is one, or under it with a line on why.
-- [ ] **F4 Selects and buttons in Preferences and Backups.** See A5; *Test restore…* ends in an
-  ellipsis without opening anything new.
+- [-] **F4 Selects and buttons in Preferences and Backups.** See A5; *Test restore…* ends in an
+  ellipsis without opening anything new. *No change:* the selects were fixed by A5, and *Test
+  restore…* does open a step that asks for more before it runs, which is what the ellipsis means.
 
 ## G. Organizations and sharing
 
