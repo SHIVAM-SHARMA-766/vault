@@ -17,6 +17,7 @@ import { useInstance } from '../../lib/instance.js'
 import * as session from '../../lib/session.js'
 import { IconAlert, IconFolder, IconGlobe, IconInbox, IconPlus, IconRows, IconSearch, IconShield, IconStar, IconTrash, IconUpload } from '../../ui/icons.js'
 import { usePhone } from '../../ui/usePhone.js'
+import { useScrollEdges } from '../../ui/SectionChips.js'
 import { LoadFailed, Monogram, TYPES, copySecret, typeInfo, useToast } from '../../ui/kit.js'
 import * as prefs from '../../lib/prefs.js'
 import { href, setLeaveGuard } from '../../lib/router.js'
@@ -449,6 +450,8 @@ export function Vault({ state }: { state: session.Unlocked }) {
       .map((ty) => ({ f: { kind: 'type', type: ty.type } as Filter, label: t(ty.plural) })),
     { f: { kind: 'archive' }, label: t('Archive') },
   ]
+  const chipStrip = useRef<HTMLDivElement>(null)
+  useScrollEdges(chipStrip, [chips.length, phone, paneOpen])
 
   // A folder or vault with nothing in it says so, and how to fill it.
   const emptyPlace = query.trim() ? undefined
@@ -656,7 +659,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
               </div>
             </div>
           ) : null}
-          <div className="filter-chips">
+          <div className="filter-chips" ref={chipStrip}>
             <button ref={browseRef} type="button" className="chip chip-browse" onClick={() => setBrowsing(true)}><IconFolder size={14} />{t('Browse')}</button>
             {chips.map(({ f, label }) => (
               <button key={JSON.stringify(f)} className={`chip ${sameFilter(filter, f) ? 'chip-active' : ''}`} onClick={() => setFilter(f)}>{label}</button>

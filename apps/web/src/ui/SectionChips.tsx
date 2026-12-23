@@ -2,7 +2,28 @@
 // sidebar is hidden. The open section is always brought into view: on a phone
 // most of the strip is off screen.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
+
+/** Marks a sideways strip with data-more="l", "r" or "lr" while chips are
+ *  hidden past that edge, so the CSS can fade it and a cut-off chip reads as
+ *  "scroll for more" (UI/UX plan B2). */
+export function useScrollEdges(ref: RefObject<HTMLElement | null>, deps: unknown[] = []) {
+  useEffect(() => {
+    const box = ref.current
+    if (!box) return
+    const mark = () => {
+      const left = box.scrollLeft > 2
+      const right = box.scrollLeft + box.clientWidth < box.scrollWidth - 2
+      const more = `${left ? 'l' : ''}${right ? 'r' : ''}`
+      if (more) box.dataset.more = more; else delete box.dataset.more
+    }
+    mark()
+    box.addEventListener('scroll', mark, { passive: true })
+    window.addEventListener('resize', mark)
+    return () => { box.removeEventListener('scroll', mark); window.removeEventListener('resize', mark) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+}
 
 export function SectionChips({ items, active, onGo, label, className }: {
   items: { id: string; label: string }[]; active: string; onGo: (id: string) => void; label: string; className: string
@@ -23,6 +44,7 @@ export function SectionChips({ items, active, onGo, label, className }: {
     window.addEventListener('resize', reveal)
     return () => window.removeEventListener('resize', reveal)
   }, [active, items.length])
+  useScrollEdges(strip, [items.length])
   return (
     <nav ref={strip} className={`filter-chips ${className}`} aria-label={label}>
       {items.map(({ id, label }) => (

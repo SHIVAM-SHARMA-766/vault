@@ -1919,3 +1919,18 @@ table.data td.cell-wrap { white-space: normal; overflow-wrap: anywhere; min-widt
 
 /* A8: a plain note is text, in the body font, in the same box as a formatted one. */
 .notes .notes-text { margin: 6px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ── UI/UX plan, section B: the app shell ─────────────────────────────── */
+
+/* B1: on a phone, the vault/console switch was two bare icons. The account
+   menu already holds both places, with their names, so the switch goes. */
+@media (max-width: 760px) { .workspace-switch { display: none; } }
+
+/* B2: a strip of chips fades at an edge with more behind it, so a chip cut
+   in half reads as "scroll for more". */
+.filter-chips[data-more="r"] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.filter-chips[data-more="l"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.filter-chips[data-more="lr"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+
+/* B3: no accent line over the console's sidebar alone; the switch says where you are. */
+.console-layout .sidebar { border-top: 0; }

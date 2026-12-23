@@ -94,7 +94,7 @@ export function Settings({ state, tab: requested, page = null, template = null, 
             </button>
           ))}
           <div className="sidebar-foot">
-            <IconLock size={14} /> Changes are made in this browser and proved to the server. Your master password and keys never leave it.
+            <IconLock size={14} /> Your master password and keys never leave this browser.
           </div>
         </nav>
 
