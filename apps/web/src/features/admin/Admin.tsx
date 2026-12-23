@@ -224,8 +224,8 @@ function SetupChecklist({ data, onGo, onWizard }: { data: AdminOverview; onGo: (
   const steps = [
     { done: extra.twoFactor, text: 'Turn on two-factor sign-in for your own account', go: <Link to={href({ name: 'settings', tab: 'security' })} className="link">Security settings</Link> },
     { done: extra.profile, text: 'Give the server a name and a support address', go: <a className="link" href="#profile-title">Name and support ↓</a> },
-    { done: data.mail, text: features.invitations ? 'Set up mail, so invitations and sign-in notices are emailed' : 'Set up mail, so sign-in notices and backup alerts reach you', go: <span className="muted">SMTP_HOST in .env — docs/configuration.md</span> },
-    { done: backupOk, text: 'Have a server backup in the last day, and keep the passphrase off the server', go: <span className="muted">BACKUP_PASSPHRASE — docs/INSTALL.md</span> },
+    { done: data.mail, text: features.invitations ? 'Set up mail, so invitations and sign-in notices are emailed' : 'Set up mail, so sign-in notices and backup alerts reach you', go: <span className="muted"><code>SMTP_HOST</code> in <code>.env</code>, see docs/configuration.md</span> },
+    { done: backupOk, text: 'Have a server backup in the last day, and keep the passphrase off the server', go: <span className="muted"><code>BACKUP_PASSPHRASE</code>, see docs/INSTALL.md</span> },
     // A personal Vault has no one to invite (decisions/0030).
     ...(features.invitations ? [
       { done: data.registration !== 'open' && !data.registrationForcedOpen, text: 'Keep registration closed or invite-only', go: <a className="link" href="#reg-title">Registration ↓</a> },
@@ -588,7 +588,7 @@ function Invites({ canWrite, canRoles, item, go }: { canWrite: boolean; canRoles
         </EmptyState>
       ) : <>
         <div className="health-chips invite-filter" role="group" aria-label="Show invitations">
-          {(['all', 'active', 'used', 'expired'] as const).map((f) => (
+          {(['all', 'active', 'used', 'expired'] as const).filter((f) => f === 'all' || show === f || data.invites.some((i) => i.status === f)).map((f) => (
             <button key={f} className={`chip ${show === f ? 'chip-active' : ''}`} aria-pressed={show === f} onClick={() => setShow(f)}>
               {f === 'all' ? 'All' : f[0]!.toUpperCase() + f.slice(1)} <span className="chip-count">{f === 'all' ? data.invites.length : data.invites.filter((i) => i.status === f).length}</span>
             </button>

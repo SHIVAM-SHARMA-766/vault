@@ -779,6 +779,10 @@ project can do now. One item at a time, each finished in detail before the next.
 - [x] V3 A page that asks twice gets an answer to both; the first request was left hanging.
 - [x] V4 An item's page in the popup lists its passkeys.
 
+**UI and UX review** (from 2026-12-23): how the hosted edition looks and feels, screen by screen,
+is tracked in its own file, [UI-UX-PLAN.md](UI-UX-PLAN.md), sections A to K, one pull request per
+section.
+
 ### Editions — user experience per edition ([0030](../decisions/0030-editions.md))
 
 Started 2026-11-21, after the operator chose three editions. Each stage makes one edition fit its

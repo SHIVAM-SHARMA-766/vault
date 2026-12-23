@@ -18,6 +18,11 @@ export interface MysqlConfig {
   password: string
   database: string
   port?: number
+  /** DB_SSL=true: a TLS connection whose certificate is verified. MySQL 8's
+   *  default sign-in (caching_sha2_password) needs TLS, or a password the
+   *  server already has cached: since mysql2 3.27 the driver no longer fetches
+   *  the server's RSA key over a plain connection, where it could be swapped. */
+  ssl?: boolean
 }
 
 interface Row extends RowDataPacket {
@@ -63,6 +68,7 @@ export class MysqlStore implements ManagedStore {
       user: config.user,
       password: config.password,
       database: config.database,
+      ...(config.ssl ? { ssl: { rejectUnauthorized: true } } : {}),
 
       // One user on a one-core host. A large pool would buy nothing and would
       // hold connections the database counts against its own limits.
@@ -100,6 +106,7 @@ export class MysqlStore implements ManagedStore {
       port: this.config.port ?? 3306,
       user: this.config.user,
       password: this.config.password,
+      ...(this.config.ssl ? { ssl: { rejectUnauthorized: true } } : {}),
       connectTimeout: 5000,
     })
     try {

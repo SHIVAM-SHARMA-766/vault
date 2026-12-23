@@ -47,7 +47,7 @@ export function Desk({ selfId, canWrite, canApprove, canReset, canRoles }: { sel
     <Section title="Service desk" sub="Access requests, sign-in help and support tickets. Staff can read tickets; nobody here can read a vault.">
       <ErrorBox error={error} onRetry={() => reload()} />
       <div className="health-chips desk-filters" role="group" aria-label="Show tickets">
-        {filters.map((f) => (
+        {filters.filter((f) => f.id === 'all' || f.id === 'active' || filter === f.id || !data || (data.tickets ?? []).some(f.match)).map((f) => (
           <button key={f.id} className={`chip ${filter === f.id ? 'chip-active' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
             {f.label}{data ? <span className="chip-count">{(data.tickets ?? []).filter(f.match).length}</span> : null}
           </button>

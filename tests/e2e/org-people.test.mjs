@@ -92,7 +92,7 @@ test('group on invite, then removal lists the passwords to change until they are
     await alice.click('.editor-foot .btn-primary')
     await alice.waitForSelector('.detail h2:has-text("Bank portal")')
     await alice.getByRole('button', { name: /^Password health/ }).click()
-    await alice.waitForSelector('.health-chips button:has-text("Seen by someone who left"):disabled', { timeout: 15_000 })
+    await alice.locator('.health-chips button', { hasText: 'Seen by someone who left' }).waitFor({ state: 'detached', timeout: 15_000 })
     assert.deepEqual(s.errors, [])
   } finally {
     await s.stop()

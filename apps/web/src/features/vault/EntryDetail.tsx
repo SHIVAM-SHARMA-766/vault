@@ -351,7 +351,8 @@ export function Notes({ text }: { text: string }) {
         {t('Notes')}
         {formatted ? <button type="button" className="link notes-toggle" onClick={() => setPlain((v) => !v)}>{plain ? 'Show formatted' : 'Show plain text'}</button> : null}
       </span>
-      {formatted && !plain ? <Markdown source={text} /> : <pre>{text}</pre>}
+      {/* Plain notes read as text, not code (A8); the raw Markdown source is code-like. */}
+      {formatted ? (plain ? <pre>{text}</pre> : <Markdown source={text} />) : <p className="notes-text">{text}</p>}
     </div>
   )
 }

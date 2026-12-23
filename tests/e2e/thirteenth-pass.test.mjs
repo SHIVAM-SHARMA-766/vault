@@ -42,7 +42,7 @@ test('N1 N3 N4 health lists what it counts, leaves the local network alone, and 
     await page.locator('.health-chips').getByRole('button', { name: /^2FA available/ }).click()
     assert.deepEqual(await rows(), ['GitHub'])
     // The NAS on a private address is not an unencrypted site.
-    assert.equal(await page.locator('.health-chips').getByRole('button', { name: /^Unencrypted site/ }).isDisabled(), true)
+    assert.equal(await page.locator('.health-chips').getByRole('button', { name: /^Unencrypted site/ }).count(), 0)
 
     // Home names the expired card and opens the list.
     await page.locator('.sidebar').getByRole('button', { name: /^All items/ }).click()
