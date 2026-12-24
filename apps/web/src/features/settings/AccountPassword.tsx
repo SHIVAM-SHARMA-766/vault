@@ -49,7 +49,7 @@ export function AccountPassword({ state, status, reload }: { state: session.Unlo
     <section className="settings-card" aria-labelledby="s-account-pw">
       <div className="settings-card-head"><IconUser size={18} /><h2 id="s-account-pw">Account password</h2>
         {status ? <span className={`pill ${status.set ? 'pill-ok' : 'pill-warn'}`}>{status.set ? 'Set' : 'Not set'}</span> : null}</div>
-      <p className="muted small">The first step of signing in, with your email and two-factor. Then your master password opens the vault. It can be reset by email; your master password cannot.{status?.setAt ? ` Last changed ${when(status.setAt)}.` : ''}</p>
+      <p className="muted small">With your email, the first step of signing in; then your master password opens the vault. Unlike the master password, it can be reset by email.{status?.setAt ? ` Last changed ${when(status.setAt)}.` : ''}</p>
       {open ? (
         <form onSubmit={(e) => void submit(e)}>
           {status?.set ? <div className="field"><label htmlFor="ap-current">Current account password</label><PasswordInput id="ap-current" autoComplete="current-password" required value={current} onChange={setCurrent} /></div> : null}

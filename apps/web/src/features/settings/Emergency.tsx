@@ -17,6 +17,7 @@ import { IconAlert, IconCheck, IconDownload, IconPlus, IconSearch, IconShield, I
 import { href, navigate } from '../../lib/router.js'
 import { LoadFailed, ConfirmButton, CopyButton, useToast } from '../../ui/kit.js'
 import { myIdentity } from '../orgs/model.js'
+import { EmptyState } from '../admin/common.js'
 import { FieldView, SecretRow, TextRow } from '../vault/fields.js'
 import { Notes } from '../vault/EntryDetail.js'
 import { describeSize, saveAttachment } from '../../lib/attachments.js'
@@ -92,7 +93,10 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
       <p className="muted small">Choose people who can see your vault if something happens to you. They ask; if you do not reject within the waiting period, they get a read-only view. Nobody else — not the server's owner — can.</p>
 
       {error ? <LoadFailed error={error} onRetry={load} /> : null}
-      {!loaded ? (error ? null : <p className="muted small">Loading…</p>) : grants.length === 0 ? <p className="muted small">Nobody yet.</p> : (
+      {!loaded ? (error ? null : <p className="muted small">Loading…</p>) : grants.length === 0 ? (
+        // F2: the same empty state as every other list; its one action is the button above.
+        <EmptyState icon={<IconShield size={26} />} title="No trusted contacts yet">Someone you add can ask to see your vault, read only. You have the waiting period to say no.</EmptyState>
+      ) : (
         <ul className="device-list">
           {grants.map((g) => (
             <li key={g.id} className="device-row">
@@ -138,7 +142,7 @@ export function Emergency({ state, onAdd }: { state: session.Unlocked; onAdd: ()
     <section className="settings-card" aria-labelledby="s-trusted-by">
       <div className="settings-card-head"><IconUsers size={18} /><h2 id="s-trusted-by">People who trust you</h2></div>
       <p className="muted small">Vaults others have left to you. You can ask to see one; it opens, read only, after their waiting period unless they reject the request.</p>
-      {loaded && !trustedBy ? <p className="muted small">Nobody has named you yet.</p> : null}
+      {loaded && !trustedBy ? <EmptyState icon={<IconUsers size={26} />} title="Nobody has named you yet">When someone adds you as a trusted contact, their vault is listed here.</EmptyState> : null}
       {trustedBy ? (
         <ul className="device-list">
           {trust.invitations.map((i) => (

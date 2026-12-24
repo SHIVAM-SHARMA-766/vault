@@ -138,7 +138,7 @@ test('emergency access: told by the bell, everything in an item is shown, and it
     await ravi.waitForSelector('text=Done. They have been told.')
     await fresh(asha, 'asha@example.test')
     await s.settings(asha, 'Emergency access')
-    await asha.waitForSelector('text=Nobody yet.')
+    await asha.getByText('No trusted contacts yet', { exact: true }).waitFor()
     assert.deepEqual(s.errors, [])
   } finally { await s.stop() }
 })

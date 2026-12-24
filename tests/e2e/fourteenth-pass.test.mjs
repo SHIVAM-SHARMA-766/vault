@@ -26,7 +26,7 @@ test('O1–O4 emergency access: two cards, a clear invitation, an asked-for earl
     await s.register(ravi, 'ravi@example.test')
 
     await s.settings(asha, 'Emergency access')
-    await theirs(asha).getByText('Nobody has named you yet.').waitFor()
+    await theirs(asha).getByText('Nobody has named you yet', { exact: true }).waitFor()
     await asha.getByRole('button', { name: 'Add a trusted contact' }).click()
     await asha.fill('#em-email', 'ravi@example.test')
     await asha.fill('#em-label', 'Ravi')
@@ -37,7 +37,7 @@ test('O1–O4 emergency access: two cards, a clear invitation, an asked-for earl
 
     // O1 O4: Ravi's invitation is in its own card, and says what accepting means.
     await s.settings(ravi, 'Emergency access')
-    await mine(ravi).getByText('Nobody yet.').waitFor()
+    await mine(ravi).getByText('No trusted contacts yet', { exact: true }).waitFor()
     const invite = theirs(ravi).locator('.device-row', { hasText: 'Asha' })
     await invite.getByText('it opens 3 days later unless they reject it').waitFor()
     await invite.getByRole('button', { name: 'Accept' }).click()

@@ -131,7 +131,9 @@ export function Orgs({ state, page = null }: { state: session.Unlocked; page?: '
             <EmptyState icon={<IconUsers size={26} />} title="No organizations yet" action={create}>An organization shares items with a team or a family. Make one, or ask an admin to invite you: the invitation shows up here.</EmptyState>
           </section>
         ) : invitedOnly) : null}
-        {fingerprint}
+        {/* F3: only once there is an organization to be confirmed in; the
+            same fingerprint is always under Settings → Account → Identity key. */}
+        {teams.loaded && !newcomer ? fingerprint : null}
       </main>
     </Shell>
   )

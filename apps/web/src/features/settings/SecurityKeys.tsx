@@ -65,7 +65,7 @@ export function SecurityKeys({ state, status, required = false, reload }: { stat
     <section className="settings-card" aria-labelledby="s-keys">
       <div className="settings-card-head"><IconKey size={18} /><h2 id="s-keys">Passkeys and security keys</h2>
         {status ? <span className={`pill ${keys.length ? 'pill-ok' : ''}`}>{keys.length ? `${keys.length} added` : 'None'}</span> : null}</div>
-      <p className="muted small">A hardware key (YubiKey, Titan) or a passkey on this device (Windows Hello, Touch ID, Android) as a second factor at sign-in. It cannot be phished: it only answers this server&apos;s address. Your master password still unlocks the vault.</p>
+      <p className="muted small">A hardware key (YubiKey, Titan) or this device&apos;s passkey (Windows Hello, Touch ID, Android) as a second factor. It cannot be phished: it answers only this server&apos;s address.</p>
       {keys.length ? (
         <ul className="device-list">
           {keys.map((k) => (
