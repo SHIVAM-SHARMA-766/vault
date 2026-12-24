@@ -78,7 +78,8 @@ test('share a collection between two people, confirmed by fingerprint, then remo
     await bob.getByRole('button', { name: /Finance/ }).click()
     await bob.locator('.row-item', { hasText: 'AWS root' }).click()
     await bob.waitForSelector('.detail .badge:has-text("View only")')
-    assert.equal(await bob.getByRole('button', { name: 'Edit' }).isDisabled(), true)
+    // A view-only item offers no Edit at all (UI/UX plan G3).
+    assert.equal(await bob.locator('.detail-actions').getByRole('button', { name: 'Edit' }).count(), 0)
 
     // Alice removes Bob; he loses the collection. First, the audit shows he opened it.
     await s.manage(alice, 'Acme', 'Activity')

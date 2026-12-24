@@ -131,9 +131,10 @@ export function Orgs({ state, page = null }: { state: session.Unlocked; page?: '
             <EmptyState icon={<IconUsers size={26} />} title="No organizations yet" action={create}>An organization shares items with a team or a family. Make one, or ask an admin to invite you: the invitation shows up here.</EmptyState>
           </section>
         ) : invitedOnly) : null}
-        {/* F3: only once there is an organization to be confirmed in; the
-            same fingerprint is always under Settings → Account → Identity key. */}
-        {teams.loaded && !newcomer ? fingerprint : null}
+        {/* F3 G2: for members, who may be asked for it again (a new owner key,
+            another organization); while waiting it is in the organization's own
+            card. It is always under Settings → Account → Identity key. */}
+        {teams.loaded && teams.orgs.some((o) => o.status === 'confirmed') ? fingerprint : null}
       </main>
     </Shell>
   )
@@ -172,8 +173,10 @@ function MemberCard({ org, teams }: { org: OrgView; teams: Teams }) {
     return (
       <section className="settings-card org-card" aria-label={org.name}>
         <div className="settings-card-head"><IconUser size={18} /><h2>{org.name}</h2><span className="pill">Waiting</span></div>
-        <p className="muted small">You have joined. An admin must confirm you — by checking your fingerprint (below) — before anything is shared with you.</p>
-        <OrgRecovery org={org} teams={teams} />
+        {/* G2: the one thing to do while waiting is read this to an admin, so it is here. */}
+        <p className="muted small">You have joined. An admin must confirm you before anything is shared with you: read them this fingerprint, on a call or in person, not by chat.</p>
+        <div className="fingerprint">{teams.identity ? <><code>{teams.identity.fingerprint}</code><CopyButton value={teams.identity.fingerprint} label="Fingerprint" /></> : <span className="muted">Loading…</span>}</div>
+        <details className="org-more"><summary className="small">If every owner is locked out</summary><OrgRecovery org={org} teams={teams} /></details>
         <LeaveOrg org={org} teams={teams} />
       </section>
     )

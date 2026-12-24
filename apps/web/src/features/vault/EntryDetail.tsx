@@ -93,14 +93,15 @@ export function EntryDetail({ entry, folders, related = [], onOpenItem, vaultNam
                   title={entry.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-label="Toggle favorite">
             <IconStar size={16} filled={entry.favorite} />
           </button>
-          <button className="btn btn-secondary btn-sm" onClick={onEdit} disabled={entry.unreadable || readOnly} aria-label={t('Edit')}><IconEdit size={15} /><span className="btn-label">{t('Edit')}</span></button>
+          {/* G3: a view-only shared item offers no Edit or Delete; its "View only" badge says why. */}
+          {readOnly ? null : <button className="btn btn-secondary btn-sm" onClick={onEdit} disabled={entry.unreadable} aria-label={t('Edit')}><IconEdit size={15} /><span className="btn-label">{t('Edit')}</span></button>}
           {!shared && (shareTargets.length || onShareWithPerson) ? (
             <button className={`btn btn-secondary btn-sm ${sharing ? 'btn-pressed' : ''}`} onClick={() => { setSharing(!sharing); setLinking(false) }} aria-label={t('Share')}><IconUsers size={15} /><span className="btn-label">{t('Share')}</span></button>
           ) : null}
           {vaultKey && !shared ? (
             <button className={`btn btn-secondary btn-sm ${linking ? 'btn-pressed' : ''}`} aria-pressed={linking} onClick={() => { setLinking(!linking); setSharing(false) }} disabled={entry.unreadable} aria-label="Share by link"><IconLink size={15} /><span className="btn-label">{t('Send link')}</span></button>
           ) : null}
-          {phone ? (
+          {phone && (!shared || onToggleArchive || !readOnly) ? (
             <button className={`btn btn-ghost btn-sm ${more ? 'btn-pressed' : ''}`} aria-expanded={more} aria-controls="detail-more" onClick={() => setMore(!more)} aria-label="More actions"><IconMore size={15} /><span className="btn-label">{t('More')}</span></button>
           ) : null}
           {!phone || more ? (
@@ -113,7 +114,7 @@ export function EntryDetail({ entry, folders, related = [], onOpenItem, vaultNam
                 <button className="btn btn-ghost btn-sm" onClick={onToggleArchive} disabled={entry.unreadable}
                         aria-label={entry.archived ? 'Restore from archive' : 'Archive'}><IconInbox size={15} /><span className="btn-label">{entry.archived ? 'Restore' : 'Archive'}</span></button>
               ) : null}
-              <button className="btn btn-danger-ghost btn-sm" onClick={() => setConfirming(true)} disabled={readOnly} aria-label={t('Delete')}><IconTrash size={15} /><span className="btn-label">{t('Delete')}</span></button>
+              {readOnly ? null : <button className="btn btn-danger-ghost btn-sm" onClick={() => setConfirming(true)} aria-label={t('Delete')}><IconTrash size={15} /><span className="btn-label">{t('Delete')}</span></button>}
             </div>
           ) : null}
         </div>

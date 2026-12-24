@@ -1985,3 +1985,11 @@ table.data td.cell-wrap { white-space: normal; overflow-wrap: anywhere; min-widt
 .health-score.is-good { border-color: var(--ok); }
 .health-score.is-fair { border-color: var(--warn); }
 .health-score.is-poor { border-color: var(--danger); }
+
+/* ── UI/UX plan, section G: organizations and sharing ─────────────────── */
+
+/* G1: on a phone, a shared item's page starts near the top, under the
+   brand, not mid-screen below an empty band. */
+@media (max-width: 600px) { .share-page .auth-main { place-items: start center; padding-top: 32px; } }
+/* G2: the fingerprint in a waiting organization's own card. */
+.org-card .fingerprint { margin: 12px 0; }
