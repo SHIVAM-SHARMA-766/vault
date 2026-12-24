@@ -634,7 +634,7 @@ export function Vault({ state }: { state: session.Unlocked }) {
           {filter.kind === 'health' ? (
             <div className="health-summary">
               {health.checked ? (
-                <div className={`health-score ${health.score >= 80 ? 'is-good' : health.score >= 50 ? 'is-fair' : 'is-poor'}`}>
+                <div className={`health-score ${health.score >= 80 ? 'is-good' : health.score >= 50 ? 'is-fair' : 'is-poor'}`} role="img" aria-label={`Score ${health.score} out of 100`} title={`${health.score} out of 100`}>
                   <strong>{health.score}</strong><span>/ 100</span>
                 </div>
               ) : <div className="health-score" aria-label="No score yet"><strong aria-hidden="true">–</strong></div>}

@@ -1970,3 +1970,18 @@ table.data td.cell-wrap { white-space: normal; overflow-wrap: anywhere; min-widt
 :root[data-theme="dark"] .monogram-icon { background: #d6dae2; box-shadow: none; }
 /* "More" is the familiar ⋯ alone, so the named actions keep one row on a phone. */
 .detail-actions [aria-controls="detail-more"] .btn-label { display: none; }
+
+/* ── UI/UX plan, section E: Password health ──────────────────────────── */
+
+/* E2: a compact score beside its sentence, and the filters and the breach
+   check on the full width below, not squeezed beside an 84px ring. */
+.health-summary { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 12px; padding: 12px 14px; margin: 0 12px 8px; flex-wrap: nowrap; }
+.health-summary .health-score { width: 56px; height: 56px; border-width: 4px; }
+.health-summary .health-score strong { font-size: 18px; }
+.health-summary .health-score span { display: none; }
+.health-summary .health-text { display: contents; }
+.health-summary .health-text > :not(:first-child) { grid-column: 1 / -1; }
+/* The ring takes the colour of the grade the markup gives it. */
+.health-score.is-good { border-color: var(--ok); }
+.health-score.is-fair { border-color: var(--warn); }
+.health-score.is-poor { border-color: var(--danger); }

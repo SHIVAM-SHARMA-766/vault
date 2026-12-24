@@ -24,8 +24,8 @@ wording on screen and ease of use.
 | B | App shell and navigation | 4 | Done (#161) |
 | C | Vault list and home | 5 | Done (#162) |
 | D | Item page and editor | 4 | Done (#163) |
-| E | Password health | 3 | Next |
-| F | Settings | 4 | Open |
+| E | Password health | 3 | Done (#164) |
+| F | Settings | 4 | Next |
 | G | Organizations and sharing | 3 | Open |
 | H | Admin console | 5 | Open |
 | I | Sign-in and sign-up | 3 | Open |
@@ -116,9 +116,13 @@ Shared pieces every screen uses. Fixing them here fixes them everywhere.
 ## E. Password health
 
 - [x] **E1 The score is shown twice** (list column and home pane). See C5.
-- [ ] **E2 The score circle is squeezed** into the list column with the filters wrapping under
-  it. *Fix:* a compact score line at the top of the list.
-- [ ] **E3 Eleven filters.** See A7; group the rest by kind (password problems, site problems).
+- [x] **E2 The score circle is squeezed** into the list column with the filters wrapping under
+  it. *Fix:* a compact score line at the top of the list. *Done:* a 56px ring beside its sentence,
+  the filters on the full width below. The ring was always grey: its colours were written for
+  other class names; it now takes its grade's colour, and has a name for screen readers.
+- [-] **E3 Eleven filters.** See A7; group the rest by kind (password problems, site problems).
+  *Decided against:* with empty filters hidden (A7) a vault shows a handful at most, and group
+  headings over them would add more than they sort.
 
 ## F. Settings
 
